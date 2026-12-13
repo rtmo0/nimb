@@ -202,6 +202,12 @@ gh release create "$TAG" -R "$REPO" \
 # A built copy left in DerivedData stays registered with LaunchServices, and
 # Safari lists its extensions next to the installed ones. Nothing in build/
 # is needed once the release is up.
+# A copy of each published disk image stays in release/ (not tracked by git).
+step "Keeping the disk image in release/"
+mkdir -p "$ROOT/release"
+cp "$DMG" "$ROOT/release/"
+echo "$ROOT/release/$(basename "$DMG")"
+
 step "Removing build products"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 for extension in "$APP"/Contents/PlugIns/*.appex; do pluginkit -r "$extension" 2>/dev/null || true; done
