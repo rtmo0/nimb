@@ -1168,3 +1168,83 @@ button:focus-visible {
   outline: none;
   background: var(--fill);
 }
+
+/* Pane tabs: a macOS segmented control under the header. */
+.pane-tabs {
+  display: flex;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--fill);
+}
+.pane-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: 500 12px/22px -apple-system, system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+.pane-tab[aria-selected="true"] {
+  background: var(--group);
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.3), 0 0 0 0.5px var(--separator);
+}
+.pane-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Sizes as in Safari's own Mac popovers: 13pt system text, 32pt rows, Mac
+   switches and buttons. These come last, so they win over the iOS-sized
+   rules above. */
+html, body { font-size: 13px; }
+.popup-sticky { padding: 8px 10px 6px; }
+.popup-body { padding: 6px 10px 4px; }
+.app-icon { width: 22px; height: 22px; margin-inline-end: 4px; }
+.title { font-size: 13px; line-height: 16px; letter-spacing: 0; }
+.icon-button { width: 26px; height: 26px; border-radius: 6px; }
+.icon-button svg { width: 16px; height: 16px; }
+.section { border-radius: 8px; margin-bottom: 6px; }
+.row,
+.toggle-row,
+.disclosure,
+.button-row,
+.userscript-row {
+  min-height: 32px;
+  padding: 4px 12px;
+  gap: 10px;
+}
+.section > :is(.section-label, summary) { min-height: 32px; padding: 4px 12px; }
+.section > :is(.ai-ask, .music-player, .keyboard-list, .focus-sites-label) { padding-inline: 12px; }
+.section > :is(input[type="search"], .focus-sites) { width: calc(100% - 24px); margin-inline: 12px; }
+.section > .music-find { min-height: 30px; padding: 0 12px; }
+.section > .ai-ask { padding-block: 6px; }
+.label,
+.value,
+.disclosure,
+.section-label { font-size: 13px; line-height: 16px; letter-spacing: 0; }
+.section-icon { width: 15px; height: 15px; }
+.hint { padding: 2px 12px 8px; font-size: 11px; line-height: 14px; }
+.btn { height: 24px; border-radius: 6px; font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.ai-ask input { padding: 4px 8px; border-radius: 6px; font-size: 13px; }
+.music-artwork { width: 32px; height: 32px; border-radius: 5px; }
+.music-artist { font-size: 11px; }
+.stepper-value, .value { font-size: 12px; }
+.chevron { width: 10px; height: 10px; }
+
+/* Mac switch: 26 by 15. */
+.switch input, .slider { width: 26px; height: 15px; }
+.slider { border-radius: 7.5px; }
+.slider::after { top: 1.5px; left: 1.5px; width: 12px; height: 12px; box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.3); }
+.switch input:checked + .slider::after { transform: translateX(11px); }
+.switch { width: 26px; height: 15px; }
+.userscript-name, .command-label { font-size: 13px; line-height: 16px; letter-spacing: 0; }
+.stepper-button { width: 22px; height: 18px; font-size: 13px; border-radius: 5px; }

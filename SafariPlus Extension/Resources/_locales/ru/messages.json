@@ -668,5 +668,21 @@
   },
   "popup_tabs_pause": {
     "message": "Пауза"
+  },
+  "popup_pane_protect": {
+    "message": "Блокировка",
+    "description": "Popup pane tab"
+  },
+  "popup_pane_ai": {
+    "message": "AI",
+    "description": "Popup pane tab"
+  },
+  "popup_pane_media": {
+    "message": "Медиа",
+    "description": "Popup pane tab"
+  },
+  "popup_pane_tools": {
+    "message": "Инструменты",
+    "description": "Popup pane tab"
   }
 }

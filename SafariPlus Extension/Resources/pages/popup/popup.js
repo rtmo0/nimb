@@ -3887,8 +3887,73 @@ function followActiveTab() {
     });
 }
 
+// Panes: Blocking, AI, Media and Tools each show their own cards. A pane whose
+// cards are all hidden (no AI on this page, nothing playing) loses its tab, and
+// the bar disappears when only one pane is left. The last pane chosen is kept.
+const PANE_STORAGE_KEY = 'safariplus.popupPane';
+
+function setupPanes() {
+    const bar = document.getElementById('pane-tabs');
+    const body = document.querySelector('.popup-body');
+    if (!bar || !body) return;
+    const tabs = [...bar.querySelectorAll('.pane-tab')];
+    const panes = new Map([...document.querySelectorAll('.pane')].map((pane) => [pane.dataset.pane, pane]));
+    let current = null;
+    try { current = localStorage.getItem(PANE_STORAGE_KEY); } catch (_) { /* storage off */ }
+
+    const show = (name, remember) => {
+        current = name;
+        for (const tab of tabs) {
+            const selected = tab.dataset.pane === name;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+        }
+        for (const [paneName, pane] of panes) pane.hidden = paneName !== name;
+        if (remember) {
+            try { localStorage.setItem(PANE_STORAGE_KEY, name); } catch (_) { /* storage off */ }
+        }
+    };
+
+    const hasContent = (pane) => [...pane.children].some((child) => !child.hidden);
+    const refresh = () => {
+        const available = tabs.filter((tab) => {
+            const pane = panes.get(tab.dataset.pane);
+            const ok = Boolean(pane) && hasContent(pane);
+            tab.hidden = !ok;
+            return ok;
+        }).map((tab) => tab.dataset.pane);
+        bar.hidden = available.length < 2;
+        const wanted = available.includes(current) ? current : (available[0] || 'protect');
+        show(wanted, false);
+    };
+
+    bar.addEventListener('click', (event) => {
+        const tab = event.target.closest('.pane-tab');
+        if (tab) show(tab.dataset.pane, true);
+    });
+    bar.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const visible = tabs.filter((tab) => !tab.hidden);
+        const at = visible.findIndex((tab) => tab.dataset.pane === current);
+        const next = visible[(at + (event.key === 'ArrowRight' ? 1 : visible.length - 1)) % visible.length];
+        if (next) { show(next.dataset.pane, true); next.focus(); }
+        event.preventDefault();
+    });
+
+    // Sections show and hide themselves as they load; follow them, but not the
+    // panes this function hides.
+    if (typeof MutationObserver === 'function') {
+        const observer = new MutationObserver((records) => {
+            if (records.some((record) => !record.target.classList?.contains('pane'))) refresh();
+        });
+        for (const pane of panes.values()) observer.observe(pane, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    }
+    refresh();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     localizeStaticPopupText();
+    setupPanes();
     setupListeners();
     setupMediaSection().catch((error) => console.error('[Safari+] Media section failed:', error));
     setupAISection().catch((error) => console.error('[Safari+] AI section failed:', error));

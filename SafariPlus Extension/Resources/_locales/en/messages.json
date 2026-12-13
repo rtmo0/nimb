@@ -683,5 +683,21 @@
   },
   "popup_tabs_pause": {
     "message": "Pause"
+  },
+  "popup_pane_protect": {
+    "message": "Blocking",
+    "description": "Popup pane tab"
+  },
+  "popup_pane_ai": {
+    "message": "AI",
+    "description": "Popup pane tab"
+  },
+  "popup_pane_media": {
+    "message": "Media",
+    "description": "Popup pane tab"
+  },
+  "popup_pane_tools": {
+    "message": "Tools",
+    "description": "Popup pane tab"
   }
 }

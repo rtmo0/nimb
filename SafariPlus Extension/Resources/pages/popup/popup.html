@@ -27,6 +27,12 @@
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="2.25" width="11.5" height="11.5" rx="3"/><path d="M6.2 9.8 9.8 6.2M6.4 6.2h3.4v3.4"/></svg>
                 </button>
             </header>
+            <div id="pane-tabs" class="pane-tabs" role="tablist" hidden>
+                <button class="pane-tab" type="button" role="tab" data-pane="protect" data-i18n="popup_pane_protect">Blocking</button>
+                <button class="pane-tab" type="button" role="tab" data-pane="ai" data-i18n="popup_pane_ai">AI</button>
+                <button class="pane-tab" type="button" role="tab" data-pane="media" data-i18n="popup_pane_media">Media</button>
+                <button class="pane-tab" type="button" role="tab" data-pane="tools" data-i18n="popup_pane_tools">Tools</button>
+            </div>
             <div id="error" class="error" role="alert" hidden></div>
         </div>
 
@@ -40,6 +46,7 @@
                 <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.4c0-.65.72-1.05 1.28-.71l6.85 4.1c.54.33.54 1.11 0 1.44l-6.85 4.1c-.56.34-1.28-.06-1.28-.71V3.4Z"/></svg>
             </button>
         </div>
+        <div class="pane" data-pane="protect" role="tabpanel">
         <div class="section">
             <div class="toggle-row">
                 <div id="site-enabled-title" class="label" data-i18n="popup_site_enabled">Safari+ on this site</div>
@@ -161,6 +168,10 @@
             </div>
         </div>
 
+        <div id="userscript-commands" class="section" hidden></div>
+
+        </div>
+        <div class="pane" data-pane="ai" role="tabpanel">
         <div id="ai-section" class="section" hidden>
             <div class="label section-label">
                 <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 9.3 6.2 13.8 7.5 9.3 8.8 8 13.2 6.7 8.8 2.2 7.5 6.7 6.2Z"/><path d="M12.7 1.8v2.4M11.5 3h2.4"/></svg>
@@ -176,6 +187,8 @@
             <div id="ai-status" class="hint" role="status" aria-live="polite" hidden></div>
         </div>
 
+        </div>
+        <div class="pane" data-pane="media" role="tabpanel">
         <div id="media-section" class="section" hidden>
             <div class="label section-label">
                 <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.2V3.6l7-1.4v8.4"/><circle cx="4.3" cy="12.2" r="1.7"/><circle cx="11.3" cy="10.6" r="1.7"/></svg>
@@ -234,6 +247,22 @@
             <div id="media-status" class="hint" role="status" aria-live="polite" hidden></div>
         </div>
 
+        <div id="youtube-quality" class="section" hidden>
+            <div class="label section-label" data-i18n="popup_youtube_quality">YouTube video quality</div>
+            <label class="toggle-row"><span data-i18n="popup_youtube_wifi">Wi-Fi or Ethernet</span><select id="youtubeWifi"></select></label>
+            <label class="toggle-row"><span data-i18n="popup_youtube_mobile">Cellular or hotspot</span><select id="youtubeMobile"></select></label>
+            <div class="row keyboard-toggle-row">
+                <div id="captions-title" class="label" data-i18n="popup_captions">Translate subtitles</div>
+                <label class="switch" for="captions-toggle">
+                    <input id="captions-toggle" type="checkbox" aria-labelledby="captions-title" />
+                    <span class="slider" aria-hidden="true"></span>
+                </label>
+            </div>
+            <div class="hint" data-i18n="popup_captions_hint">Turn on subtitles in the player. Apple Translation on this Mac shows them in your language above the originals.</div>
+        </div>
+
+        </div>
+        <div class="pane" data-pane="tools" role="tabpanel">
         <details id="tabs-section" class="section tabs-section" hidden>
             <summary class="label section-label">
                 <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4.5" width="12" height="9" rx="1.5"/><path d="M4.5 4.5V3.2c0-.4.3-.7.7-.7h2.6c.4 0 .7.3.7.7v1.3"/></svg>
@@ -359,22 +388,7 @@
             </ul>
         </details>
 
-        <div id="youtube-quality" class="section" hidden>
-            <div class="label section-label" data-i18n="popup_youtube_quality">YouTube video quality</div>
-            <label class="toggle-row"><span data-i18n="popup_youtube_wifi">Wi-Fi or Ethernet</span><select id="youtubeWifi"></select></label>
-            <label class="toggle-row"><span data-i18n="popup_youtube_mobile">Cellular or hotspot</span><select id="youtubeMobile"></select></label>
-            <div class="row keyboard-toggle-row">
-                <div id="captions-title" class="label" data-i18n="popup_captions">Translate subtitles</div>
-                <label class="switch" for="captions-toggle">
-                    <input id="captions-toggle" type="checkbox" aria-labelledby="captions-title" />
-                    <span class="slider" aria-hidden="true"></span>
-                </label>
-            </div>
-            <div class="hint" data-i18n="popup_captions_hint">Turn on subtitles in the player. Apple Translation on this Mac shows them in your language above the originals.</div>
         </div>
-
-        <div id="userscript-commands" class="section" hidden></div>
-
         <div class="popup-actions">
             <div id="filter-update-status" class="filter-update-status" role="status" aria-live="polite" hidden></div>
         </div>
