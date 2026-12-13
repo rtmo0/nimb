@@ -299,6 +299,9 @@ public enum WebExtensionRequestHandler {
             case "askAI":
                 handleAskAI(message: message!, context: context)
                 return
+            case "getSearchConfig":
+                reply(context, ["ok": true, "searchConfig": SearchPreferences.extensionPayload()])
+                return
             case "musicNowPlaying":
                 Task { reply(context, await MusicControl.nowPlaying()) }
                 return
@@ -1197,6 +1200,7 @@ public enum WebExtensionRequestHandler {
                 payload["searchRedirects"] = paused
                     ? []
                     : RegexRedirectPreference.safariAddressBarRedirectEntries(groupIdentifier: groupIdentifier)
+                payload["searchConfig"] = SearchPreferences.extensionPayload(groupIdentifier: groupIdentifier)
             }
             reply(context, payload.mapValues { Optional($0) })
         }
@@ -2547,6 +2551,7 @@ public enum WebExtensionRequestHandler {
                 "searchRedirects": filtersPaused
                     ? []
                     : RegexRedirectPreference.safariAddressBarRedirectEntries(groupIdentifier: groupIdentifier),
+                "searchConfig": SearchPreferences.extensionPayload(groupIdentifier: groupIdentifier),
             ]
             if let bcPayload = dnrPayloads.blockedCount {
                 result["blockedCountDNR"] = bcPayload

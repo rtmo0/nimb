@@ -3123,11 +3123,109 @@
     }
     return null;
   };
+  // Safari+ search: a search typed in Safari's address bar goes to the engine
+  // the user chose, or with a bang ("!yt cats", "cats !w") to that site.
+  const SEARCH_CONFIG_STORAGE_KEY = "safariplusSearchConfigV1";
+  const SEARCH_CONFIG_MAX_AGE_MS = 15000;
+  let searchConfig = null;
+  let searchConfigFetchedAt = 0;
+  let searchConfigHydration = null;
+  let searchConfigRefresh = null;
+  const compileSearchConfig = raw => {
+    const off = { enabled: false, sources: [], engine: "", bangs: Object.create(null) };
+    if (!raw || typeof raw !== "object") return off;
+    // Sources are kept while search is off too, so a search notices settings turned on in the app.
+    const sources = [];
+    for (const pattern of Array.isArray(raw.sources) ? raw.sources : []) {
+      try { sources.push(new RegExp(pattern, "i")); } catch {}
+    }
+    const bangs = Object.create(null);
+    if (raw.bangs && typeof raw.bangs === "object") {
+      for (const [trigger, template] of Object.entries(raw.bangs)) {
+        if (typeof template === "string" && template.includes("%s")) bangs[trigger.toLowerCase()] = template;
+      }
+    }
+    const engine = typeof raw.engine === "string" && raw.engine.includes("%s") ? raw.engine : "";
+    return { enabled: raw.enabled === true && sources.length > 0, sources, engine, bangs };
+  };
+  const updateSearchConfig = raw => {
+    searchConfig = compileSearchConfig(raw);
+    searchConfigFetchedAt = Date.now();
+    if (browser.storage?.local?.set) {
+      browser.storage.local.set({ [SEARCH_CONFIG_STORAGE_KEY]: raw && typeof raw === "object" ? raw : null }).catch(() => {});
+    }
+  };
+  const refreshSearchConfig = () => {
+    if (!searchConfigRefresh) {
+      searchConfigRefresh = sendQueuedNativeMessage({ action: "getSearchConfig" })
+        .then(response => {
+          if (response && response.ok === true) updateSearchConfig(response.searchConfig);
+        })
+        .catch(() => {})
+        .finally(() => { searchConfigRefresh = null; });
+    }
+    return searchConfigRefresh;
+  };
+  const ensureSearchConfig = async () => {
+    if (searchConfig) return searchConfig;
+    if (!searchConfigHydration) {
+      searchConfigHydration = (browser.storage?.local?.get
+        ? browser.storage.local.get([SEARCH_CONFIG_STORAGE_KEY]).catch(() => ({}))
+        : Promise.resolve({})
+      ).then(stored => {
+        if (!searchConfig && stored?.[SEARCH_CONFIG_STORAGE_KEY]) {
+          searchConfig = compileSearchConfig(stored[SEARCH_CONFIG_STORAGE_KEY]);
+        }
+      });
+    }
+    await searchConfigHydration;
+    // Nothing stored yet: the startup state brings it; no native call per page load.
+    return searchConfig || compileSearchConfig(null);
+  };
+  const fillSearchTemplate = (template, query) => {
+    if (!query.trim()) {
+      // A bang alone opens the site.
+      try { return new URL(template.split("%s").join("")).origin + "/"; } catch { return null; }
+    }
+    return template.split("%s").join(encodeURIComponent(query));
+  };
+  const resolveAddressBarSearch = (url, config) => {
+    let encoded = null;
+    for (const source of config.sources) {
+      const match = url.match(source);
+      if (match) {
+        encoded = match[1] || match[2] || null;
+        break;
+      }
+    }
+    if (!encoded) return { matched: false, target: null };
+    let query;
+    try {
+      query = decodeURIComponent(encoded.replace(/\+/g, " "));
+    } catch {
+      return { matched: true, target: null };
+    }
+    const words = query.split(/\s+/).filter(Boolean);
+    const index = words.findIndex(word => word.length > 1 && word[0] === "!" && config.bangs[word.slice(1).toLowerCase()]);
+    if (index >= 0) {
+      const template = config.bangs[words[index].slice(1).toLowerCase()];
+      words.splice(index, 1);
+      return { matched: true, target: fillSearchTemplate(template, words.join(" ")) };
+    }
+    return { matched: true, target: config.engine ? fillSearchTemplate(config.engine, query) : null };
+  };
   const maybeRedirectSearchTab = async (tabId, url) => {
     if (typeof tabId !== "number" || tabId < 0 || typeof url !== "string" || !/^https?:\/\//i.test(url)) return false;
-    const rules = compiledSearchRedirects !== null ? compiledSearchRedirects : await ensureSearchRedirects();
-    const target = matchSearchRedirect(url, rules);
-    if (!target) return false;
+    const config = await ensureSearchConfig();
+    const resolved = resolveAddressBarSearch(url, config);
+    let target = config.enabled ? resolved.target : null;
+    // Settings changed in the app reach the next search.
+    if (resolved.matched && Date.now() - searchConfigFetchedAt > SEARCH_CONFIG_MAX_AGE_MS) void refreshSearchConfig();
+    if (!target) {
+      const rules = compiledSearchRedirects !== null ? compiledSearchRedirects : await ensureSearchRedirects();
+      target = matchSearchRedirect(url, rules);
+    }
+    if (!target || !/^https?:\/\//i.test(target)) return false;
     const now = Date.now();
     const prev = recentSearchRedirects.get(tabId);
     if (prev && prev.target === target && now - prev.at < 2000) return true;
@@ -3345,6 +3443,9 @@
     }
     if (Array.isArray(firstChunk.searchRedirects)) {
       updateSearchRedirects(firstChunk.searchRedirects);
+    }
+    if (firstChunk.searchConfig && typeof firstChunk.searchConfig === "object") {
+      updateSearchConfig(firstChunk.searchConfig);
     }
     return {
       version: String(firstChunk.version || ""),
@@ -3947,6 +4048,9 @@
         && raw.removeParamDNR && typeof raw.removeParamDNR === "object";
       if (valid && Array.isArray(raw.searchRedirects)) {
         updateSearchRedirects(raw.searchRedirects);
+      }
+      if (valid && raw.searchConfig && typeof raw.searchConfig === "object") {
+        updateSearchConfig(raw.searchConfig);
       }
       return {
         storage,

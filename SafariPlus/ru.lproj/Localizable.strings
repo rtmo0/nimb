@@ -1506,3 +1506,24 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Into:" = "На язык:";
 "Translation between these languages is not available." = "Перевод между этими языками недоступен.";
 "The translation languages were not downloaded." = "Языки для перевода не загружены.";
+
+/* Search */
+"Send address-bar searches to another engine" = "Отправлять поиск из адресной строки в другую систему";
+"Custom…" = "Своя…";
+"The address needs %@ where the query goes." = "В адресе нужен %@ на месте запроса.";
+"Keep any engine in Safari › Settings › Search: Safari+ sees its search and opens the one chosen here instead." = "В Safari › Настройки › Поиск можно оставить любую систему: Safari+ увидит её поиск и откроет вместо неё выбранную здесь.";
+"Bangs" = "Бэнги";
+"Search a site directly with !shortcut" = "Искать сразу на сайте через !сокращение";
+"Type the shortcut anywhere in the query: “!yt cats” or “cats !yt”. A shortcut alone opens the site." = "Сокращение можно писать в любом месте запроса: «!yt котики» или «котики !yt». Одно сокращение без запроса открывает сайт.";
+"Add Bang…" = "Добавить бэнг…";
+"Turn All On" = "Включить все";
+"Try" = "Проверка";
+"Query" = "Запрос";
+"Safari’s own engine searches this." = "Это ищет поисковая система Safari.";
+"Yours" = "Ваши";
+"Built In" = "Встроенные";
+"Add Bang" = "Новый бэнг";
+"Edit Bang" = "Изменить бэнг";
+"Shortcut:" = "Сокращение:";
+"Address:" = "Адрес:";
+"Put %@ where the query goes. A shortcut of yours replaces a built-in one with the same name." = "Поставьте %@ на место запроса. Ваше сокращение заменяет встроенное с тем же именем.";
