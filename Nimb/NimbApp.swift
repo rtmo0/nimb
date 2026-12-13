@@ -54,7 +54,6 @@ struct nimbApp: App {
 
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @AppStorage(AppMode.storageKey) private var appMode: AppMode = .basic
-    @AppStorage(MenuBarPreference.key) private var showsMenuBarItem = false
 
     var body: some Scene {
         WindowGroup {
@@ -181,21 +180,13 @@ struct nimbApp: App {
         .defaultSize(width: 560, height: 440)
         .handlesExternalEvents(matching: Set<String>())
 
-        // Not for a headless launch (a background filter update).
-        // Writes only real changes: SwiftUI hands back the same value while it
-        // builds the scene, and storing it again re-renders the whole app,
-        // which hands it back again — a loop that pinned the main thread.
-        MenuBarExtra(isInserted: Binding(
-            get: { showsMenuBarItem && !HeadlessLaunch.isHeadlessProcess },
-            set: { newValue in
-                guard !HeadlessLaunch.isHeadlessProcess, newValue != showsMenuBarItem else { return }
-                showsMenuBarItem = newValue
-            }
-        )) {
+        // Nimb lives in the menu bar, never in the Dock: this item is how it
+        // is reached. Not for a headless launch (a background filter update).
+        MenuBarExtra(isInserted: .constant(!HeadlessLaunch.isHeadlessProcess)) {
             MenuBarContent(filterManager: filterManager)
                 .modifier(AppAppearanceModifier(appearance: appearance))
         } label: {
-            Image(systemName: filterManager.isBlockingPaused ? "shield.slash" : "plus.square.on.square")
+            MenuBarLabel(paused: filterManager.isBlockingPaused)
         }
         .menuBarExtraStyle(.window)
 
@@ -212,8 +203,10 @@ struct nimbApp: App {
             return
         }
         guard url.scheme?.lowercased() == "nimb" else { return }
-        if url.host == "ai-settings" {
-            NotificationCenter.default.post(name: .nimbOpenAISettingsRequest, object: nil)
+        // nimb://settings/<pane>; nimb://ai-settings is the older AI link.
+        if url.host == "settings" || url.host == "ai-settings" {
+            let pane = url.host == "ai-settings" ? SettingsPane.ai.rawValue : url.pathComponents.dropFirst().first
+            NotificationCenter.default.post(name: .nimbOpenSettingsRequest, object: pane)
             return
         }
         if url.host == "call-assistant" {

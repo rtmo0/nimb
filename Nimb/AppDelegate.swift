@@ -31,7 +31,8 @@ extension Notification.Name {
     static let nimbSetAppModeRequest = Notification.Name("nimbSetAppModeRequest")
     /// Deep-link from the Safari popover to Site Overrides (optional host string in `object`).
     static let nimbOpenSiteOverridesRequest = Notification.Name("nimbOpenSiteOverridesRequest")
-    static let nimbOpenAISettingsRequest = Notification.Name("nimbOpenAISettingsRequest")
+    /// Opens Settings at a pane (`SettingsPane` raw value in `object`, else General).
+    static let nimbOpenSettingsRequest = Notification.Name("nimbOpenSettingsRequest")
 }
 
 
@@ -206,9 +207,8 @@ fileprivate func scheduleMessage(from status: SharedAutoUpdateManager.AutoUpdate
 
 extension AppDelegate: NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // A headless run hides its only window at launch; it quits itself when
-        // done. Otherwise DockPresence decides: Nimb leaves the Dock and quits
-        // once a download or an open assistant panel no longer needs it.
+        // Nimb keeps running in the menu bar with its windows closed; a
+        // headless run quits itself when done.
         false
     }
 
@@ -293,13 +293,6 @@ extension AppDelegate: NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // 1.18.5 took Nimb out of the menu bar by default; anyone who had it
-        // from the old default loses it once. Settings › General brings it back.
-        let menuBarMigration = "menuBar.defaultOff.v1"
-        if !UserDefaults.standard.bool(forKey: menuBarMigration) {
-            UserDefaults.standard.set(false, forKey: MenuBarPreference.key)
-            UserDefaults.standard.set(true, forKey: menuBarMigration)
-        }
         // A headless launch from the Safari extension (#528) must never show
         // a Dock icon or a window. Accessory policy has to be set before the
         // scene machinery creates the window.
@@ -314,7 +307,6 @@ extension AppDelegate: NSApplicationDelegate {
             return
         }
         Task { await ConcurrentLogManager.shared.logLaunch() }
-        DockPresence.shared.install()
         let mainWindowFrameRestorer = MainWindowFrameRestorer()
         mainWindowFrameRestorer.install(application: NSApp)
         self.mainWindowFrameRestorer = mainWindowFrameRestorer

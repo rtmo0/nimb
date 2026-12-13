@@ -2,16 +2,13 @@
 //  MenuBarContent.swift
 //  Nimb
 //
-//  Nimb in the menu bar: blocking on or paused, the Music player,
-//  downloads, the assistants and the search engine, without opening the app.
+//  Nimb lives in the menu bar (it has no Dock icon): blocking on or paused,
+//  the Music player, downloads, the assistants, the search engine and every
+//  settings pane, without opening the app.
 //
 
 import NimbCore
 import SwiftUI
-
-enum MenuBarPreference {
-    static let key = "menuBar.show"
-}
 
 struct MenuBarContent: View {
     @ObservedObject var filterManager: AppFilterManager
@@ -36,9 +33,10 @@ struct MenuBarContent: View {
             Divider().padding(.vertical, 8)
             searchSection
             Divider().padding(.vertical, 8)
+            settingsSection
+            Divider().padding(.vertical, 8)
             HStack {
-                Button("Open Nimb") { FeatureOpeners.mainWindow() }
-                Button("Settings…") { open.settings(.general) }
+                Button("Filter Lists…") { FeatureOpeners.mainWindow() }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }
@@ -55,9 +53,10 @@ struct MenuBarContent: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: filterManager.isBlockingPaused ? "shield.slash" : "shield.lefthalf.filled")
-                .font(.title2)
-                .foregroundStyle(filterManager.isBlockingPaused ? Color.orange : Color.accentColor)
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 30, height: 30)
+                .saturation(filterManager.isBlockingPaused ? 0 : 1)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Nimb").font(.headline)
                 Text(filterManager.isBlockingPaused ? "Blocking is paused" : "Blocking is on")
@@ -76,13 +75,33 @@ struct MenuBarContent: View {
         }
     }
 
+    private var settingsSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Settings").font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+                ForEach(SettingsPane.allCases) { pane in
+                    Button { open.settings(pane) } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: pane.systemImage).font(.system(size: 15)).frame(height: 18)
+                            Text(pane.title).font(.caption).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(MenuRowStyle())
+                }
+            }
+        }
+    }
+
     private var downloadsDetail: String {
         let active = downloads.activeCount
         return active > 0 ? String(localized: "\(active) downloading") : ""
     }
 
     private var searchSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 8) {
             Toggle("Search with", isOn: Binding(
                 get: { search.redirectEnabled },
                 set: { search.redirectEnabled = $0; SearchPreferences.save(search) }

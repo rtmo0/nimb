@@ -315,14 +315,6 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: .nimbShowLogsRequest)) { _ in
                 showingLogs = true
             }
-            .onReceive(NotificationCenter.default.publisher(for: .nimbOpenAISettingsRequest)) { _ in
-                SettingsRouter.shared.pane = .ai
-                openSettings()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .nimbOpenSiteOverridesRequest)) { note in
-                SettingsRouter.shared.showSiteOverrides(host: note.object as? String)
-                openSettings()
-            }
             .onReceive(dataManager.isForeignFiltersExpandedChanges) { newValue in
                 guard isForeignFiltersExpanded != newValue else { return }
                 isForeignFiltersExpanded = newValue

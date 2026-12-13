@@ -40,7 +40,6 @@ struct SettingsView: View {
     @State private var showingBackupStatus = false
     @State private var showingBlockedCountWarning = false
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
-    @AppStorage(MenuBarPreference.key) private var showsMenuBarItem = false
 
     // Computed properties backed by protobuf
     private var autoUpdateEnabled: Bool {
@@ -426,6 +425,7 @@ struct SettingsView: View {
                     .tag(pane)
             }
         }
+        .background(SettingsToolbarLabels(pane: router.pane))
         .onAppear {
             showAllListsSwitch = (appMode == .advanced)
             syncCosmeticFilteringState()
@@ -485,21 +485,14 @@ struct SettingsView: View {
                 SettingsCheckbox(
                     title: "Show All Lists",
                     isOn: showAllListsBinding,
-                    note: Text("Shows every filter list and userscript, with search, reordering, custom lists, and a manual Apply button.")
-                )
-            }
-            SettingsRow("Menu Bar") {
-                SettingsCheckbox(
-                    title: "Show Nimb in the Menu Bar",
-                    isOn: $showsMenuBarItem,
-                    note: Text("Blocking on or off, the Music player, downloads, the assistants and the search engine, one click away.")
+                    note: Text("Adds search, reordering, custom lists and a manual Apply.")
                 )
             }
             SettingsRow("Toolbar Button") {
                 SettingsCheckbox(
                     title: "Blocked Request Count",
                     isOn: blockedRequestCountBinding,
-                    note: Text("Shows on the toolbar icon how many requests Nimb blocked on the current page. Only some blocks are counted.")
+                    note: Text("A count of blocked requests on the Safari button.")
                 )
             }
             SettingsDivider()
@@ -517,7 +510,7 @@ struct SettingsView: View {
                 SettingsCheckbox(
                     title: "Nimb",
                     isOn: masterProtectionBinding,
-                    note: Text("Turns every protection component on or off. The Pause button in the toolbar does the same thing.")
+                    note: Text("Turns all protection on or off.")
                 )
                 .disabled(filterManager.isReloadBusy)
             }
@@ -532,13 +525,13 @@ struct SettingsView: View {
                     SettingsCheckbox(
                         title: "Cosmetic Filtering",
                         isOn: cosmeticFilteringBinding,
-                        note: Text("Hides ad placeholders and other page elements using CSS rules from your filter lists.")
+                        note: Text("Hides leftover ad spaces on pages.")
                     )
                     if cosmeticFilteringEnabled {
                         SettingsCheckbox(
                             title: "Generic Rules",
                             isOn: cosmeticGenericRulesBinding,
-                            note: Text("Hides elements on every site with rules that don't name one. Turning this off keeps site-specific hiding and makes pages lighter.")
+                            note: Text("Rules for every site. Off makes pages lighter.")
                         )
                         .padding(.leading, 20)
                     }
@@ -557,13 +550,13 @@ struct SettingsView: View {
                     SettingsCheckbox(
                         title: "Block Autoplay",
                         isOn: blockAutoplayBinding,
-                        note: Text("Blocks video and audio from starting automatically until you interact with the page. Off uses Safari's default behavior.")
+                        note: Text("Video and audio wait until you click the page.")
                     )
                 }
             }
             .disabled(filterManager.isReloadBusy)
             SettingsRow(nil) {
-                SettingsNote("These defaults apply to every website. To make an exception for one site, open it in Safari and use the Nimb button.")
+                SettingsNote("For a single site, use the Nimb button in Safari.")
             }
         }
     }
@@ -580,7 +573,7 @@ struct SettingsView: View {
                             .monospacedDigit()
                     }
                 }
-                SettingsNote("Review or undo per-site overrides and Element Zapper rules in Site Overrides.")
+                SettingsNote("Per-site settings and Element Zapper rules.")
             }
             if ProtobufDataManager.safariSupportsRegexRedirects {
                 SettingsRow("Regex Redirects") {
@@ -593,7 +586,7 @@ struct SettingsView: View {
                     SettingsCheckbox(
                         title: "Global Privacy Control",
                         isOn: globalPrivacyControlBinding,
-                        note: Text("Global Privacy Control asks websites not to sell or share personal data. Only some places require sites to honor it. It may make your browser easier to fingerprint.")
+                        note: Text("Asks sites not to sell or share your data. It may make you easier to fingerprint.")
                             + Text(" ") + Text(gpcLearnMore)
                     )
                 }
@@ -627,7 +620,7 @@ struct SettingsView: View {
                 SettingsCheckbox(
                     title: "Background Update Agent",
                     isOn: backgroundAgentEnabledBinding,
-                    note: Text("Keeps filters updating while Nimb is closed. Turn off to update only while Nimb is open.")
+                    note: Text("Updates filters even when Nimb isn't running.")
                 )
                 .disabled(!isAutoUpdateScheduleActive)
             }
@@ -661,7 +654,7 @@ struct SettingsView: View {
                     Button("Export…") { exportBackup() }
                     Button("Import…") { showingImportDialog = true }
                 }
-                SettingsNote("Saves filter lists, userscripts, site overrides, and settings to a file you can restore later.")
+                SettingsNote("Filter lists, userscripts, site settings and preferences, in one file.")
             }
         }
     }

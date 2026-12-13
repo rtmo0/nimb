@@ -645,7 +645,7 @@
     "message": "Переводить субтитры"
   },
   "popup_captions_hint": {
-    "message": "Включите субтитры в плеере. Apple Translation на этом Mac покажет их на вашем языке над оригиналом."
+    "message": "Субтитры плеера появятся с переводом над оригиналом."
   },
   "captions_download": {
     "message": "Загрузите языки $VALUE$ в Системных настройках › Основные › Язык и регион › Языки перевода.",
@@ -700,5 +700,11 @@
   "popup_ai_settings": {
     "message": "Подключить ChatGPT или Claude ›",
     "description": "Popup link to AI settings"
-  }
+  },
+    "popup_youtube_quality_wifi": {
+        "message": "Качество видео"
+    },
+    "popup_youtube_quality_mobile": {
+        "message": "Через точку доступа"
+    }
 }

@@ -49,7 +49,7 @@ struct AISettingsPane: View {
                     .fixedSize()
                 }
             }
-            SettingsNote("Nimb runs OpenAI’s Codex and Anthropic’s Claude Code, signed in with your own account; the sign-in stays with them, in ~/.codex and ~/.claude. Page text goes only to the provider you choose. The page assistant opens from the Nimb button in Safari (Ask AI) or with View › Assistant.")
+            SettingsNote("Sign-in stays with Codex and Claude Code. Page text goes only to the provider you choose.")
         }
         .task { await store.refresh() }
     }

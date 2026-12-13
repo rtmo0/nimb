@@ -660,7 +660,7 @@
     "message": "Translate subtitles"
   },
   "popup_captions_hint": {
-    "message": "Turn on subtitles in the player. Apple Translation on this Mac shows them in your language above the originals."
+    "message": "Player subtitles show translated above the originals."
   },
   "captions_download": {
     "message": "Download $VALUE$ in System Settings › General › Language & Region › Translation Languages.",
@@ -715,5 +715,11 @@
   "popup_ai_settings": {
     "message": "Connect ChatGPT or Claude ›",
     "description": "Popup link to AI settings"
-  }
+  },
+    "popup_youtube_quality_wifi": {
+        "message": "Video quality"
+    },
+    "popup_youtube_quality_mobile": {
+        "message": "On a hotspot"
+    }
 }

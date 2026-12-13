@@ -24,7 +24,7 @@ struct MediaSettingsPane: View {
                 }
                 .labelsHidden()
                 .fixedSize()
-                SettingsNote("M4A keeps the sound exactly as the site streams it. MP3 is converted at the highest quality.")
+                SettingsNote("M4A keeps the original sound; MP3 is converted.")
             }
 
             SettingsRow("Music") {
@@ -36,7 +36,7 @@ struct MediaSettingsPane: View {
                         .frame(width: 180)
                 }
                 .disabled(!addToMusic)
-                SettingsNote("The first time, macOS asks to let Nimb control Music. Without it, tracks still reach the library, but not the playlist.")
+                SettingsNote("macOS asks once to let Nimb add tracks to the playlist.")
             }
 
             SettingsDivider()
@@ -50,7 +50,7 @@ struct MediaSettingsPane: View {
                 }
                 .labelsHidden()
                 .fixedSize()
-                SettingsNote("Videos are saved as MP4, with H.264 preferred so QuickTime and Photos open them.")
+                SettingsNote("Saved as MP4 that QuickTime and Photos open.")
             }
 
             SettingsRow("Folders") {
@@ -68,7 +68,7 @@ struct MediaSettingsPane: View {
                         .disabled(manager.isUpdatingTools || manager.tools.isUpdating)
                     Button("Show Downloads") { openWindow(id: DownloadsWindow.id) }
                 }
-                SettingsNote("yt-dlp, ffmpeg and deno are downloaded from their official releases and checked against published checksums. yt-dlp updates itself once a day. DRM-protected streams cannot be saved.")
+                SettingsNote("yt-dlp, ffmpeg and deno from their official releases, checksum-verified. DRM-protected streams can't be saved.")
             }
         }
         .onAppear { manager.viewAppeared() }

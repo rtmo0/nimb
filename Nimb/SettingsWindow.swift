@@ -67,7 +67,7 @@ struct SettingsPaneLayout<Content: View>: View {
         }
         .padding(.horizontal, 28)
         .padding(.vertical, 22)
-        .frame(width: 620, alignment: .topLeading)
+        .frame(width: 700, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -156,5 +156,30 @@ struct SettingsSheet<Content: View>: View {
                 }
         }
         .frame(minWidth: 640, idealWidth: 720, minHeight: 480, idealHeight: 620)
+    }
+}
+
+/// Shows each pane's name under its icon, as Safari's settings do; the
+/// settings toolbar otherwise comes up with icons alone.
+struct SettingsToolbarLabels: NSViewRepresentable {
+    /// Passed so the toolbar is set again on every pane switch, which resets it.
+    let pane: SettingsPane
+
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ nsView: NSView, context: Context) { (nsView as? Probe)?.apply() }
+
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+
+        func apply() {
+            DispatchQueue.main.async { [weak self] in
+                guard let toolbar = self?.window?.toolbar else { return }
+                if toolbar.displayMode != .iconAndLabel { toolbar.displayMode = .iconAndLabel }
+                toolbar.allowsUserCustomization = false
+            }
+        }
     }
 }

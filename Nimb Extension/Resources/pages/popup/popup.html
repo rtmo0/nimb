@@ -191,10 +191,6 @@
         </div>
         <div class="pane" data-pane="media" role="tabpanel">
         <div id="media-section" class="section" hidden>
-            <div class="label section-label">
-                <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.2V3.6l7-1.4v8.4"/><circle cx="4.3" cy="12.2" r="1.7"/><circle cx="11.3" cy="10.6" r="1.7"/></svg>
-                <span data-i18n="popup_media">Media</span>
-            </div>
             <div id="music-player" class="music-player" hidden>
                 <img id="music-artwork" class="music-artwork" alt="" hidden>
                 <div class="music-text">
@@ -233,7 +229,7 @@
                 <div class="hint" data-i18n="popup_media_shortcuts">Option-. faster · Option-, slower · Option-0 normal</div>
             </div>
             <div id="media-download-row" class="button-row" hidden>
-                <button id="media-audio" class="btn btn-primary" type="button" data-i18n="popup_media_audio">Audio to Music</button>
+                <button id="media-audio" class="btn btn-secondary" type="button" data-i18n="popup_media_audio">Audio to Music</button>
                 <button id="media-video" class="btn btn-secondary" type="button" data-i18n="popup_media_video">Download Video</button>
             </div>
             <button id="music-find" class="inline-link music-find" type="button" hidden data-i18n="popup_media_find">Find in Apple Music</button>
@@ -249,17 +245,16 @@
         </div>
 
         <div id="youtube-quality" class="section" hidden>
-            <div class="label section-label" data-i18n="popup_youtube_quality">YouTube video quality</div>
-            <label class="toggle-row"><span data-i18n="popup_youtube_wifi">Wi-Fi or Ethernet</span><select id="youtubeWifi"></select></label>
-            <label class="toggle-row"><span data-i18n="popup_youtube_mobile">Cellular or hotspot</span><select id="youtubeMobile"></select></label>
-            <div class="row keyboard-toggle-row">
+            <label class="toggle-row"><span data-i18n="popup_youtube_quality_wifi">Video quality</span><select id="youtubeWifi"></select></label>
+            <label class="toggle-row"><span data-i18n="popup_youtube_quality_mobile">On a hotspot</span><select id="youtubeMobile"></select></label>
+            <div class="row">
                 <div id="captions-title" class="label" data-i18n="popup_captions">Translate subtitles</div>
                 <label class="switch" for="captions-toggle">
                     <input id="captions-toggle" type="checkbox" aria-labelledby="captions-title" />
                     <span class="slider" aria-hidden="true"></span>
                 </label>
             </div>
-            <div class="hint" data-i18n="popup_captions_hint">Turn on subtitles in the player. Apple Translation on this Mac shows them in your language above the originals.</div>
+            <div class="hint" data-i18n="popup_captions_hint">Player subtitles show translated above the originals.</div>
         </div>
 
         </div>
