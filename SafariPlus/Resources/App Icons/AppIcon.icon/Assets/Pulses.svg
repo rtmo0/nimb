@@ -1,0 +1,6 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <title>Pulses</title>
+  <g fill="none" stroke="#9FD8FF" stroke-linecap="round">
+    <circle cx="512" cy="512" r="410" stroke-width="10" stroke-opacity="0.35"/>
+  </g>
+</svg>

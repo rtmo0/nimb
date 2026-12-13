@@ -1,6 +1,0 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <title>Needle</title>
-  <polygon points="726,298 558,558 466,466" fill="#FF3B30"/>
-  <polygon points="298,726 466,466 558,558" fill="#E9EEF5"/>
-  <circle cx="512" cy="512" r="22" fill="#FFFFFF"/>
-</svg>

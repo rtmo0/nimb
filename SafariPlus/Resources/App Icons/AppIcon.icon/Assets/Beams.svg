@@ -1,0 +1,17 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <title>Beams</title>
+  <g transform="rotate(28 512 512)">
+    <g fill="#7FE3FF" fill-opacity="0.28">
+      <polygon points="512,512 404,30 620,30"/>
+      <polygon points="512,512 404,994 620,994"/>
+    </g>
+    <g fill="#B8F0FF" fill-opacity="0.55">
+      <polygon points="512,512 456,30 568,30"/>
+      <polygon points="512,512 456,994 568,994"/>
+    </g>
+    <g fill="#FFFFFF">
+      <polygon points="512,512 494,30 530,30"/>
+      <polygon points="512,512 494,994 530,994"/>
+    </g>
+  </g>
+</svg>
