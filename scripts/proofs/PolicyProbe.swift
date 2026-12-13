@@ -1,6 +1,6 @@
 import AppKit
 import Foundation
-import wBlockCoreService
+import SafariPlusCore
 
 // Compile this alongside app policy sources and link the real core framework.
 // JSON is just transport; every operation below calls the production API.
@@ -57,7 +57,7 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
       case "menus":
         return values.map { e -> Values in
           let source =
-            e.b("remote") ? "https://example.com/list" : e.b("inline") ? "wblock://userlist/local" : "file:///list"
+            e.b("remote") ? "https://example.com/list" : e.b("inline") ? "safariplus://userlist/local" : "file:///list"
           let list = FilterList(name: "List", url: URL(string: source)!, category: .foreign, isCustom: e.b("custom"))
           let filterActions = ContextMenuActionAvailability.filterActions(for: list, isDownloaded: e.b("downloaded"))
           for category in FilterListCategory.allCases {
@@ -76,7 +76,7 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
       case "refresh":
         let lists = values.enumerated().map { i, e -> FilterList in
           var f = FilterList(
-            name: String(i), url: URL(string: e.b("remote") ? "https://example.com/\(i)" : "wblock://userlist/\(i)")!,
+            name: String(i), url: URL(string: e.b("remote") ? "https://example.com/\(i)" : "safariplus://userlist/\(i)")!,
             category: .ads)
           f.updatesAutomatically = e.b("automatic")
           f.autoUpdateOptIn = e.b("automatic") && e.b("optIn")
@@ -102,7 +102,7 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
           let newValue = e.b("newValue")
           var filter = FilterList(
             name: "List",
-            url: URL(string: remote ? "https://example.com/list.txt" : "wblock://userlist/local")!,
+            url: URL(string: remote ? "https://example.com/list.txt" : "safariplus://userlist/local")!,
             category: .ads
           )
           filter.applyAutoUpdateToggle(newValue, categoryEnabled: categoryEnabled)
@@ -986,7 +986,7 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
 // and one scratch directory, emptied before each trace and removed when the probe exits.
 @MainActor enum Scratch {
   static let id = UUID().uuidString
-  static let popupGroup = "test.wblock.policy-probe.popup.\(id)", pauseGroup = "policy-probe-pause-\(id)"
+  static let popupGroup = "test.safariplus.policy-probe.popup.\(id)", pauseGroup = "policy-probe-pause-\(id)"
   static let directory: URL = {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("policy-probe-\(id)", isDirectory: true)
     atexit {

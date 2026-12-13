@@ -2,10 +2,10 @@
 set -euo pipefail
 
 # Minifies the unminified extension JS sources in extension-src/ and the
-# procedural cosmetic engine in Packages/wblock-engine/js/ into the shipped
-# Safari extension resources in "wBlock Scripts/Resources/".
+# procedural cosmetic engine in Packages/filter-engine/js/ into the shipped
+# Safari extension resources in "SafariPlus Extension/Resources/".
 #
-# extension-src/*.js and Packages/wblock-engine/js/procedural.js are the source
+# extension-src/*.js and Packages/filter-engine/js/procedural.js are the source
 # of truth. The Resources copies are generated artifacts — never edit them.
 #
 # Usage: ./scripts/minify-extension-js.sh
@@ -28,8 +28,8 @@ error()   { echo -e "${RED}[error]${RESET} $*" >&2; }
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="${ROOT_DIR}/extension-src"
-ENGINE_JS_DIR="${ROOT_DIR}/Packages/wblock-engine/js"
-RES_DIR="${ROOT_DIR}/wBlock Scripts/Resources"
+ENGINE_JS_DIR="${ROOT_DIR}/Packages/filter-engine/js"
+RES_DIR="${ROOT_DIR}/SafariPlus Extension/Resources"
 
 FAIL=0
 
@@ -61,7 +61,7 @@ minify_one() {
   # keeps its own short banner.
   {
     if [[ "${name}" == "no-autoplay-gate" ]]; then
-      printf '/*! wBlock No Autoplay gate. */\n'
+      printf '/*! SafariPlus No Autoplay gate. */\n'
     fi
     printf '/*! Generated artifact — do not edit. Edit %s and run scripts/minify-extension-js.sh */\n' "${rel_src}"
     cat "${tmp}"
@@ -122,7 +122,7 @@ minify_one "${SRC_DIR}/zapper-picker.js" "zapper-picker"
 minify_one "${ENGINE_JS_DIR}/procedural.js" "procedural"
 
 # One file per uBO scriptlet, generated from the engine's resources.
-info "Generating scriptlets/ (Packages/wblock-engine/resources/resources.json)..."
+info "Generating scriptlets/ (Packages/filter-engine/resources/resources.json)..."
 SCRIPTLETS_TMP="$(mktemp -d)"
 node "${ENGINE_JS_DIR}/build-scriptlets.mjs" "${SCRIPTLETS_TMP}"
 rm -rf "${RES_DIR}/scriptlets"
@@ -157,11 +157,11 @@ check_grep "procedural API use" "wbeProcedural" "${RES_DIR}/background.js"
 # background.js loads scriptlets/adguard.js on demand; the library itself must stay out of it.
 check_absent "bundled AdGuard runtime" "ExtendedCss|scriptletsMap" "${RES_DIR}/background.js"
 check_absent "retired AdGuard runtime" "tswebextension|adguardScriptlets|ExtendedCss|getScriptletFunction|scriptletsMap" "${RES_DIR}/content.js"
-check_grep "zapper core bridge" "__wblockZapperCore" "${RES_DIR}/zapper-content.js"
-check_grep "zapper picker bridge" "__wblockZapperCore" "${RES_DIR}/zapper-picker.js"
-check_absent "picker UI in lightweight zapper-content" "wblock-zapper-root|wblock-zapper-highlight|wblock-overflow" "${RES_DIR}/zapper-content.js"
-check_grep "pageSupportProbe in content.js" "wblock:pageSupportProbe" "${RES_DIR}/content.js"
-check_grep "redirect guard" "__wblockRedirectGuardInstalled" "${RES_DIR}/redirect-guard.js"
+check_grep "zapper core bridge" "__safariplusZapperCore" "${RES_DIR}/zapper-content.js"
+check_grep "zapper picker bridge" "__safariplusZapperCore" "${RES_DIR}/zapper-picker.js"
+check_absent "picker UI in lightweight zapper-content" "safariplus-zapper-root|safariplus-zapper-highlight|safariplus-overflow" "${RES_DIR}/zapper-content.js"
+check_grep "pageSupportProbe in content.js" "safariplus:pageSupportProbe" "${RES_DIR}/content.js"
+check_grep "redirect guard" "__safariplusRedirectGuardInstalled" "${RES_DIR}/redirect-guard.js"
 
 if [[ "${FAIL}" -ne 0 ]]; then
   error "Minification verification failed."

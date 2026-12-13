@@ -1,5 +1,5 @@
 {
-  "name": "wblock-policy-proofs",
+  "name": "safariplus-policy-proofs",
   "private": true,
   "type": "module",
   "scripts": { "test": "node verify.mjs" },

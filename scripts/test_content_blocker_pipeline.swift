@@ -1,6 +1,6 @@
 import Foundation
 internal import SwiftProtobuf
-@testable import wBlockCoreService
+@testable import SafariPlusCore
 
 @main
 struct ContentBlockerPipelineTests {
@@ -46,9 +46,9 @@ struct ContentBlockerPipelineTests {
     }
 
     private static func withTempContainer<T>(_ name: String, _ body: (URL, String) throws -> T) throws -> T {
-        let group = "group.wblock.test.\(name).\(UUID().uuidString.prefix(8))"
+        let group = "group.safariplus.test.\(name).\(UUID().uuidString.prefix(8))"
         let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("wblock-\(name)-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("safariplus-\(name)-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer {
             try? FileManager.default.removeItem(at: dir)
@@ -58,9 +58,9 @@ struct ContentBlockerPipelineTests {
     }
 
     private static func withTempContainerAsync<T>(_ name: String, _ body: (URL, String) async throws -> T) async throws -> T {
-        let group = "group.wblock.test.\(name).\(UUID().uuidString.prefix(8))"
+        let group = "group.safariplus.test.\(name).\(UUID().uuidString.prefix(8))"
         let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("wblock-\(name)-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("safariplus-\(name)-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer {
             try? FileManager.default.removeItem(at: dir)
@@ -193,14 +193,14 @@ struct ContentBlockerPipelineTests {
     // MARK: - URL Identity (#681) & FilterList Site Exclusion Metadata
 
     private static func testURLIdentityAndSiteExclusionMetadata() {
-        let a = URL(string: "http://wblock.goat/list.txt")!
-        let b = URL(string: "https://wblock.goat/list.txt")!
-        let c = URL(string: "https://WBLOCK.goat:443/list.txt/")!
-        let d = URL(string: "https://wblock.goat/other.txt")!
-        let e = URL(string: "https://wblock.goat/%2E%2E/x/%2E%2E/y/.././%6Cist.txt?format=%68osts#copy")!
+        let a = URL(string: "http://safariplus.goat/list.txt")!
+        let b = URL(string: "https://safariplus.goat/list.txt")!
+        let c = URL(string: "https://SAFARIPLUS.goat:443/list.txt/")!
+        let d = URL(string: "https://safariplus.goat/other.txt")!
+        let e = URL(string: "https://safariplus.goat/%2E%2E/x/%2E%2E/y/.././%6Cist.txt?format=%68osts#copy")!
         check(FilterListURLSupport.isSameList(a, b) && FilterListURLSupport.isSameList(b, c) && !FilterListURLSupport.isSameList(a, d), "URL identity basics")
-        check(FilterListURLSupport.isSameList(e, URL(string: "https://wblock.goat/list.txt?format=hosts")!)
-              && !FilterListURLSupport.isSameList(URL(string: "https://wblock.goat/a%2Fb")!, URL(string: "https://wblock.goat/a/b")!),
+        check(FilterListURLSupport.isSameList(e, URL(string: "https://safariplus.goat/list.txt?format=hosts")!)
+              && !FilterListURLSupport.isSameList(URL(string: "https://safariplus.goat/a%2Fb")!, URL(string: "https://safariplus.goat/a/b")!),
               "percent-encoding and encoded slash distinction")
 
         for only in [false, true] {
@@ -241,7 +241,7 @@ struct ContentBlockerPipelineTests {
         checkEqual(ContentBlockerMappingService.orderedForCompilation([small, never, mid, big]).map(\.name),
                    ["small-new", "mid", "big-old", "never-checked"], "compile order is newest first")
 
-        let pasted = list("pasted", rules: 2, updated: 6_000, url: URL(string: "wblock://userlist/local")!)
+        let pasted = list("pasted", rules: 2, updated: 6_000, url: URL(string: "safariplus://userlist/local")!)
         let fileImported = list("file", rules: 2, updated: 4_000, url: URL(fileURLWithPath: "/Users/example/list.txt"))
         checkEqual(ContentBlockerMappingService.orderedForCompilation([big, pasted, fileImported]).map(\.name),
                    ["pasted", "file", "big-old"], "local imports use stored update dates")
@@ -666,16 +666,16 @@ struct ContentBlockerPipelineTests {
 
     private static func testCompilationProvenanceAndMigration() throws {
         // Protobuf field 13 (uniqueRuleCount) vs field 16 (admittedSourceRuleCount).
-        var legacy = Wblock_Data_FilterListData()
+        var legacy = Safariplus_Data_FilterListData()
         legacy.id = UUID().uuidString; legacy.name = "Legacy"; legacy.url = "https://example.com/legacy.txt"
         legacy.category = .custom; legacy.uniqueRuleCount = 123
-        let decLegacy = try Wblock_Data_FilterListData(serializedBytes: legacy.serializedData())
+        let decLegacy = try Safariplus_Data_FilterListData(serializedBytes: legacy.serializedData())
         check(decLegacy.hasUniqueRuleCount && decLegacy.uniqueRuleCount == 123 && !decLegacy.hasAdmittedSourceRuleCount, "legacy protobuf field isolation")
 
-        var current = Wblock_Data_FilterListData()
+        var current = Safariplus_Data_FilterListData()
         current.id = UUID().uuidString; current.name = "Current"; current.url = "https://example.com/current.txt"
         current.category = .privacy; current.admittedSourceRuleCount = 77
-        let decCurrent = try Wblock_Data_FilterListData(serializedBytes: current.serializedData())
+        let decCurrent = try Safariplus_Data_FilterListData(serializedBytes: current.serializedData())
         check(decCurrent.hasAdmittedSourceRuleCount && decCurrent.admittedSourceRuleCount == 77 && !decCurrent.hasUniqueRuleCount, "admitted field round-trip")
 
         // FilterList Codable migration.
@@ -819,33 +819,33 @@ struct ContentBlockerPipelineTests {
             check(UpgradeStateStore.lastAppliedUpgradeSignature(storeURL: gateURL) == ContentBlockerService.upgradeSignature, "accepts current sig")
 
             let stateURL = container.appendingPathComponent("state.json")
-            let legacySuite = "test.wblock.upgrade-legacy.\(UUID().uuidString)"
+            let legacySuite = "test.safariplus.upgrade-legacy.\(UUID().uuidString)"
             let legacyDefaults = UserDefaults(suiteName: legacySuite)!
             defer { legacyDefaults.removePersistentDomain(forName: legacySuite) }
             let handoverID = UUID()
             check(!UpgradeStateStore.hasSeenUpgradeNotice(storeURL: stateURL)
-                  && UpgradeStateStore.adGuardHandoverPending(legacyKey: "wBlock.adGuardHandoverPending.4", storeURL: stateURL) == nil, "state starts clean")
-            legacyDefaults.set(true, forKey: "wBlock.upgradeNotice.4.0")
+                  && UpgradeStateStore.adGuardHandoverPending(legacyKey: "Safari+.adGuardHandoverPending.4", storeURL: stateURL) == nil, "state starts clean")
+            legacyDefaults.set(true, forKey: "Safari+.upgradeNotice.4.0")
             legacyDefaults.set("legacy-sig", forKey: SharedAutoUpdateManager.lastAppliedUpgradeSignatureKey)
-            legacyDefaults.set(true, forKey: "wBlock.changedDefaults.4.0.2")
-            legacyDefaults.set([handoverID.uuidString], forKey: "wBlock.adGuardHandoverPending.4")
+            legacyDefaults.set(true, forKey: "Safari+.changedDefaults.4.0.2")
+            legacyDefaults.set([handoverID.uuidString], forKey: "Safari+.adGuardHandoverPending.4")
             check(UpgradeStateStore.hasSeenUpgradeNotice(storeURL: stateURL, legacyDefaults: legacyDefaults)
                   && UpgradeStateStore.lastAppliedUpgradeSignature(storeURL: stateURL, legacyDefaults: legacyDefaults) == "legacy-sig"
-                  && UpgradeStateStore.hasCompletedMigration("wBlock.changedDefaults.4.0.2", storeURL: stateURL, legacyDefaults: legacyDefaults)
-                  && UpgradeStateStore.adGuardHandoverPending(legacyKey: "wBlock.adGuardHandoverPending.4", storeURL: stateURL, legacyDefaults: legacyDefaults) == [handoverID],
+                  && UpgradeStateStore.hasCompletedMigration("Safari+.changedDefaults.4.0.2", storeURL: stateURL, legacyDefaults: legacyDefaults)
+                  && UpgradeStateStore.adGuardHandoverPending(legacyKey: "Safari+.adGuardHandoverPending.4", storeURL: stateURL, legacyDefaults: legacyDefaults) == [handoverID],
                   "legacy UserDefaults keys migrate")
             legacyDefaults.removePersistentDomain(forName: legacySuite)
             check(UpgradeStateStore.hasSeenUpgradeNotice(storeURL: stateURL)
                   && UpgradeStateStore.lastAppliedUpgradeSignature(storeURL: stateURL) == "legacy-sig"
-                  && UpgradeStateStore.hasCompletedMigration("wBlock.changedDefaults.4.0.2", storeURL: stateURL)
-                  && UpgradeStateStore.adGuardHandoverPending(legacyKey: "wBlock.adGuardHandoverPending.4", storeURL: stateURL) == [handoverID],
+                  && UpgradeStateStore.hasCompletedMigration("Safari+.changedDefaults.4.0.2", storeURL: stateURL)
+                  && UpgradeStateStore.adGuardHandoverPending(legacyKey: "Safari+.adGuardHandoverPending.4", storeURL: stateURL) == [handoverID],
                   "migrated values persist in file alone")
             UpgradeStateStore.reset(storeURL: stateURL)
             check(!UpgradeStateStore.hasSeenUpgradeNotice(storeURL: stateURL) && UpgradeStateStore.lastAppliedUpgradeSignature(storeURL: stateURL) == nil, "reset clears state")
 
-            legacyDefaults.set("stale-fail", forKey: "wBlock.lastFailedUpgradeSignature")
+            legacyDefaults.set("stale-fail", forKey: "Safari+.lastFailedUpgradeSignature")
             check(UpgradeStateStore.lastFailedUpgradeSignature(storeURL: stateURL, legacyDefaults: legacyDefaults) == "stale-fail"
-                  && legacyDefaults.string(forKey: "wBlock.lastFailedUpgradeSignature") == nil, "failed sig migrates and clears legacy key")
+                  && legacyDefaults.string(forKey: "Safari+.lastFailedUpgradeSignature") == nil, "failed sig migrates and clears legacy key")
             UpgradeStateStore.setLastFailedUpgradeSignature(nil, storeURL: stateURL)
             check(UpgradeStateStore.lastFailedUpgradeSignature(storeURL: stateURL, legacyDefaults: legacyDefaults) == nil, "cleared failed sig stays nil")
 

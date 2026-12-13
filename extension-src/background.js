@@ -46,9 +46,9 @@
   };
   const sameStringList = (a, b) => Array.isArray(a) && Array.isArray(b)
     && a.length === b.length && a.every((value, index) => value === b[index]);
-  const WARM_SCRIPTLET_PREFIX = 'wblock-early-';
+  const WARM_SCRIPTLET_PREFIX = 'safariplus-early-';
   const WARM_SCRIPTLET_LEASE_MS = 7 * 24 * 60 * 60 * 1000;
-  const WARM_PROCEDURAL_PREFIX = 'wblock-procedural-';
+  const WARM_PROCEDURAL_PREFIX = 'safariplus-procedural-';
   const WARM_ORIGIN_LIMIT = 32;
   const warmOriginFromUrl = (url, prefix) => {
     if (typeof url !== 'string' || isCloudflareChallengeURL(url)) return null;
@@ -201,9 +201,9 @@
   const queueScriptletCalls = (calls, warm) => {
     try {
       if (warm === null) {
-        try { localStorage.removeItem('__wblock_scriptlets_v1'); } catch (_) {}
+        try { localStorage.removeItem('__safariplus_scriptlets_v1'); } catch (_) {}
       } else if (warm && Array.isArray(warm.calls)) {
-        try { localStorage.setItem('__wblock_scriptlets_v1', JSON.stringify(warm)); } catch (_) {}
+        try { localStorage.setItem('__safariplus_scriptlets_v1', JSON.stringify(warm)); } catch (_) {}
       }
       const ran = globalThis[Symbol.for('wbe.warmScriptletKeys')];
       const queue = globalThis.__wbeScriptletCalls || (globalThis.__wbeScriptletCalls = {});
@@ -230,7 +230,7 @@
   let adguardScriptlets;
   const loadAdguardScriptlets = () => adguardScriptlets || (adguardScriptlets = import('./scriptlets/adguard.js')
     .then(() => globalThis.wbeAdguardScriptlets || null)
-    .catch(error => { logError('[wBlock] Failed to load AdGuard scriptlets', error); return null; }));
+    .catch(error => { logError('[Safari+] Failed to load AdGuard scriptlets', error); return null; }));
   // A page script element, like AdGuard's injector, so the code runs as the
   // page wrote it. Runs as a function, so it must not close over anything.
   const runPageScript = code => {
@@ -238,11 +238,11 @@
       const parent = document.head || document.documentElement;
       if (!parent) return false;
       // Pages that enforce Trusted Types (YouTube) reject a plain string.
-      const key = Symbol.for('wBlock.pageScriptPolicy');
+      const key = Symbol.for('Safari+.pageScriptPolicy');
       let policy = window[key];
       if (policy === undefined) {
         try {
-          policy = window.trustedTypes ? window.trustedTypes.createPolicy('wblock-scripts', { createScript: text => text }) : null;
+          policy = window.trustedTypes ? window.trustedTypes.createPolicy('safariplus-scripts', { createScript: text => text }) : null;
         } catch (_) {
           policy = null;
         }
@@ -344,13 +344,13 @@
       results = await browser.scripting.executeScript(injection);
     } catch (error) {
       if (!isSkippedTarget(error)) {
-        logError('[wBlock] Failed to execute script in target', injection.target, 'error', error);
+        logError('[Safari+] Failed to execute script in target', injection.target, 'error', error);
       }
       return;
     }
     if (results?.[0]?.error) {
       if (!isSkippedTarget(results[0].error)) {
-        logError('[wBlock] Failed to execute script in target', injection.target, 'error', results[0].error);
+        logError('[Safari+] Failed to execute script in target', injection.target, 'error', results[0].error);
       }
       return;
     }
@@ -371,7 +371,7 @@
   // goes in last, only after every chunk succeeded, so it never stands for a
   // partial set. !important keeps the page's ordinary rules from covering it. Keep
   // the name in sync with content.js.
-  const FRAME_STYLES_MARKER = ':root { --wblock-frame-styles: 1 !important; }';
+  const FRAME_STYLES_MARKER = ':root { --safariplus-frame-styles: 1 !important; }';
   // Inserts the page's styles and hides into one frame, one chunk at a time. One
   // rule per selector: a selector the engine rejects drops only itself. A failed
   // chunk stops the set. Chunks already inserted stay, since they are correct
@@ -389,7 +389,7 @@
       }
     } catch (error) {
       if (isSkippedTarget(error)) return { state: "skipped" };
-      logError('[wBlock] Failed to insert styles in target', target, 'error', error);
+      logError('[Safari+] Failed to insert styles in target', target, 'error', error);
       return { state: "error", error: String(error && error.message ? error.message : error) };
     }
     return { state: "applied" };
@@ -437,7 +437,7 @@
     return Promise.allSettled(pending).then(results => {
       for (const result of results) {
         if (result.status === 'rejected' && !isSkippedTarget(result.reason)) {
-          logError('[wBlock] Failed to apply configuration in target', target, 'error', result.reason);
+          logError('[Safari+] Failed to apply configuration in target', target, 'error', result.reason);
         }
       }
       return results[0].status === 'fulfilled' ? results[0].value : (configuration.scriptlets || []);
@@ -466,14 +466,14 @@
    * engineTimestamp check drops them as soon as the native host reports a
    * newer engine.
    */
-  const PERSISTED_CONFIG_CACHE_KEY = "wblockConfigCacheV2";
-  const USERSCRIPTS_ACTIVE_CACHE_KEY = "wblock.userScriptsActive.v1";
-  const WARM_FILTER_STATE_CACHE_KEY = "wblock.warmFilterState.v1";
+  const PERSISTED_CONFIG_CACHE_KEY = "safariplusConfigCacheV2";
+  const USERSCRIPTS_ACTIVE_CACHE_KEY = "safariplus.userScriptsActive.v1";
+  const WARM_FILTER_STATE_CACHE_KEY = "safariplus.warmFilterState.v1";
   let lastPersistedUserScriptsActive = null;
   let lastPersistedWarmFilterStateKey = null;
   const PERSISTED_CONFIG_CACHE_SCHEMA_VERSION = 2;
   // Keys written by 3.2.3 builds that nothing reads anymore.
-  const RETIRED_STORAGE_KEYS = ["wblockConfigCacheV1", "wblockRedirectDNRStatusReport"];
+  const RETIRED_STORAGE_KEYS = ["safariplusConfigCacheV1", "safariplusRedirectDNRStatusReport"];
   const PERSISTED_CONFIG_CACHE_LIMIT = 40;
   const PERSIST_CONFIG_CACHE_DELAY_MS = 1000;
   let persistConfigCacheTimer = null;
@@ -501,7 +501,7 @@
           }
         });
       } catch (error) {
-        console.warn("[wBlock] Failed to persist config cache:", error);
+        console.warn("[Safari+] Failed to persist config cache:", error);
       }
     }, PERSIST_CONFIG_CACHE_DELAY_MS);
   };
@@ -511,7 +511,7 @@
       persistConfigCacheTimer = null;
     }
     return browser.storage.local.remove(PERSISTED_CONFIG_CACHE_KEY).catch(error => {
-      console.warn("[wBlock] Failed to clear persisted config cache:", error);
+      console.warn("[Safari+] Failed to clear persisted config cache:", error);
     });
   };
   const configCacheHydration = (async () => {
@@ -553,7 +553,7 @@
         }
       }
     } catch (error) {
-      console.warn("[wBlock] Failed to hydrate config cache:", error);
+      console.warn("[Safari+] Failed to hydrate config cache:", error);
     }
   })();
   // Native validation is authoritative; only broadcast session invalidation to tabs.
@@ -564,7 +564,7 @@
       await Promise.all(tabs.map(tab => {
         if (!tab || typeof tab.id !== "number") return Promise.resolve();
         return browser.tabs.sendMessage(tab.id, {
-          type: "wblock:clearDocumentStartSessionCache"
+          type: "safariplus:clearDocumentStartSessionCache"
         }).catch(() => {});
       }));
     } catch {}
@@ -596,7 +596,7 @@
   // The same window covers per-frame state reads (site state, No Autoplay,
   // zapper rules, userscripts): identical reads share one native answer.
   const CONFIG_REVALIDATE_INTERVAL_MS = 5000;
-  const NATIVE_WARMUP_URL = "https://warmup.wblock.invalid/";
+  const NATIVE_WARMUP_URL = "https://warmup.safariplus.invalid/";
   let realPageNativeRequestStarted = false;
   const configValidatedAt = new Map();
   const recentNativeReads = new Map();
@@ -725,20 +725,20 @@
           );
           dynamicMutationEpoch += 1;
           forgetRecentNativeState();
-          if (action === "wblock:userscriptsChanged") {
+          if (action === "safariplus:userscriptsChanged") {
             clearDocumentStartSessionCache();
             void syncDynamicContentScripts(true);
-          } else if (action === "wblock:dnrRulesChanged") {
+          } else if (action === "safariplus:dnrRulesChanged") {
             void clearWarmScriptlets();
             void clearWarmProcedural();
             void syncDynamicContentScripts(true);
             void scheduleInstallRemoveParamDNRRules(true);
-          } else if (action === "wblock:zapperRulesChanged") {
+          } else if (action === "safariplus:zapperRulesChanged") {
             void syncDynamicContentScripts(true).then(() => {
               if (browser.tabs && typeof browser.tabs.query === "function") {
                 browser.tabs.query({}).then(tabs => Promise.all(tabs.map(tab => {
                   if (!tab || typeof tab.id !== "number") return Promise.resolve();
-                  return browser.tabs.sendMessage(tab.id, { type: "wblock:zapper:reloadRules" }).catch(() => {});
+                  return browser.tabs.sendMessage(tab.id, { type: "safariplus:zapper:reloadRules" }).catch(() => {});
                 }))).catch(() => {});
               }
             });
@@ -760,7 +760,7 @@
         });
       }
     } catch (error) {
-      console.warn("[wBlock] Failed to open native state port:", error);
+      console.warn("[Safari+] Failed to open native state port:", error);
     }
   };
   connectNativeStatePort();
@@ -933,7 +933,7 @@
     if (cache.has(key)) {
       // Revalidate without making the cached path wait for the full rules lookup.
       void requestConfigurationCoalesced(message, url, topUrl).catch(error => {
-        console.warn("[wBlock] Background configuration refresh failed:", error);
+        console.warn("[Safari+] Background configuration refresh failed:", error);
       });
       const configuration = cache.get(key);
       if (configuration) return { configuration, fromCache: true };
@@ -971,12 +971,12 @@
       configurationResult = await getConfiguration(message, url, topUrl, authoritative);
     } catch (error) {
       const errorMessage = String(error && error.message ? error.message : error);
-      logError('[wBlock] Native configuration lookup failed for ', url, errorMessage);
+      logError('[Safari+] Native configuration lookup failed for ', url, errorMessage);
       return { error: errorMessage };
     }
     if (!configurationResult || !configurationResult.configuration) {
       const errorMessage = "Native configuration unavailable";
-      logError('[wBlock]', errorMessage, url);
+      logError('[Safari+]', errorMessage, url);
       return { error: errorMessage };
     }
     const { configuration: cachedConfiguration, fromCache, fresh } = configurationResult;
@@ -999,7 +999,7 @@
         cachedBlockingState = state;
       } catch (error) {
         const errorMessage = String(error && error.message ? error.message : error);
-        logError('[wBlock] Cached configuration state lookup failed for ', url, errorMessage);
+        logError('[Safari+] Cached configuration state lookup failed for ', url, errorMessage);
         return { error: errorMessage };
       }
       if (cachedBlockingState.disabled || cachedBlockingState.paused) {
@@ -1238,7 +1238,7 @@
     }
     try {
       await browser.tabs.sendMessage(tabId, {
-        type: "wblock:gm-port-message",
+        type: "safariplus:gm-port-message",
         portName,
         message
       }, {
@@ -1246,7 +1246,7 @@
       });
       return true;
     } catch (error) {
-      console.error("[wBlock] Failed to deliver userscript stream chunk:", error);
+      console.error("[Safari+] Failed to deliver userscript stream chunk:", error);
       return false;
     }
   };
@@ -1318,7 +1318,7 @@
   // it off no frame runs them or asks native for its state. Safari before
   // 16.4 cannot register scripts; there they are injected as frames start.
   const NO_AUTOPLAY_SCRIPT = {
-    id: "wblock-no-autoplay",
+    id: "safariplus-no-autoplay",
     js: ["no-autoplay-gate.js", "no-autoplay.js"],
     matches: ["<all_urls>"],
     excludeMatches: CLOUDFLARE_CHALLENGE_EXCLUDES,
@@ -1329,8 +1329,8 @@
   // Mirrors the controller's state sources: a cached enabled flag counts
   // before migration and whenever native cannot answer. null means unknown,
   // so the current setup is left as it is.
-  const NO_AUTOPLAY_ENABLED_KEY = "wblock.noAutoplay.enabled.v1";
-  const NO_AUTOPLAY_NATIVE_MIGRATED_KEY = "wblock.noAutoplay.nativeMigrated.v1";
+  const NO_AUTOPLAY_ENABLED_KEY = "safariplus.noAutoplay.enabled.v1";
+  const NO_AUTOPLAY_NATIVE_MIGRATED_KEY = "safariplus.noAutoplay.nativeMigrated.v1";
   const isNoAutoplayActive = async (preloadedResponse = null, preloadedStorage = null) => {
     const stored = preloadedStorage || await browser.storage.local.get([NO_AUTOPLAY_ENABLED_KEY, NO_AUTOPLAY_NATIVE_MIGRATED_KEY]);
     const cachedEnabled = !!stored && stored[NO_AUTOPLAY_ENABLED_KEY] === true;
@@ -1381,7 +1381,7 @@
           injectNoAutoplay({ tabId: tab.id, allFrames: true });
         }
       }), () => {});
-    }).catch(error => console.warn("[wBlock] No Autoplay setup failed:", error));
+    }).catch(error => console.warn("[Safari+] No Autoplay setup failed:", error));
     return noAutoplaySync;
   };
   // Userscripts and Element Zapper rule-applier scripts load only while enabled
@@ -1395,8 +1395,8 @@
     allFrames: true,
     runAt: "document_start"
   };
-  const ZAPPER_SCRIPT_ID = "wblock-zapper";
-  const REDIRECT_GUARD_SCRIPT_ID = "wblock-redirect-guard";
+  const ZAPPER_SCRIPT_ID = "safariplus-zapper";
+  const REDIRECT_GUARD_SCRIPT_ID = "safariplus-redirect-guard";
   const REDIRECT_GUARD_DEFAULT_MATCHES = ["http://*/*", "https://*/*"];
   const REDIRECT_GUARD_DEFAULT_EXCLUDES = [
     "*://search.brave.com/go/*",
@@ -1404,7 +1404,7 @@
     "*://duckduckgo.com/l/*",
     "*://*.duckduckgo.com/l/*"
   ];
-  const ZAPPER_HAS_RULES_CACHE_KEY = "wblock.zapperHasRules.v1";
+  const ZAPPER_HAS_RULES_CACHE_KEY = "safariplus.zapperHasRules.v1";
   const ZAPPER_MAX_EXPLICIT_HOSTS = 128;
   const normalizeZapperScope = host => typeof host === "string"
     ? host.trim().toLowerCase().replace(/^\.+|\.+$/g, "")
@@ -1631,7 +1631,7 @@
             try {
               await browser.scripting.registerContentScripts([USERSCRIPTS_SCRIPT]);
             } catch (error) {
-              console.warn("[wBlock] Userscript content script registration failed:", error);
+              console.warn("[Safari+] Userscript content script registration failed:", error);
             }
           }
         }
@@ -1656,7 +1656,7 @@
               allFrames: false,
               runAt: "document_start",
               world: "MAIN"
-            }]).catch(err => console.warn("[wBlock] Redirect guard registration failed:", err));
+            }]).catch(err => console.warn("[Safari+] Redirect guard registration failed:", err));
           }
         }
         const existingZapper = byId.get(ZAPPER_SCRIPT_ID);
@@ -1733,7 +1733,7 @@
       }
     }).catch(error => {
       scheduleDynamicScriptsRetry();
-      console.warn("[wBlock] Dynamic content scripts setup failed:", error);
+      console.warn("[Safari+] Dynamic content scripts setup failed:", error);
     });
     return dynamicScriptsSync;
   };
@@ -1754,7 +1754,7 @@
     }
   };
   const GPC_SCRIPT = {
-    id: "wblock-gpc",
+    id: "safariplus-gpc",
     js: ["gpc.js"],
     matches: ["<all_urls>"],
     excludeMatches: CLOUDFLARE_CHALLENGE_EXCLUDES,
@@ -1823,7 +1823,7 @@
       if (epoch === gpcSyncEpoch) lastSyncedGPCEnabled = true;
     }).catch(error => {
       lastSyncedGPCEnabled = null;
-      console.warn("[wBlock] Global Privacy Control setup failed:", error);
+      console.warn("[Safari+] Global Privacy Control setup failed:", error);
     });
     return gpcSync;
   };
@@ -1856,7 +1856,7 @@
     const player = document.querySelector('#movie_player, #player .html5-video-player');
     if (!player?.setPlaybackQualityRange || player.classList.contains('ad-showing')) return;
     const id = player.getVideoData?.()?.video_id;
-    if (!id || player.wBlockQualityVideo === id) return;
+    if (!id || player.safariPlusQualityVideo === id) return;
     const levels = player.getAvailableQualityLevels?.();
     const names = { 2160: 'hd2160', 1440: 'hd1440', 1080: 'hd1080', 720: 'hd720',
       480: 'large', 360: 'medium', 240: 'small', 144: 'tiny' };
@@ -1865,13 +1865,13 @@
     if (!best) return;
     const quality = names[best];
     player.setPlaybackQualityRange(quality, quality);
-    player.wBlockQualityVideo = id;
+    player.safariPlusQualityVideo = id;
   }
 
   const handleMessages = async (request, sender) => {
     // Cast the incoming request to `Message`.
     let message = request;
-    if (message && message.action === "wblock:popup:nativeMessage") {
+    if (message && message.action === "safariplus:popup:nativeMessage") {
       const nativeRequest = message.message;
       // A content script must not gain the popup's native mutation privileges.
       // Safari 17 sends popup messages as { origin: "null" } with no URL (#896).
@@ -1947,7 +1947,7 @@
       }
       message = {...message, url:sender.url, pageURL:sender.url, isTopFrame:sender.frameId === 0};
     }
-    if (message?.action === 'wblock:youtubeQuality') {
+    if (message?.action === 'safariplus:youtubeQuality') {
       if (sender?.frameId !== 0 || !sender.tab || !sender.url) return;
       const { hostname, protocol } = new URL(sender.url);
       if (protocol !== 'https:' || !/(^|\.)youtube\.com$/.test(hostname)) return;
@@ -1962,19 +1962,19 @@
       });
       return;
     }
-    if (message && message.action === "wblock:noAutoplay:injectGate") {
+    if (message && message.action === "safariplus:noAutoplay:injectGate") {
       // Page-world fallback for the No Autoplay gate when the page's CSP
       // blocks inline scripts. Inject the bundled function directly so a
       // strict CSP cannot block an eval inside the injected callback.
       const tabId = sender && sender.tab ? sender.tab.id : undefined;
-      if (typeof tabId !== "number" || !browser.scripting || typeof globalThis.__wblockNoAutoplayGate !== "function"
+      if (typeof tabId !== "number" || !browser.scripting || typeof globalThis.__safariplusNoAutoplayGate !== "function"
         || typeof message.token !== "string" || isCloudflareChallengeURL(sender && sender.url)) {
         return { ok: false };
       }
       try {
         await browser.scripting.executeScript({
           target: { tabId, frameIds: [sender.frameId ?? 0] },
-          func: globalThis.__wblockNoAutoplayGate,
+          func: globalThis.__safariplusNoAutoplayGate,
           args: [message.token],
           world: "MAIN",
           injectImmediately: true
@@ -1984,8 +1984,8 @@
         return { ok: false, error: String(error && error.message ? error.message : error) };
       }
     }
-    if (message && (message.action === "wblock:filterUpdate:start" || message.action === "wblock:filterUpdate:getStatus")) {
-      const action = message.action === "wblock:filterUpdate:start" ? "startFilterUpdate" : "getFilterUpdateStatus";
+    if (message && (message.action === "safariplus:filterUpdate:start" || message.action === "safariplus:filterUpdate:getStatus")) {
+      const action = message.action === "safariplus:filterUpdate:start" ? "startFilterUpdate" : "getFilterUpdateStatus";
       try {
         return await sendPriorityNativeMessage({ action });
       } catch (error) {
@@ -1996,7 +1996,7 @@
         };
       }
     }
-    if (message && message.action === "wblock:clearCache") {
+    if (message && message.action === "safariplus:clearCache") {
       configurationGeneration += 1;
       cache.clear();
       dynamicMutationEpoch += 1;
@@ -2016,13 +2016,13 @@
         ok: true
       };
     }
-    if (message && message.action === "wblock:installRemoveParamDNRRules") {
+    if (message && message.action === "safariplus:installRemoveParamDNRRules") {
       await scheduleInstallRemoveParamDNRRules(message.force === true);
       return {
         ok: true
       };
     }
-    if (message && message.action === "wblock:getCleanURL") {
+    if (message && message.action === "safariplus:getCleanURL") {
       const url = typeof message.url === "string" ? message.url : "";
       if (!url.includes("?") || isCloudflareChallengeURL(url)) return { ok: true, cleanUrl: url };
       const response = await sendPriorityNativeMessage({ action: "getCleanPageURL", url });
@@ -2034,7 +2034,7 @@
     }
     // Per-site disable check used by the content script to skip advanced
     // rules and removeparam rewrites on whitelisted sites (issue #445).
-    if (message && message.action === "wblock:getSiteDisabledState") {
+    if (message && message.action === "safariplus:getSiteDisabledState") {
       const host = normalizeSiteDisabledHost(message.host);
       if (!host) {
         return { ok: false, disabled: false, error: "Missing host" };
@@ -2046,7 +2046,7 @@
           disabled: !!(response && response.disabled)
         };
       } catch (error) {
-        console.warn("[wBlock] Failed to resolve site disabled state for", host, error);
+        console.warn("[Safari+] Failed to resolve site disabled state for", host, error);
         return {
           ok: false,
           disabled: false,
@@ -2054,7 +2054,7 @@
         };
       }
     }
-    if (message && message.action === "wblock:noAutoplay:getState") {
+    if (message && message.action === "safariplus:noAutoplay:getState") {
       const host = normalizeSiteDisabledHost(message.host);
       if (!host) {
         return { ok: false, error: "Missing host" };
@@ -2069,7 +2069,7 @@
         return { ok: false, error: String(error && error.message ? error.message : error) };
       }
     }
-    if (message && message.action === "wblock:zapper:syncRules") {
+    if (message && message.action === "safariplus:zapper:syncRules") {
       const hostname = typeof message.hostname === "string" ? message.hostname : "";
       const rules = Array.isArray(message.rules) ? message.rules : [];
       // A delta merges into the stored list; a full list from an older page replaces it.
@@ -2100,11 +2100,11 @@
         }
         await syncDynamicContentScripts(true);
         const errorMessage = String(error && error.message ? error.message : error);
-        console.error(`[wBlock] Failed to sync zapper rules via background bridge: ${errorMessage}`, error);
+        console.error(`[Safari+] Failed to sync zapper rules via background bridge: ${errorMessage}`, error);
         return { ok: false, error: errorMessage, rules: [] };
       }
     }
-    if (message && message.action === "wblock:zapper:getRules") {
+    if (message && message.action === "safariplus:zapper:getRules") {
       const hostname = typeof message.hostname === "string" ? message.hostname : "";
       if (!hostname) {
         return { ok: false, error: "Missing hostname", rules: [] };
@@ -2117,11 +2117,11 @@
         return response || { ok: false, rules: [] };
       } catch (error) {
         const errorMessage = String(error && error.message ? error.message : error);
-        console.error(`[wBlock] Failed to fetch zapper rules via background bridge: ${errorMessage}`, error);
+        console.error(`[Safari+] Failed to fetch zapper rules via background bridge: ${errorMessage}`, error);
         return { ok: false, error: errorMessage, rules: [] };
       }
     }
-    if (message && message.action === "wblock:zapper:setDisabled") {
+    if (message && message.action === "safariplus:zapper:setDisabled") {
       const hostname = typeof message.hostname === "string" ? message.hostname : "";
       if (!hostname) return { ok: false, error: "Missing hostname" };
       try {
@@ -2136,13 +2136,13 @@
         return { ok: false, error: String(error && error.message ? error.message : error) };
       }
     }
-    if (message && message.action === "wblock:zapper:broadcastReload") {
+    if (message && message.action === "safariplus:zapper:broadcastReload") {
       const tabId = sender && sender.tab ? sender.tab.id : undefined;
       if (typeof tabId !== "number" || !browser.tabs || typeof browser.tabs.sendMessage !== "function") {
         return { ok: false, error: "Missing tab" };
       }
       try {
-        await browser.tabs.sendMessage(tabId, { type: "wblock:zapper:reloadRules" });
+        await browser.tabs.sendMessage(tabId, { type: "safariplus:zapper:reloadRules" });
         return { ok: true };
       } catch (error) {
         return { ok: false, error: String(error && error.message ? error.message : error) };
@@ -2175,11 +2175,11 @@
         return { userScripts: scripts };
       } catch (error) {
         const errorMessage = String(error && error.message ? error.message : error);
-        console.error(`[wBlock] Failed to get userscripts: ${errorMessage}`, error);
+        console.error(`[Safari+] Failed to get userscripts: ${errorMessage}`, error);
         return { userScripts: [], error: errorMessage };
       }
     }
-    if (message && message.action === "wblock:openFilterSubscription") {
+    if (message && message.action === "safariplus:openFilterSubscription") {
       const tabId = sender && sender.tab ? sender.tab.id : undefined;
       if (typeof tabId !== "number"
           || !Number.isSafeInteger(sender.frameId) || sender.frameId < 0
@@ -2220,7 +2220,7 @@
       const params = new URLSearchParams();
       params.set("location", parsedLocation.href);
       if (cleanTitle) params.set("title", cleanTitle);
-      const appURL = `wblockapp://subscribe?${params.toString()}`;
+      const appURL = `safariplus://subscribe?${params.toString()}`;
       try {
         if (browser.tabs && typeof browser.tabs.update === "function") {
           await browser.tabs.update(tabId, { url: appURL });
@@ -2229,9 +2229,9 @@
       } catch (error) {
         return { ok: false, error: String(error && error.message ? error.message : error) };
       }
-      return { ok: false, error: "Unable to open wBlock" };
+      return { ok: false, error: "Unable to open Safari+" };
     }
-    if (message && message.action === "wblock:popupBlocker:openOptions") {
+    if (message && message.action === "safariplus:popupBlocker:openOptions") {
       const url = typeof message.url === "string" ? message.url : "";
       if (!POPUP_BLOCKER_ALLOWED_OPTIONS_URLS.has(url)) {
         return { ok: false, error: "Disallowed options URL" };
@@ -2274,22 +2274,22 @@
         return response;
       } catch (error) {
         const errorMessage = String(error && error.message ? error.message : error);
-        console.error(`[wBlock] Failed to update userscript storage: ${errorMessage}`, error);
+        console.error(`[Safari+] Failed to update userscript storage: ${errorMessage}`, error);
         return { ok: false, error: errorMessage };
       }
     }
-    if (message && message.action === "wblock:menu:updateFrameCommands") {
+    if (message && message.action === "safariplus:menu:updateFrameCommands") {
       const tabId = sender.tab?.id ?? 0;
       const frameId = sender.frameId ?? 0;
       setFrameMenuCommands(tabId, frameId, message.commands);
       return { ok: true };
     }
-    if (message && message.action === "wblock:menu:getCommands") {
+    if (message && message.action === "safariplus:menu:getCommands") {
       const tabId = typeof message.tabId === "number" ? message.tabId : (sender.tab?.id ?? 0);
       const liveCommands = await queryLiveTabMenuCommands(tabId);
       return { ok: true, commands: Array.isArray(liveCommands) ? liveCommands : getTabMenuCommands(tabId) };
     }
-    if (message && message.action === "wblock:menu:invokeCommand") {
+    if (message && message.action === "safariplus:menu:invokeCommand") {
       const tabId = typeof message.tabId === "number" ? message.tabId : (sender.tab?.id ?? 0);
       const frameId = typeof message.frameId === "number" ? message.frameId : 0;
       if (!tabId) {
@@ -2297,7 +2297,7 @@
       }
       try {
         const response = await browser.tabs.sendMessage(tabId, {
-          type: "wblock:menu:invokeCommand",
+          type: "safariplus:menu:invokeCommand",
           bridgeId: message.bridgeId,
           commandId: message.commandId
         }, {
@@ -2457,17 +2457,17 @@
     // A page that loaded before joining its tab got its payload back (see the
     // InitContentScript handler) and asks for its scriptlets once it can be
     // targeted, since only the background can inject them past the page's CSP.
-    if (message && message.action === "wblock:restoreFrameStyles") {
+    if (message && message.action === "safariplus:restoreFrameStyles") {
       if (isCloudflareChallengeURL(sender && sender.url)) return { restored: false, state: "inactive" };
       return restoreFrameStyles(sender);
     }
-    if (message && message.action === "wblock:injectScriptlets") {
+    if (message && message.action === "safariplus:injectScriptlets") {
       const tabId = sender.tab && sender.tab.id;
       if (!tabId || !Array.isArray(message.scriptlets) || isCloudflareChallengeURL(sender.url)) return { injected: false };
       const failedScriptlets = await runScriptlets({ tabId, frameIds: [sender.frameId ?? 0] }, message.scriptlets, sender.url);
       return { injected: failedScriptlets.length === 0, failedScriptlets };
     }
-    if (message && message.action === "wblock:injectProcedural") {
+    if (message && message.action === "safariplus:injectProcedural") {
       const tabId = sender.tab && sender.tab.id;
       if (!tabId || !Array.isArray(message.procedural) || isCloudflareChallengeURL(sender.url)) return { injected: false };
       const injected = await applyProcedural({ tabId, frameIds: [sender.frameId ?? 0] }, message.procedural);
@@ -2510,11 +2510,11 @@
         return response || { error: "Empty response from native host" };
       } catch (error) {
         const errorMessage = String(error && error.message ? error.message : error);
-        console.error(`[wBlock] Failed to get userscript chunk: ${errorMessage}`, error);
+        console.error(`[Safari+] Failed to get userscript chunk: ${errorMessage}`, error);
         return { error: errorMessage };
       }
     }
-    if (message && message.action === "wblock:ensureUserscriptInjector") {
+    if (message && message.action === "safariplus:ensureUserscriptInjector") {
       const targetTabId = sender?.tab?.id;
       const targetFrameId = sender?.frameId;
       if (typeof targetTabId === "number" && Number.isSafeInteger(targetFrameId) && !isCloudflareChallengeURL(sender?.url)) {
@@ -2580,7 +2580,7 @@
           if (failedScriptlets.length > 0) response.payload = { scriptlets: failedScriptlets };
         } catch (error) {
           if (!isSkippedTarget(error)) {
-            logError('[wBlock] Failed to apply configuration for ', url, String(error && error.message ? error.message : error));
+            logError('[Safari+] Failed to apply configuration for ', url, String(error && error.message ? error.message : error));
           }
         }
       }
@@ -2687,7 +2687,7 @@
           tabId,
           allFrames: true
         },
-        func: () => Array.isArray(window.__wBlockUserscriptMenuState) ? window.__wBlockUserscriptMenuState : []
+        func: () => Array.isArray(window.__safariPlusUserscriptMenuState) ? window.__safariPlusUserscriptMenuState : []
       });
       const frameCommands = new Map();
       for (const executionResult of executionResults || []) {
@@ -2707,7 +2707,7 @@
       }
       return getTabMenuCommands(tabId);
     } catch (error) {
-      console.warn("[wBlock] Failed to query live menu commands:", error);
+      console.warn("[Safari+] Failed to query live menu commands:", error);
       return null;
     }
   };
@@ -2717,14 +2717,14 @@
   };
   const logSupportDiagnostic = async fields => {
     const normalizedFields = normalizeDiagnosticFields(fields);
-    console.info("[wBlock] Support diagnostic", normalizedFields);
+    console.info("[Safari+] Support diagnostic", normalizedFields);
     try {
       await sendQueuedNativeMessage({
         action: "logExtensionDiagnostic",
         fields: normalizedFields
       });
     } catch (error) {
-      console.warn("[wBlock] Failed to forward support diagnostic to native log:", error, normalizedFields);
+      console.warn("[Safari+] Failed to forward support diagnostic to native log:", error, normalizedFields);
     }
   };
   const isSupportedActionUrl = urlString => {
@@ -2808,7 +2808,7 @@
     }
   };
   const actionTitleForState = (supported, blockingPaused, siteDisabled) => {
-    const extensionName = actionMessage("extension_name", "wBlock Scripts");
+    const extensionName = actionMessage("extension_name", "Safari+");
     if (!supported) {
       return `${extensionName} — ${actionMessage("popup_status_unsupported", "Unsupported")}`;
     }
@@ -2843,7 +2843,7 @@
       const disabled = !paused && Boolean(normalizedHost && response && response.disabled);
       return { paused, disabled };
     } catch (error) {
-      console.warn("[wBlock] Failed to resolve action blocking state:", error);
+      console.warn("[Safari+] Failed to resolve action blocking state:", error);
       return { paused: false, disabled: false };
     }
   };
@@ -2872,10 +2872,10 @@
           popupPathByTab.set(tabId, POPUP_PATH);
           return;
         } catch (fallbackError) {
-          console.warn("[wBlock] Failed to update action popup:", fallbackError);
+          console.warn("[Safari+] Failed to update action popup:", fallbackError);
         }
       } else {
-        console.warn("[wBlock] Failed to update action popup:", error);
+        console.warn("[Safari+] Failed to update action popup:", error);
       }
       if (popupPathByTab.get(tabId) === desired) {
         popupPathByTab.delete(tabId);
@@ -2921,7 +2921,7 @@
       const updates = [popupUpdate];
       if (canControlActionState) {
         updates.push((supported ? browser.action.enable(tab.id) : browser.action.disable(tab.id)).catch(error => {
-          console.warn("[wBlock] Failed to update action enabled state:", error);
+          console.warn("[Safari+] Failed to update action enabled state:", error);
         }));
       }
       if (canSetActionIcon) {
@@ -2930,7 +2930,7 @@
           // Safari applies its own tint; the disabled asset must differ in shape.
           path: !supported || blockingPaused || siteDisabled ? DISABLED_ACTION_ICON : DEFAULT_ACTION_ICON
         }).catch(error => {
-          console.warn("[wBlock] Failed to update action icon:", error);
+          console.warn("[Safari+] Failed to update action icon:", error);
         }));
       }
       if (canSetActionBadgeText) {
@@ -2939,7 +2939,7 @@
           // null, not "": any custom text hides Safari's blocked-request count.
           text: blockingPaused ? "II" : (canDisplayActionCount ? null : "")
         }).catch(error => {
-          console.warn("[wBlock] Failed to update action badge:", error);
+          console.warn("[Safari+] Failed to update action badge:", error);
         }));
       }
       if (canSetActionBadgeBackgroundColor && blockingPaused) {
@@ -2947,7 +2947,7 @@
           tabId: tab.id,
           color: "#F59E0B"
         }).catch(error => {
-          console.warn("[wBlock] Failed to update action badge color:", error);
+          console.warn("[Safari+] Failed to update action badge color:", error);
         }));
       }
       if (canSetActionTitle) {
@@ -2955,7 +2955,7 @@
           tabId: tab.id,
           title: actionTitleForState(supported, blockingPaused, siteDisabled)
         }).catch(error => {
-          console.warn("[wBlock] Failed to update action title:", error);
+          console.warn("[Safari+] Failed to update action title:", error);
         }));
       }
       if (updates.length > 0) {
@@ -3000,7 +3000,7 @@
       const tabs = await browser.tabs.query({ active: true });
       await Promise.all(tabs.map(syncActionStateForTab));
     } catch (error) {
-      console.warn("[wBlock] Failed to refresh action state for tabs:", error);
+      console.warn("[Safari+] Failed to refresh action state for tabs:", error);
     }
   };
   /**
@@ -3020,7 +3020,7 @@
       lastPingAt = now;
       inFlight = sendMaintenanceNativeMessage({ action })
         .then(response => { if (onSuccess) onSuccess(response); })
-        .catch(error => { console.warn(`[wBlock] ${label} failed:`, error); })
+        .catch(error => { console.warn(`[Safari+] ${label} failed:`, error); })
         .finally(() => { inFlight = null; });
       return inFlight;
     };
@@ -3048,7 +3048,7 @@
     if (refusedOrigins.has(origin)) return;
     checkingShutOutTabs.add(tab.id);
     try {
-      const probe = await browser.tabs.sendMessage(tab.id, { type: "wblock:pageSupportProbe" }, { frameId: 0 }).catch(() => null);
+      const probe = await browser.tabs.sendMessage(tab.id, { type: "safariplus:pageSupportProbe" }, { frameId: 0 }).catch(() => null);
       if (probe?.ok) return;
       const allowed = await browser.permissions.contains({ origins: [origin + "/*"] }).catch(() => false);
       const refused = await browser.scripting.executeScript({ target: { tabId: tab.id }, func: () => true }).then(() => false, () => true);
@@ -3067,7 +3067,7 @@
   // Safari's DNR main_frame redirect breaks Safari's address bar after the first
   // search ("A problem repeatedly occurred"), so default search-engine address-bar
   // redirects run via tabs.update instead of DNR.
-  const SEARCH_REDIRECTS_STORAGE_KEY = "wblockSearchRedirectsV1";
+  const SEARCH_REDIRECTS_STORAGE_KEY = "safariplusSearchRedirectsV1";
   let compiledSearchRedirects = null;
   let searchRedirectsHydration = null;
   const recentSearchRedirects = new Map();
@@ -3141,7 +3141,7 @@
         await browser.tabs.update(tabId, { url: target });
         return true;
       } catch (error) {
-        console.warn("[wBlock] Failed to redirect Safari search tab:", error);
+        console.warn("[Safari+] Failed to redirect Safari search tab:", error);
       }
     }
     return false;
@@ -3180,7 +3180,7 @@
         syncActionStateForTab(tab);
         bindBackgroundTabPopup(tab);
         if (changeInfo && changeInfo.status === "complete") {
-          void replaceShutOutTab(tab).catch(error => console.warn("[wBlock] Failed to replace a tab Safari shut wBlock out of:", error));
+          void replaceShutOutTab(tab).catch(error => console.warn("[Safari+] Failed to replace a tab Safari shut Safari+ out of:", error));
           maybeRefreshUserScripts().then(maybeStageFilterUpdates);
         }
       });
@@ -3196,7 +3196,7 @@
           const tab = await browser.tabs.get(activeInfo.tabId);
           await syncActionStateForTab(tab && { ...tab, active: true });
         } catch (error) {
-          console.warn("[wBlock] Failed to sync action state for active tab:", error);
+          console.warn("[Safari+] Failed to sync action state for active tab:", error);
         }
       });
     }
@@ -3221,14 +3221,14 @@
     }
   }
   const REMOVE_PARAM_DNR_CHUNK_SIZE = 250;
-  const REMOVE_PARAM_DNR_STORAGE_KEY = "wblockRemoveParamDNRVersion";
+  const REMOVE_PARAM_DNR_STORAGE_KEY = "safariplusRemoveParamDNRVersion";
   const REMOVE_PARAM_DNR_CHECK_INTERVAL_MS = 60000;
   // Safari 16.4 added the runtime capacity constant. Older Safari versions
   // supported dynamic DNR but did not expose their quota, so keep a
   // conservative compatibility ceiling only for that legacy tier.
   const REMOVE_PARAM_DNR_OLD_SAFARI_FALLBACK_LIMIT = 5000;
   // Old entries could claim success after native rejected the report.
-  const REDIRECT_DNR_STATUS_REPORT_KEY = "wblockRedirectDNRStatusReportV2";
+  const REDIRECT_DNR_STATUS_REPORT_KEY = "safariplusRedirectDNRStatusReportV2";
   const REDIRECT_DNR_STATUS_REPORT_THROTTLE_MS = 6 * 60 * 60 * 1000;
   let removeParamDNRInstallPromise = null;
   let removeParamDNRInstallRerun = false;
@@ -3489,7 +3489,7 @@
         await browser.storage.local.set({ [REDIRECT_DNR_STATUS_REPORT_KEY]: status });
       }
     } catch (error) {
-      console.warn("[wBlock] Failed to report redirect DNR status:", error);
+      console.warn("[Safari+] Failed to report redirect DNR status:", error);
       logSupportDiagnostic({ event: "dnr_status_report_failed", error: String(error && error.message || error) });
     }
   };
@@ -3585,7 +3585,7 @@
       }
       if (!bcHeader) {
         bcHeader = await probeBlockedCountDNRHeader(knownCountVersion).catch(error => {
-          console.warn("[wBlock] Failed to load blocked-count DNR rules:", error);
+          console.warn("[Safari+] Failed to load blocked-count DNR rules:", error);
           return null;
         });
       }
@@ -3601,7 +3601,7 @@
     }
     const setActionCountDisplay = enabled => browser.declarativeNetRequest.setExtensionActionOptions({
       displayActionCountAsBadgeText: enabled
-    }).catch(error => console.warn("[wBlock] Failed to set action count display:", error));
+    }).catch(error => console.warn("[Safari+] Failed to set action count display:", error));
     const storedMatchesHeaders = storedState && typeof storedState === "object"
       && storedState.version === rpHeader.version
       && typeof storedState.count === "number"
@@ -3674,7 +3674,7 @@
     let blockedCount = null;
     if (bcHeader) {
       blockedCount = await loadBlockedCountDNRRules(bcHeader).catch(error => {
-        console.warn("[wBlock] Failed to load blocked-count DNR rules:", error);
+        console.warn("[Safari+] Failed to load blocked-count DNR rules:", error);
         return null;
       });
     }
@@ -3789,7 +3789,7 @@
   };
   const runRemoveParamDNRInstall = options => installRemoveParamDNRRules(options).catch(error => {
     const errorMessage = String(error && error.message || error);
-    console.error(`[wBlock] Failed to install removeparam DNR rules: ${errorMessage}`, error);
+    console.error(`[Safari+] Failed to install removeparam DNR rules: ${errorMessage}`, error);
     logSupportDiagnostic({ event: "dnr_install_failed", error: errorMessage });
   }).finally(() => {
     removeParamDNRRulesCache = null;
@@ -3862,14 +3862,14 @@
   // the guard leaves iOS without a menu and without errors.
   const zapContextMenus = browser.contextMenus ?? browser.menus;
   if (zapContextMenus) {
-    const ZAP_MENU_ID = "wblock-zap-element";
+    const ZAP_MENU_ID = "safariplus-zap-element";
     // Rebuilt on every background start, since the background is non-persistent.
     Promise.resolve(zapContextMenus.removeAll()).then(() => zapContextMenus.create({
       id: ZAP_MENU_ID,
       title: browser.i18n.getMessage("context_menu_zap_element") || "Zap Element",
       contexts: ["page", "selection", "link", "image", "video", "audio", "frame"],
       documentUrlPatterns: ["http://*/*", "https://*/*"],
-    })).catch((error) => console.warn("[wBlock] Zap Element menu setup failed:", error));
+    })).catch((error) => console.warn("[Safari+] Zap Element menu setup failed:", error));
     zapContextMenus.onClicked.addListener(async (info, tab) => {
       if (info.menuItemId !== ZAP_MENU_ID || !tab || typeof tab.id !== "number") return;
       if (isCloudflareChallengeURL(info.frameUrl) || isCloudflareChallengeURL(tab.url)) return;
@@ -3882,7 +3882,7 @@
         }).catch(() => {});
       }
       browser.tabs.sendMessage(tab.id, {
-        type: "wblock:zapper:activate",
+        type: "safariplus:zapper:activate",
         temporary: false,
         fromContextMenu: true,
       }, { frameId }).catch(() => {});
@@ -3899,7 +3899,7 @@
     try {
       await requestConfigurationCoalesced({}, NATIVE_WARMUP_URL, undefined);
     } catch (error) {
-      console.warn("[wBlock] Native host warm-up failed:", error);
+      console.warn("[Safari+] Native host warm-up failed:", error);
     }
   };
   const syncExtensionStartupState = () => {

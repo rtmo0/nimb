@@ -1,9 +1,9 @@
 import Foundation
 import Darwin
 import os.log
-import wBlockCoreService
+import SafariPlusCore
 
-let logger = Logger(subsystem: "skula.wBlock.FilterUpdateAgent", category: "AutoUpdate")
+let logger = Logger(subsystem: "com.rtmo0.SafariPlus.FilterUpdateAgent", category: "AutoUpdate")
 
 Task {
     logger.info("Launch agent helper started")

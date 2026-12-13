@@ -22,8 +22,8 @@ const { check } = suite;
 
 const contentSource = process.argv[2]
   ? readFileSync(process.argv[2], "utf8")
-  : readRepo("wBlock Scripts", "Resources", "content.js");
-const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js");
+  : readRepo("SafariPlus Extension", "Resources", "content.js");
+const backgroundSource = readRepo("SafariPlus Extension", "Resources", "background.js");
 
 // 1. Blank-frame payload application (CSS, styles, procedural, no page scripts, empty)
 {
@@ -58,7 +58,7 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
   const ok = makeContentHarness({
     source: contentSource, href: "https://youtube.com/", readyState: "loading",
     sendMessage: (m) => {
-      if (m.action === "wblock:getBlockingState") return { disabled: true, paused: false };
+      if (m.action === "safariplus:getBlockingState") return { disabled: true, paused: false };
       if (m.type === "InitContentScript") return { disabled: false, paused: false, payload: { css: ["#race-probe"], procedural: [], scriptlets: [] } };
       return {};
     },
@@ -66,7 +66,7 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
   await settle();
   check("authoritative Init response applies payload without disabled-state fallback lookup",
     ok.messages.some((m) => m?.type === "InitContentScript")
-      && !ok.messages.some((m) => m?.action === "wblock:getSiteDisabledState" || m?.action === "wblock:getBlockingState")
+      && !ok.messages.some((m) => m?.action === "safariplus:getSiteDisabledState" || m?.action === "safariplus:getBlockingState")
       && ok.styles().some((el) => (el.textContent || "").includes("#race-probe")));
 
   const err = makeContentHarness({
@@ -76,7 +76,7 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
       : { ok: true, cleanUrl: "https://youtube.com/" },
   });
   await settle();
-  check("native Init error suppresses removeparam cleanup", !err.messages.some((m) => m?.action === "wblock:getCleanURL"));
+  check("native Init error suppresses removeparam cleanup", !err.messages.some((m) => m?.action === "safariplus:getCleanURL"));
 }
 
 // 3. Lifecycle event fidelity across document states & Cloudflare skip
@@ -118,7 +118,7 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
   await settle();
   const subInitMsg = subInit.messages.find((m) => m?.type === "InitContentScript");
   check("HTTP subframe InitContentScript keeps scriptlets decoupled from userscript hydration",
-    subInitMsg?.includeUserScripts === false && !subInit.sandbox.__wblockFrameInitialization);
+    subInitMsg?.includeUserScripts === false && !subInit.sandbox.__safariplusFrameInitialization);
 }
 
 // 4. Tracking URL cleanup (history.replaceState only, never location.replace/reload, fail-closed guards)
@@ -128,7 +128,7 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
       source: contentSource, href, readyState: "loading", title: "Example Page",
       sendMessage: (m, { documentObj, locationObj }) => {
         if (m?.type === "InitContentScript") return { type: "InitContentScript", disabled: false, paused: false, payload: { css: [], procedural: [], scriptlets: [] } };
-        if (m?.action === "wblock:getCleanURL") {
+        if (m?.action === "safariplus:getCleanURL") {
           if (runtimeError) return Promise.reject(new Error("runtime disconnected"));
           if (challengeDuring) documentObj.querySelector = () => ({});
           if (navigateDuring) locationObj.href = "https://example.com/another-page";
@@ -166,7 +166,7 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
     source: contentSource, href: "https://example.com/", readyState: "loading", fakeTimers: true,
     sendMessage: (m) => {
       if (m.type === "InitContentScript") return { disabled: false, paused: false, payload: { scriptlets: calls } };
-      if (m.action === "wblock:injectScriptlets") {
+      if (m.action === "safariplus:injectScriptlets") {
         scReqs.push(m.scriptlets);
         return scReqs.length === 1 ? { injected: false, failedScriptlets: [calls[1]] } : { injected: true };
       }
@@ -184,7 +184,7 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
     querySelector: (sel) => (sel.includes("challenges.cloudflare.com") || sel.includes("challenge-platform") ? {} : null),
     sendMessage: (m) => {
       if (m.type === "InitContentScript") return { disabled: false, paused: false, payload: { styles: ["#newsletterModal { display: none !important; }"], procedural: procRules } };
-      if (m.action === "wblock:injectProcedural") { procReqs.push(m.procedural); return procReqs.length === 1 ? { injected: false } : { injected: true }; }
+      if (m.action === "safariplus:injectProcedural") { procReqs.push(m.procedural); return procReqs.length === 1 ? { injected: false } : { injected: true }; }
       return {};
     },
   });
@@ -210,14 +210,14 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
       source: contentSource, title, marker, fakeTimers: true,
       sendMessage: (m, { messages }) => {
         if (m?.type === "InitContentScript") return initReply;
-        if (m?.action === "wblock:restoreFrameStyles") return restoreReply(messages, h.timers);
+        if (m?.action === "safariplus:restoreFrameStyles") return restoreReply(messages, h.timers);
         return {};
       },
     });
     await settle();
     return {
       ...h,
-      restores: () => h.messages.filter((m) => m?.action === "wblock:restoreFrameStyles"),
+      restores: () => h.messages.filter((m) => m?.action === "safariplus:restoreFrameStyles"),
       inits: () => h.messages.filter((m) => m?.type === "InitContentScript").length,
     };
   };
@@ -243,7 +243,7 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
 
   // Failed restore retries once and stops after success
   const retried = await openRestore({
-    restoreReply: (msgs) => msgs.filter((m) => m?.action === "wblock:restoreFrameStyles").length === 1
+    restoreReply: (msgs) => msgs.filter((m) => m?.action === "safariplus:restoreFrameStyles").length === 1
       ? { state: "error", error: "native unavailable" }
       : { restored: true },
   });
@@ -296,8 +296,8 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
     return { jar, reloads };
   };
 
-  const setCookieSrc = readRepo("wBlock Scripts", "Resources", "scriptlets", "set-cookie.js");
-  const setCookieReloadSrc = readRepo("wBlock Scripts", "Resources", "scriptlets", "set-cookie-reload.js");
+  const setCookieSrc = readRepo("SafariPlus Extension", "Resources", "scriptlets", "set-cookie.js");
+  const setCookieReloadSrc = readRepo("SafariPlus Extension", "Resources", "scriptlets", "set-cookie-reload.js");
   const validPairs = [["bg", "-1"], ["min", "-32767"], ["max", "32767"], ["zero", "0"], ["quoted", '"-1"'], ["word", "Accept"], ["nopath", "-1", "none"], ["rootpath", "-1", "/"]];
   const { jar: okJar } = runScriptlet(setCookieSrc, "set-cookie", validPairs);
   const { jar: badJar } = runScriptlet(setCookieSrc, "set-cookie", [["under", "-32768"], ["over", "32768"], ["plus", "+1"], ["badword", "not_allowed"], ["emptyval", ""], ["", "-1"], ["badpath", "-1", "/search"]]);
@@ -305,11 +305,11 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
   check("set-cookie & set-cookie-reload accept safe negative/boundary values and reject invalid ones (#1169)",
     validPairs.every(([k, v]) => okJar.get(k) === v) && badJar.size === 0 && relJar.get("bg") === "-1" && reloads === 1);
 
-  const resources = JSON.parse(readRepo("Packages", "wblock-engine", "resources", "resources.json"));
+  const resources = JSON.parse(readRepo("Packages", "filter-engine", "resources", "resources.json"));
   const safeFn = resources.find((r) => r.name === "get-safe-cookie-values.fn");
   assert.ok(safeFn, "missing get-safe-cookie-values.fn in resources.json");
   const uboValues = Array.from(vm.runInNewContext(`${Buffer.from(safeFn.content, "base64").toString("utf8")}; getSafeCookieValuesFn();`));
-  const cosmeticRs = readRepo("Packages", "wblock-engine", "crates", "wbe", "src", "parse", "cosmetic.rs");
+  const cosmeticRs = readRepo("Packages", "filter-engine", "crates", "wbe", "src", "parse", "cosmetic.rs");
   const block = /const SAFE_COOKIE_VALUES: &\[&str\] = &\[([\s\S]*?)\];/.exec(cosmeticRs);
   assert.ok(block, "missing SAFE_COOKIE_VALUES in cosmetic.rs");
   assert.deepEqual([...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]), uboValues, "SAFE_COOKIE_VALUES drifted");
@@ -343,12 +343,12 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
     ["ubo:subscribe", "ubo:subscribe?location=https%3A%2F%2Fexample.com%2Fubo.txt&amp;title=uBO+List", "https://example.com/ubo.txt", "uBO List"],
     ["adguard:subscribe", "adguard:subscribe?location=https%3A%2F%2Fexample.com%2Fag.txt&title=AdGuard", "https://example.com/ag.txt", "AdGuard"],
     ["subscribe.adblockplus.org", "https://subscribe.adblockplus.org/?location=https%3A%2F%2Fexample.com%2Fgh.txt&title=GitHub%20List", "https://example.com/gh.txt", "GitHub List"],
-    ["wblockapp://subscribe url alias", "wblockapp://subscribe?url=https%3A%2F%2Fexample.com%2Fwb.txt", "https://example.com/wb.txt", ""],
+    ["safariplus://subscribe url alias", "safariplus://subscribe?url=https%3A%2F%2Fexample.com%2Fwb.txt", "https://example.com/wb.txt", ""],
   ]) {
     const before = h.messages.length;
     const res = click(href);
     await settle();
-    const sent = h.messages.slice(before).find((m) => m?.action === "wblock:openFilterSubscription");
+    const sent = h.messages.slice(before).find((m) => m?.action === "safariplus:openFilterSubscription");
     check(`content.js intercepts ${label}`, res.prevented && res.stopped && sent?.location === expLoc && sent?.title === expTitle);
   }
   for (const [label, href, overrides] of [
@@ -358,40 +358,40 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
     ["adguard non-subscribe", "adguard://activate?location=https%3A%2F%2Fexample.com%2Fa.txt", {}],
     ["javascript location", "abp:subscribe?location=javascript%3Aalert(1)", {}],
     ["userscript location", "https://subscribe.adblockplus.org/?location=https%3A%2F%2Fexample.com%2Fbad.user.js", {}],
-    ["ordinary link", "https://github.com/0xCUB3/wBlock", {}],
+    ["ordinary link", "https://github.com/rtmo0/safari-plus", {}],
   ]) {
     const before = h.messages.length;
     const res = click(href, overrides);
     await settle();
-    check(`content.js ignores ${label}`, !res.prevented && !h.messages.slice(before).some((m) => m?.action === "wblock:openFilterSubscription"));
+    check(`content.js ignores ${label}`, !res.prevented && !h.messages.slice(before).some((m) => m?.action === "safariplus:openFilterSubscription"));
   }
   const rl = makeSubPage({ ok: false, error: "Rate limited" });
   rl.click("abp:subscribe?location=https%3A%2F%2Fexample.com%2Frl.txt&title=RL"); await settle();
   const fb = makeSubPage({ ok: false, error: "Unavailable" });
   fb.click("abp:subscribe?location=https%3A%2F%2Fexample.com%2Ffb.txt&title=Fallback"); await settle();
-  check("content.js skips fallback on success/rate-limit and falls back to wblockapp://subscribe on failure",
+  check("content.js skips fallback on success/rate-limit and falls back to safariplus://subscribe on failure",
     h.location.href === "https://github.com/example/lists"
       && rl.h.location.href === "https://github.com/example/lists"
-      && fb.h.location.href === "wblockapp://subscribe?location=https%3A%2F%2Fexample.com%2Ffb.txt&title=Fallback");
+      && fb.h.location.href === "safariplus://subscribe?location=https%3A%2F%2Fexample.com%2Ffb.txt&title=Fallback");
 
   // background.js native vs iOS tab handoff + rate limit + security rejections
   const bgMac = makeBackgroundHarness({
     source: backgroundSource, fakeTimers: true,
     nativeHandler: (m) => (m?.action === "openApp" ? { ok: true } : undefined),
   });
-  const s7 = { tab: { id: 7 }, frameId: 0, url: "https://github.com/0xCUB3/wBlock" };
-  const macRes = await bgMac.onMessage({ action: "wblock:openFilterSubscription", location: "https://example.com/list.txt", title: "List" }, s7);
-  const limited = await bgMac.onMessage({ action: "wblock:openFilterSubscription", location: "https://example.com/list2.txt", title: "List 2" }, s7);
+  const s7 = { tab: { id: 7 }, frameId: 0, url: "https://github.com/rtmo0/safari-plus" };
+  const macRes = await bgMac.onMessage({ action: "safariplus:openFilterSubscription", location: "https://example.com/list.txt", title: "List" }, s7);
+  const limited = await bgMac.onMessage({ action: "safariplus:openFilterSubscription", location: "https://example.com/list2.txt", title: "List 2" }, s7);
   await bgMac.timers.advance(1500);
-  const badSender = await bgMac.onMessage({ action: "wblock:openFilterSubscription", location: "https://example.com/list2.txt", title: "L" }, { frameId: 0, url: "safari-web-extension://test/page.html" });
-  const badUrl = await bgMac.onMessage({ action: "wblock:openFilterSubscription", location: "https://example.com/evil.user.js", title: "E" }, s7);
-  const nested = await bgMac.onMessage({ action: "wblock:openFilterSubscription", location: "https://subscribe.adblockplus.org/?location=https://example.com/a.txt", title: "N" }, s7);
+  const badSender = await bgMac.onMessage({ action: "safariplus:openFilterSubscription", location: "https://example.com/list2.txt", title: "L" }, { frameId: 0, url: "safari-web-extension://test/page.html" });
+  const badUrl = await bgMac.onMessage({ action: "safariplus:openFilterSubscription", location: "https://example.com/evil.user.js", title: "E" }, s7);
+  const nested = await bgMac.onMessage({ action: "safariplus:openFilterSubscription", location: "https://subscribe.adblockplus.org/?location=https://example.com/a.txt", title: "N" }, s7);
 
   const bgIos = makeBackgroundHarness({
     source: backgroundSource,
     nativeHandler: (m) => (m?.action === "openApp" ? { ok: false, error: "Unavailable" } : undefined),
   });
-  const iosRes = await bgIos.onMessage({ action: "wblock:openFilterSubscription", location: "https://example.com/ios.txt?x=1&y=2", title: "iOS List" }, { tab: { id: 42 }, frameId: 0, url: "https://filterlists.com/" });
+  const iosRes = await bgIos.onMessage({ action: "safariplus:openFilterSubscription", location: "https://example.com/ios.txt?x=1&y=2", title: "iOS List" }, { tab: { id: 42 }, frameId: 0, url: "https://filterlists.com/" });
   check("background.js handles macOS native openApp, rate limiting, security rejections, and iOS tabs.update fallback",
     macRes?.ok === true && macRes.openedBy === "native" && bgMac.tabUpdates.length === 0
       && bgMac.nativeMessages.some((m) => m?.action === "openApp" && m.destination === "subscribe" && m.location === "https://example.com/list.txt" && m.title === "List")
@@ -399,7 +399,7 @@ const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js"
       && badSender?.ok === false && badUrl?.ok === false && nested?.ok === false
       && iosRes?.ok === true && iosRes.openedBy === "tab"
       && bgIos.tabUpdates.length === 1 && bgIos.tabUpdates[0].tabId === 42
-      && bgIos.tabUpdates[0].props.url === "wblockapp://subscribe?location=https%3A%2F%2Fexample.com%2Fios.txt%3Fx%3D1%26y%3D2&title=iOS+List");
+      && bgIos.tabUpdates[0].props.url === "safariplus://subscribe?location=https%3A%2F%2Fexample.com%2Fios.txt%3Fx%3D1%26y%3D2&title=iOS+List");
 }
 
 suite.finish();

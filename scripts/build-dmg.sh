@@ -2,27 +2,27 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROJECT_PATH="${ROOT_DIR}/wBlock.xcodeproj"
-SCHEME="wBlock"
+PROJECT_PATH="${ROOT_DIR}/SafariPlus.xcodeproj"
+SCHEME="SafariPlus"
 CONFIGURATION="Release"
 
 OUT_DIR="${ROOT_DIR}/build/homebrew"
 DERIVED_DATA="${OUT_DIR}/DerivedData"
-APP_PATH="${DERIVED_DATA}/Build/Products/${CONFIGURATION}/wBlock.app"
+APP_PATH="${DERIVED_DATA}/Build/Products/${CONFIGURATION}/SafariPlus.app"
 
 SIGNING_IDENTITY="${SIGNING_IDENTITY:-}"
 VERSION="${VERSION:-}"
 if [[ -n "${VERSION}" ]]; then
-  DMG_NAME="wBlock-${VERSION}.dmg"
+  DMG_NAME="SafariPlus-${VERSION}.dmg"
 else
-  DMG_NAME="wBlock.dmg"
+  DMG_NAME="SafariPlus.dmg"
 fi
 DMG_PATH="${OUT_DIR}/${DMG_NAME}"
 
 mkdir -p "${OUT_DIR}"
 rm -f "${DMG_PATH}"
 
-TEAM_ID="${TEAM_ID:-DNP7DGUB7B}"
+TEAM_ID="${TEAM_ID:-9RPGMR27AY}"
 
 echo "Building ${SCHEME} (${CONFIGURATION})…"
 # generic/platform=macOS is required for a real universal build on Apple Silicon.
@@ -96,7 +96,7 @@ fi
 if [[ -n "${SIGNING_IDENTITY}" ]]; then
   echo "Signing app for distribution…"
 
-  TEAM_GROUP="${TEAM_ID}.group.skula.wBlock"
+  TEAM_GROUP="${TEAM_ID}.group.com.rtmo0.SafariPlus"
 
   # Create a modified entitlements file that uses only the team-prefixed app group.
   # On macOS 15+, direct-distributed apps with unprovisioned `group.*` app-group
@@ -165,12 +165,12 @@ if [[ -n "${SIGNING_IDENTITY}" ]]; then
       appex_name="$(basename "${appex}" .appex)"
       entitlements=""
       case "${appex_name}" in
-        "wBlock Ads") entitlements="${ROOT_DIR}/wBlock Ads/wBlock_Ads.entitlements" ;;
-        "wBlock Scripts") entitlements="${ROOT_DIR}/wBlock Scripts/wBlock Scripts.entitlements" ;;
-        "wBlock Security") entitlements="${ROOT_DIR}/wBlock Security/wBlock_Security.entitlements" ;;
-        "wBlock Foreign") entitlements="${ROOT_DIR}/wBlock Foreign/wBlock_Foreign.entitlements" ;;
-        "wBlock Custom") entitlements="${ROOT_DIR}/wBlock Custom/wBlock_Custom.entitlements" ;;
-        "wBlock Privacy") entitlements="${ROOT_DIR}/wBlock Privacy/wBlock_Privacy.entitlements" ;;
+        "Blocker Ads") entitlements="${ROOT_DIR}/Blocker Ads/Blocker_Ads.entitlements" ;;
+        "SafariPlus Extension") entitlements="${ROOT_DIR}/SafariPlus Extension/SafariPlus Extension.entitlements" ;;
+        "Blocker Security") entitlements="${ROOT_DIR}/Blocker Security/Blocker_Security.entitlements" ;;
+        "Blocker Foreign") entitlements="${ROOT_DIR}/Blocker Foreign/Blocker_Foreign.entitlements" ;;
+        "Blocker Custom") entitlements="${ROOT_DIR}/Blocker Custom/Blocker_Custom.entitlements" ;;
+        "Blocker Privacy") entitlements="${ROOT_DIR}/Blocker Privacy/Blocker_Privacy.entitlements" ;;
       esac
 
       if [[ -n "${entitlements}" && -f "${entitlements}" ]]; then
@@ -237,7 +237,7 @@ if [[ -n "${SIGNING_IDENTITY}" ]]; then
   # Use the direct-distribution entitlements which strip restricted
   # entitlements (iCloud, push notifications) that require an embedded
   # provisioning profile. Without a profile, AMFI rejects the app on launch.
-  app_entitlements="${ROOT_DIR}/wBlock/wBlock-DirectDistribution.entitlements"
+  app_entitlements="${ROOT_DIR}/SafariPlus/SafariPlus-DirectDistribution.entitlements"
   if [[ -f "${app_entitlements}" ]]; then
     modified_ent="$(prepare_entitlements "${app_entitlements}")"
     sign_item "${APP_PATH}" "${modified_ent}"
@@ -252,7 +252,7 @@ fi
 
 echo "Creating DMG…"
 hdiutil create \
-  -volname "wBlock" \
+  -volname "SafariPlus" \
   -srcfolder "${APP_PATH}" \
   -ov \
   -format UDZO \

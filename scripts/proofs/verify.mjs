@@ -629,34 +629,34 @@ machine(
   },
 );
 
-const temp = mkdtempSync(join(tmpdir(), "wblock-policy-proofs-"));
+const temp = mkdtempSync(join(tmpdir(), "safariplus-policy-proofs-"));
 try {
-  let products = process.env.WBLOCK_CORE_PRODUCTS;
+  let products = process.env.SAFARIPLUS_CORE_PRODUCTS;
   if (!products) {
     const derived = join(homedir(), "Library/Developer/Xcode/DerivedData");
     const directory = readdirSync(derived).find(
       (p) =>
-        p.startsWith("wBlock-") &&
-        existsSync(join(derived, p, "Build/Products/Debug/wBlock.app")) &&
-        existsSync(join(derived, p, "Build/Products/Debug/wBlockCoreService.framework")),
+        p.startsWith("Safari+-") &&
+        existsSync(join(derived, p, "Build/Products/Debug/Safari+.app")) &&
+        existsSync(join(derived, p, "Build/Products/Debug/SafariPlusCore.framework")),
     );
-    assert.ok(directory, "Set WBLOCK_CORE_PRODUCTS to the signed Xcode build products");
+    assert.ok(directory, "Set SAFARIPLUS_CORE_PRODUCTS to the signed Xcode build products");
     products = join(derived, directory, "Build/Products/Debug");
   }
   const binary = join(temp, "policy-probe");
   const sources = [
-    "wBlock/FilterListDuplicates.swift",
-    "wBlock/ContextMenuActionAvailability.swift",
-    "wBlock/CloudSyncCustomFilterSync.swift",
-    "wBlock/CloudSyncRemoteUserScriptSync.swift",
-    "wBlock/CloudSyncUserScriptSync.swift",
-    "wBlock/CloudSyncStatusPolicy.swift",
-    "wBlock/CloudSyncRegexRedirectSync.swift",
-    "wBlock/ApplyChangesViewModel.swift",
-    "wBlock/Haptics.swift",
-    "wBlock/InfoPresentation.swift",
-    "wBlock/SwipeBackNavigation.swift",
-    "wBlock/AppMode.swift",
+    "SafariPlus/FilterListDuplicates.swift",
+    "SafariPlus/ContextMenuActionAvailability.swift",
+    "SafariPlus/CloudSyncCustomFilterSync.swift",
+    "SafariPlus/CloudSyncRemoteUserScriptSync.swift",
+    "SafariPlus/CloudSyncUserScriptSync.swift",
+    "SafariPlus/CloudSyncStatusPolicy.swift",
+    "SafariPlus/CloudSyncRegexRedirectSync.swift",
+    "SafariPlus/ApplyChangesViewModel.swift",
+    "SafariPlus/Haptics.swift",
+    "SafariPlus/InfoPresentation.swift",
+    "SafariPlus/SwipeBackNavigation.swift",
+    "SafariPlus/AppMode.swift",
     "scripts/proofs/PolicyProbe.swift",
   ];
   // The Swift probe compiles and runs in child processes while this process proves the laws.
@@ -680,7 +680,7 @@ try {
       "-L",
       products,
       "-framework",
-      "wBlockCoreService",
+      "SafariPlusCore",
       "-Xlinker",
       "-rpath",
       "-Xlinker",

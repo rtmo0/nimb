@@ -5,9 +5,9 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 device=${1:?Pass an available iPad simulator UUID}
 xcrun simctl bootstatus "$device" -b
-source=${SWIFTUI_COMPAT_SOURCE:-$root/wBlock/SwiftUICompatibility.swift}
+source=${SWIFTUI_COMPAT_SOURCE:-$root/SafariPlus/SwiftUICompatibility.swift}
 work=$(mktemp -d)
-bundle=dev.wblock.ApplySheetProbe
+bundle=dev.safariplus.ApplySheetProbe
 trap 'xcrun simctl terminate "$device" "$bundle" >/dev/null 2>&1 || true; xcrun simctl uninstall "$device" "$bundle" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 app="$work/ApplySheetProbe.app"
 mkdir -p "$app"

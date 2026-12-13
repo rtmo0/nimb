@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-@testable import wBlockCoreService
+@testable import SafariPlusCore
 
 /// Cache-hit applies and skipped reloads must avoid re-reading `.advanced.txt`
 /// and re-hashing unchanged multi-MB JSON files while still invalidating
@@ -16,9 +16,9 @@ struct ContentBlockerCacheFastPathsTests {
     }
 
     static func main() async throws {
-        let group = "group.wblock.test.cache-fast-paths.\(UUID().uuidString.prefix(8))"
+        let group = "group.safariplus.test.cache-fast-paths.\(UUID().uuidString.prefix(8))"
         let container = FileManager.default.temporaryDirectory
-            .appendingPathComponent("wblock-cache-fast-paths-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("safariplus-cache-fast-paths-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: container) }
 

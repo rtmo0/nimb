@@ -1,9 +1,9 @@
 {
-  "name": "wblock-codemirror",
+  "name": "safariplus-codemirror",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild editor.js --bundle --minify --format=iife --outfile=../../wBlock/Resources/CodeMirror/codemirror.bundle.js"
+    "build": "esbuild editor.js --bundle --minify --format=iife --outfile=../../SafariPlus/Resources/CodeMirror/codemirror.bundle.js"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",

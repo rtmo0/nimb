@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import wBlockCoreService
+import SafariPlusCore
 
 class ServiceDelegate: NSObject, NSXPCListenerDelegate {
     

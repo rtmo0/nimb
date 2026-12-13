@@ -3,15 +3,15 @@
 import AppKit
 
 // Run from the repository root: swift scripts/render_action_icons.swift
-// Draws the toolbar icon as the wBlock "w" mark, parsed at runtime from the app
+// Draws the toolbar icon as the Safari+ "w" mark, parsed at runtime from the app
 // icon's layer SVG so the toolbar and app icon share one shape. Mac Safari crops
 // a toolbar icon to its opaque bounds and scales that square to 19pt, so the
 // w is fitted to the square with its opaque bounds touching the top and bottom
 // (or sides, whichever limits) and centered. Safari tints toolbar icons using
 // their alpha mask, so gray alone cannot distinguish disabled protection; the
 // disabled variant cuts a gap around a diagonal slash instead.
-let directory = URL(fileURLWithPath: "wBlock Scripts/Resources/assets/images", isDirectory: true)
-let source = URL(fileURLWithPath: "wBlock/Resources/App Icons/AppIcon.icon/Assets/2 - Layer 2.svg")
+let directory = URL(fileURLWithPath: "SafariPlus Extension/Resources/assets/images", isDirectory: true)
+let source = URL(fileURLWithPath: "SafariPlus/Resources/App Icons/AppIcon.icon/Assets/2 - Layer 2.svg")
 let gray = CGColor(gray: 0.56, alpha: 1)
 
 func write(_ context: CGContext, _ name: String) throws {

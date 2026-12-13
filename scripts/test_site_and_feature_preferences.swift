@@ -1,5 +1,5 @@
 import Foundation
-@testable import wBlockCoreService
+@testable import SafariPlusCore
 
 @main
 @MainActor
@@ -21,14 +21,14 @@ struct SiteAndFeaturePreferencesTests {
     }
 
     private static func withDefaultsSuite(_ name: String, _ body: (String, UserDefaults) -> Void) {
-        let suite = "test.wblock.\(name).\(UUID().uuidString)"
+        let suite = "test.safariplus.\(name).\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suite) else { check(false, "missing test defaults"); return }
         defer { defaults.removePersistentDomain(forName: suite) }
         body(suite, defaults)
     }
 
     private static func withTempDir(_ name: String, _ body: @MainActor (URL) async throws -> Void) async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wblock-\(name)-\(UUID().uuidString)", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("safariplus-\(name)-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         try await body(dir)
@@ -38,9 +38,9 @@ struct SiteAndFeaturePreferencesTests {
 
     private static func testDarkReaderAppearancePreference() {
         withDefaultsSuite("dark-reader") { suite, _ in
-            check(DarkReaderAppearancePreference.storageSuiteName == "group.skula.wBlock", "shared app-group suite")
+            check(DarkReaderAppearancePreference.storageSuiteName == "9RPGMR27AY.com.rtmo0.SafariPlus", "shared app-group suite")
             check(DarkReaderAppearancePreference.matches(scriptURL: URL(string: DarkReaderAppearancePreference.scriptURL)), "canonical URL matches")
-            check(!DarkReaderAppearancePreference.matches(scriptURL: URL(string: "https://bundled.wblock.invalid/dark-reader.user.js")), "legacy alias must not match")
+            check(!DarkReaderAppearancePreference.matches(scriptURL: URL(string: "https://bundled.safariplus.invalid/dark-reader.user.js")), "legacy alias must not match")
             check(DarkReaderAppearancePreference.followsSystemAppearance(groupIdentifier: suite), "defaults to system appearance")
 
             DarkReaderAppearancePreference.setFollowsSystemAppearance(false, groupIdentifier: suite)
@@ -49,9 +49,9 @@ struct SiteAndFeaturePreferencesTests {
                 "window.__darkReaderProbe = true;",
                 followsSystemAppearance: DarkReaderAppearancePreference.followsSystemAppearance(groupIdentifier: suite)
             )
-            check(forced.hasPrefix("const __wblockDarkReaderFollowsSystemAppearance = false;\n")
+            check(forced.hasPrefix("const __safariplusDarkReaderFollowsSystemAppearance = false;\n")
                   && forced.hasSuffix("window.__darkReaderProbe = true;")
-                  && !forced.contains("__wblockDarkReaderPreviousGlobal"), "forced-dark runtime header")
+                  && !forced.contains("__safariplusDarkReaderPreviousGlobal"), "forced-dark runtime header")
 
             DarkReaderAppearancePreference.setFollowsSystemAppearance(true, groupIdentifier: suite)
             check(DarkReaderAppearancePreference.followsSystemAppearance(groupIdentifier: suite), "follow-system restored")
@@ -64,8 +64,8 @@ struct SiteAndFeaturePreferencesTests {
                     let cfg = DarkReaderAppearancePreference.configuredExecutableContent(
                         "window.__darkReaderProbe = true;", followsSystemAppearance: follows, pureBlack: pureBlack
                     )
-                    check(cfg.hasPrefix("const __wblockDarkReaderFollowsSystemAppearance = \(follows);\n")
-                          && cfg.contains("const __wblockDarkReaderPureBlack = \(pureBlack);\n")
+                    check(cfg.hasPrefix("const __safariplusDarkReaderFollowsSystemAppearance = \(follows);\n")
+                          && cfg.contains("const __safariplusDarkReaderPureBlack = \(pureBlack);\n")
                           && cfg.hasSuffix("window.__darkReaderProbe = true;"), "pure-black runtime config")
                 }
             }
@@ -92,9 +92,9 @@ struct SiteAndFeaturePreferencesTests {
             check(TubeCleanerDeArrowPreference.settings(groupIdentifier: suite) == settings, "DeArrow round-trip")
 
             let configured = TubeCleanerDeArrowPreference.configuredExecutableContent("window.__probe = true;", settings: settings)
-            check(configured.hasPrefix("const __wblockTubeCleanerDeArrow = {\"enabled\":true,\"randomThumbnails\":true,\"replaceThumbnails\":true,\"replaceTitles\":true,\"showOriginalOnHover\":true};\n")
+            check(configured.hasPrefix("const __safariplusTubeCleanerDeArrow = {\"enabled\":true,\"randomThumbnails\":true,\"replaceThumbnails\":true,\"replaceTitles\":true,\"showOriginalOnHover\":true};\n")
                   && configured.hasSuffix("window.__probe = true;")
-                  && configured.contains("\nconst __wblockTubeCleanerFeatures = {\"backgroundPlayback\":true,\"captions\":true,\"chapters\":true,\"disableAmbientMode\":false,\"disableAutoplay\":false,\"disableStableVolume\":false,\"hideShorts\":false,\"pictureInPicture\":true,\"resumePosition\":true,\"sponsorBlock\":true,\"toolbar\":true};\n"),
+                  && configured.contains("\nconst __safariplusTubeCleanerFeatures = {\"backgroundPlayback\":true,\"captions\":true,\"chapters\":true,\"disableAmbientMode\":false,\"disableAutoplay\":false,\"disableStableVolume\":false,\"hideShorts\":false,\"pictureInPicture\":true,\"resumePosition\":true,\"sponsorBlock\":true,\"toolbar\":true};\n"),
                   "prepended DeArrow + default features constants")
 
             var features = TubeCleanerDeArrowPreference.Features()
@@ -157,7 +157,7 @@ struct SiteAndFeaturePreferencesTests {
             #"{"categorySelections":[],"disableSkipping":1}"#, #"{"categorySelections":[],"whitelistedChannels":[42]}"#,
             #"{"categorySelections":[{"name":"sponsor","option":9}]}"#,
             #"{"categorySelections":[{"name":"sponsor","option":2},{"name":"sponsor","option":1}]}"#,
-            #"{"format":"wblock-sponsorblock-settings","version":2,"settings":{}}"#,
+            #"{"format":"safariplus-sponsorblock-settings","version":2,"settings":{}}"#,
             "[]", "null", "not JSON"
         ] {
             check((try? Transfer.parse(Data(invalid.utf8))) == nil, "invalid SponsorBlock input accepted: \(invalid)")
@@ -386,9 +386,9 @@ struct SiteAndFeaturePreferencesTests {
                   && manager.areUserScriptsDisabled(onHost: host) && manager.isZapperDisabled(forHost: host)
                   && manager.isAutoplayAllowed(onHost: host), "whole-site off")
             _ = await manager.setAutoplayAllowed(false, onHost: host)
-            check(manager.areAllSiteComponentsDisabled(onHost: host), "autoplay block preserves wBlock off")
+            check(manager.areAllSiteComponentsDisabled(onHost: host), "autoplay block preserves Safari+ off")
             _ = await manager.setAutoplayAllowed(true, onHost: host)
-            check(manager.areAllSiteComponentsDisabled(onHost: host), "autoplay allow preserves wBlock off")
+            check(manager.areAllSiteComponentsDisabled(onHost: host), "autoplay allow preserves Safari+ off")
             _ = await manager.synchronizeZapperRules(forHost: host, rules: [])
             check(manager.areAllSiteComponentsDisabled(onHost: host), "empty zapper sync keeps zapper off")
             await manager.setZapperRules(forHost: host, rules: [".ad"])
@@ -405,13 +405,13 @@ struct SiteAndFeaturePreferencesTests {
                   "whole-site on restores all components")
             _ = await manager.setNoAutoplayEnabled(true)
             _ = await manager.setAllSiteComponentsDisabled(true, onHost: host)
-            check(!manager.isAutoplayAllowed(onHost: host), "wBlock off preserves global autoplay block")
+            check(!manager.isAutoplayAllowed(onHost: host), "Safari+ off preserves global autoplay block")
             _ = await manager.setAutoplayAllowed(true, onHost: host)
-            check(manager.areAllSiteComponentsDisabled(onHost: host), "enabling autoplay keeps wBlock off")
+            check(manager.areAllSiteComponentsDisabled(onHost: host), "enabling autoplay keeps Safari+ off")
             _ = await manager.setAllSiteComponentsDisabled(false, onHost: host)
-            check(manager.isAutoplayAllowed(onHost: host), "wBlock on preserves per-site autoplay allow")
+            check(manager.isAutoplayAllowed(onHost: host), "Safari+ on preserves per-site autoplay allow")
             _ = await manager.setAutoplayAllowed(false, onHost: host)
-            check(!manager.areAllSiteComponentsDisabled(onHost: host), "blocking autoplay keeps wBlock on")
+            check(!manager.areAllSiteComponentsDisabled(onHost: host), "blocking autoplay keeps Safari+ on")
             _ = await manager.setNoAutoplayEnabled(false)
 
             // Inherited exclusions & userscript parent clearing (#1220).

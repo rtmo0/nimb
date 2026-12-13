@@ -20,8 +20,8 @@ const { check } = suite;
 
 const source = readFileSync(process.argv[2] ?? path.join(resDir, "zapper-content.js"), "utf8");
 const HOST = "example.com";
-const STYLE_ID = "wblock-zapper-style";
-const LEGACY_KEY = `wblock.zapperRulesDisabled.v1:${HOST}`;
+const STYLE_ID = "safariplus-zapper-style";
+const LEGACY_KEY = `safariplus.zapperRulesDisabled.v1:${HOST}`;
 
 function makeZapper({
   nativeRules = [], nativeDisabled = false, inheritedRules = [],
@@ -75,15 +75,15 @@ function makeZapper({
       storage: { local: storeObj.area },
       runtime: {
         sendMessage: async (m) => {
-          if (m.action === "wblock:zapper:getRules") return handleNative({ ...m, action: "getZapperRules" });
-          if (m.action === "wblock:zapper:syncRules") return handleNative({ ...m, action: "syncZapperRules" });
-          if (m.action === "wblock:zapper:setDisabled") return handleNative({ ...m, action: "setSiteZapperDisabled" });
-          if (m.action === "wblock:getSiteDisabledState") {
+          if (m.action === "safariplus:zapper:getRules") return handleNative({ ...m, action: "getZapperRules" });
+          if (m.action === "safariplus:zapper:syncRules") return handleNative({ ...m, action: "syncZapperRules" });
+          if (m.action === "safariplus:zapper:setDisabled") return handleNative({ ...m, action: "setSiteZapperDisabled" });
+          if (m.action === "safariplus:getSiteDisabledState") {
             native.siteStateCalls += 1;
             if (siteStateDelayMs) await new Promise((r) => timers.setTimeout(r, siteStateDelayMs));
             return { ok: true, ...handleNative({ ...m, action: "getSiteDisabledState" }) };
           }
-          if (m.action === "wblock:zapper:broadcastReload") return typeof broadcastReload === "function" ? broadcastReload() : { ok: true };
+          if (m.action === "safariplus:zapper:broadcastReload") return typeof broadcastReload === "function" ? broadcastReload() : { ok: true };
           return {};
         },
         onMessage: { addListener: (fn) => { onMessageListener = fn; } },
@@ -109,13 +109,13 @@ function makeZapper({
     sandbox, native, storage: storeObj.data, storageCalls: storeObj.calls, timers,
     intervalDelays, intervalCallbacks,
     styleText: () => elementsById.get(STYLE_ID)?.textContent ?? null,
-    reload: () => onMessageListener?.({ type: "wblock:zapper:reloadRules" }),
+    reload: () => onMessageListener?.({ type: "safariplus:zapper:reloadRules" }),
   };
 }
 
 // 1. Enabled rules CSS, native disable + coalesced reload, meta cache, 5-minute poll
 {
-  const env = makeZapper({ nativeRules: [".ad-banner", "#promo"], localStorageSeed: { [`wblock.zapperRules.v1:${HOST}`]: { corrupt: true } } });
+  const env = makeZapper({ nativeRules: [".ad-banner", "#promo"], localStorageSeed: { [`safariplus.zapperRules.v1:${HOST}`]: { corrupt: true } } });
   await settle(20);
   const applied = (env.styleText() ?? "").includes(".ad-banner") && (env.styleText() ?? "").includes("#promo { display: none !important; }");
   env.native.disabled = true;
@@ -123,7 +123,7 @@ function makeZapper({
   await settle(20);
   check("applies native CSS, clears on disable with coalesced reload, caches meta, and polls every 5m",
     applied && env.styleText() === "" && env.native.getRulesCalls === 2
-      && env.storage[`wblock.zapperMeta.v1:${HOST}`]?.disabled === true
+      && env.storage[`safariplus.zapperMeta.v1:${HOST}`]?.disabled === true
       && env.intervalDelays.length === 1 && env.intervalDelays[0] === 5 * 60 * 1000);
 }
 
@@ -179,7 +179,7 @@ function makeZapper({
   await settle(); await slow.timers.advance(1100);
   const comb = makeZapper({
     nativeRules: [".later-ad"],
-    setup: (sb) => { sb.__wblockZapperInitialization = Promise.resolve({ ok: true, rules: [".startup-ad"], inheritedRules: [], disabled: false }); },
+    setup: (sb) => { sb.__safariplusZapperInitialization = Promise.resolve({ ok: true, rules: [".startup-ad"], inheritedRules: [], disabled: false }); },
   });
   await settle(20);
   check("disabled load suppresses CSS, legacy key migrates once, slow site-state >800ms applies, and combined startup skips fetch",
@@ -193,23 +193,23 @@ function makeZapper({
 // 5. Share Sheet shim delta, pending-add delta reconciliation, stale cache yields, zapperHasRules=false skip
 {
   const posted = [];
-  const shim = { WBLOCK_MESSAGES: {}, window: { webkit: { messageHandlers: { wblock: { postMessage: (m) => { posted.push(m); return { ok: true, rules: [] }; } } } } } };
+  const shim = { SAFARIPLUS_MESSAGES: {}, window: { webkit: { messageHandlers: { safariplus: { postMessage: (m) => { posted.push(m); return { ok: true, rules: [] }; } } } } } };
   vm.createContext(shim);
-  vm.runInContext(readRepo("wBlock Zapper (iOS)", "zapper-share-shim.js"), shim, { filename: "zapper-share-shim.js" });
-  await shim.window.browser.runtime.sendMessage({ action: "wblock:zapper:syncRules", hostname: HOST, rules: [".kept"], added: [".kept"], removed: [".dropped"] });
+  vm.runInContext(readRepo("Safari+ Zapper (iOS)", "zapper-share-shim.js"), shim, { filename: "zapper-share-shim.js" });
+  await shim.window.browser.runtime.sendMessage({ action: "safariplus:zapper:syncRules", hostname: HOST, rules: [".kept"], added: [".kept"], removed: [".dropped"] });
   const fwd = posted.at(-1);
 
   const pending = makeZapper({
     nativeRules: [".share-rule"],
     localStorageSeed: {
-      [`wblock.zapperRules.v1:${HOST}`]: [".tab-rule"],
-      [`wblock.zapperMeta.v1:${HOST}`]: { pendingSync: true, pendingAdded: [".tab-rule"], pendingRemoved: [], lastLocalEditAt: 1 },
+      [`safariplus.zapperRules.v1:${HOST}`]: [".tab-rule"],
+      [`safariplus.zapperMeta.v1:${HOST}`]: { pendingSync: true, pendingAdded: [".tab-rule"], pendingRemoved: [], lastLocalEditAt: 1 },
     },
   });
   await settle(25);
-  const stale = makeZapper({ nativeRules: [".share-rule"], localStorageSeed: { [`wblock.zapperRules.v1:${HOST}`]: [".stale-rule"] } });
+  const stale = makeZapper({ nativeRules: [".share-rule"], localStorageSeed: { [`safariplus.zapperRules.v1:${HOST}`]: [".stale-rule"] } });
   await settle(20);
-  const skip = makeZapper({ nativeRules: [".newly-added"], localStorageSeed: { "wblock.zapperHasRules.v1": false } });
+  const skip = makeZapper({ nativeRules: [".newly-added"], localStorageSeed: { "safariplus.zapperHasRules.v1": false } });
   await settle(20);
   const skippedInit = skip.native.getRulesCalls === 0 && skip.styleText() === null;
   await skip.reload(); await settle(20);
@@ -218,7 +218,7 @@ function makeZapper({
     fwd?.action === "syncZapperRules" && JSON.stringify(fwd.added) === '[".kept"]' && JSON.stringify(fwd.removed) === '[".dropped"]'
       && pending.native.syncCalls.length === 1 && JSON.stringify(pending.native.syncCalls[0].added) === '[".tab-rule"]'
       && pending.native.rules.includes(".share-rule") && pending.native.rules.includes(".tab-rule")
-      && (pending.styleText() ?? "").includes(".share-rule") && pending.storage[`wblock.zapperMeta.v1:${HOST}`]?.pendingSync === false
+      && (pending.styleText() ?? "").includes(".share-rule") && pending.storage[`safariplus.zapperMeta.v1:${HOST}`]?.pendingSync === false
       && (stale.styleText() ?? "").includes(".share-rule") && !(stale.styleText() ?? "").includes(".stale-rule") && stale.native.syncCalls.length === 0
       && skippedInit && skip.native.getRulesCalls === 1 && (skip.styleText() ?? "").includes(".newly-added"));
 }

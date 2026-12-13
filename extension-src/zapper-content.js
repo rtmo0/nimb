@@ -1,4 +1,4 @@
-// wBlock Element Zapper — lightweight rule-applier (WebExtension content script)
+// Safari+ Element Zapper — lightweight rule-applier (WebExtension content script)
 //
 // - Persists per-site CSS selectors in browser.storage.local
 // - Applies saved selectors on every page load
@@ -20,16 +20,16 @@
   }
 
   // One copy per document.
-  if (window.__wblockZapperLoaded) return;
-  window.__wblockZapperLoaded = true;
+  if (window.__safariplusZapperLoaded) return;
+  window.__safariplusZapperLoaded = true;
 
-  const STORAGE_PREFIX = 'wblock.zapperRules.v1:';
-  const META_PREFIX = 'wblock.zapperMeta.v1:';
+  const STORAGE_PREFIX = 'safariplus.zapperRules.v1:';
+  const META_PREFIX = 'safariplus.zapperMeta.v1:';
   // Until native answers on a fresh page, the last known pause keeps rules off.
-  const PAUSED_CACHE_KEY = 'wblock.zapperPaused.v1';
-  const HAS_RULES_CACHE_KEY = 'wblock.zapperHasRules.v1';
-  const STYLE_ID = 'wblock-zapper-style';
-  const TEMP_STYLE_ID = 'wblock-zapper-temp-style';
+  const PAUSED_CACHE_KEY = 'safariplus.zapperPaused.v1';
+  const HAS_RULES_CACHE_KEY = 'safariplus.zapperHasRules.v1';
+  const STYLE_ID = 'safariplus-zapper-style';
+  const TEMP_STYLE_ID = 'safariplus-zapper-temp-style';
   const MAX_RULES_PER_SITE = 200;
   // Native state changes are pushed through the background port. Keep only a
   // coarse top-frame fallback for Safari sessions where that port is lost.
@@ -96,7 +96,7 @@
     if (!host) return null;
     try {
       return await withTimeout(browser.runtime.sendMessage({
-        action: 'wblock:zapper:setDisabled',
+        action: 'safariplus:zapper:setDisabled',
         hostname: host,
         disabled: Boolean(disabled)
       }), NATIVE_MESSAGE_TIMEOUT_MS, 'Zapper state update timed out.');
@@ -107,7 +107,7 @@
 
   async function migrateLegacyZapperRulesDisabled(host, rules = null, legacyDisabled) {
     if (!host) return false;
-    const key = `wblock.zapperRulesDisabled.v1:${host}`;
+    const key = `safariplus.zapperRulesDisabled.v1:${host}`;
     try {
       if (legacyDisabled === undefined) legacyDisabled = (await browser.storage.local.get(key))[key] === true;
       if (!legacyDisabled) {
@@ -129,7 +129,7 @@
     if (!host) return false;
     try {
       const response = await withTimeout(browser.runtime.sendMessage({
-        action: 'wblock:getSiteDisabledState',
+        action: 'safariplus:getSiteDisabledState',
         host
       }), NATIVE_MESSAGE_TIMEOUT_MS, 'Site state lookup timed out.');
       if (!response || response.ok !== true || typeof response.disabled !== 'boolean') {
@@ -214,7 +214,7 @@
   }
 
   async function loadSiteState(host) {
-    const legacyKey = `wblock.zapperRulesDisabled.v1:${host}`;
+    const legacyKey = `safariplus.zapperRulesDisabled.v1:${host}`;
     const cached = await browser.storage.local.get([
       storageKey(host), metaKey(host), legacyKey, PAUSED_CACHE_KEY, HAS_RULES_CACHE_KEY
     ]).catch(() => ({}));
@@ -262,7 +262,7 @@
     }
     try {
       const response = await withTimeout(browser.runtime.sendMessage({
-        action: 'wblock:zapper:syncRules',
+        action: 'safariplus:zapper:syncRules',
         hostname: host,
         ...payload
       }), NATIVE_MESSAGE_TIMEOUT_MS, 'Zapper sync timed out.');
@@ -290,10 +290,10 @@
   async function fetchRulesFromNative(host) {
     if (!host) return null;
     try {
-      const initialization = globalThis.__wblockZapperInitialization;
-      delete globalThis.__wblockZapperInitialization;
+      const initialization = globalThis.__safariplusZapperInitialization;
+      delete globalThis.__safariplusZapperInitialization;
       const response = await initialization || await withTimeout(browser.runtime.sendMessage({
-        action: 'wblock:zapper:getRules',
+        action: 'safariplus:zapper:getRules',
         hostname: host
       }), NATIVE_MESSAGE_TIMEOUT_MS, 'Zapper fetch timed out.');
       const nativeState = normalizeNativeZapperState(response);
@@ -384,7 +384,7 @@
       if (document.visibilityState === 'hidden') return;
       if (ruleSyncInFlight) return;
       ruleSyncInFlight = true;
-      browser.runtime.sendMessage({ action: 'wblock:zapper:broadcastReload' })
+      browser.runtime.sendMessage({ action: 'safariplus:zapper:broadcastReload' })
         .catch(() => {})
         .finally(() => {
           ruleSyncInFlight = false;
@@ -416,7 +416,7 @@
       && state.rules.length === 0
       && !cached.meta.pendingSync
       && !cached.legacyDisabled
-      && !globalThis.__wblockZapperInitialization;
+      && !globalThis.__safariplusZapperInitialization;
     if (skipNative) return;
 
     const nativeState = await fetchRulesFromNative(state.host);
@@ -476,7 +476,7 @@
     window.addEventListener('pageshow', (e) => { if (e.persisted) event.addListener(listener); });
   };
 
-  globalThis.__wblockZapperCore = {
+  globalThis.__safariplusZapperCore = {
     STYLE_ID,
     MAX_RULES_PER_SITE,
     state,
@@ -491,7 +491,7 @@
 
   listenWhileShown(browser.runtime.onMessage, (message, _sender, sendResponse) => {
     if (!message || typeof message !== 'object') return;
-    if (message.type === 'wblock:zapper:reloadRules') {
+    if (message.type === 'safariplus:zapper:reloadRules') {
       const reply = (payload) => {
         if (typeof sendResponse === 'function') sendResponse(payload);
         return payload;

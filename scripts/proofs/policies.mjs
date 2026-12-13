@@ -771,7 +771,7 @@ const popupSteps = [
     s => s.op.eq(5).and(s.st.ne(0), notLive(s))),
 ];
 
-// SwipeBackGestureState (wBlock/SwipeBackNavigation.swift): interactive macOS back-swipe state machine.
+// SwipeBackGestureState (SafariPlus/SwipeBackNavigation.swift): interactive macOS back-swipe state machine.
 // Progress and amount are encoded in permille (0..1000): 300 = 0.30, 500 = 0.50, 995 = 0.995, 1000 = 1.00.
 // Axis classifies a scroll event after accumulation: 'short' (< 8 pt), 'back' (>= 8 pt right-dominant), 'other' (vertical or left).
 export const swipeOps = ['scroll', 'track', 'finishCommit', 'abort'];
@@ -1122,7 +1122,7 @@ const onboardingFlowSteps = [
     e => e.op.is('advance').and(e.step.is('setup').not())),
 ];
 
-// CloudSyncStatusState (wBlock/CloudSyncStatusPolicy.swift): finishing a sync cycle
+// CloudSyncStatusState (SafariPlus/CloudSyncStatusPolicy.swift): finishing a sync cycle
 // must never leave an idle sync manager stuck in an in-flight status (.working, .checking,
 // .uploading, .downloading), and disabled/unavailable sync must always read .off.
 const syncStatusKind = oneOf('off', 'on', 'working', 'downloading', 'error', 'uploading', 'upToDate', 'checking');
@@ -1231,7 +1231,7 @@ decision('privacySync', booleans('local','hasBase','base','hasRemote','remote'),
       e => e.hasBase.and(e.base,e.hasRemote,e.local.and(e.remote).not()), o => o.keep.not()),
   ], e => ({keep: e.remote}));
 
-// CloudSyncRegexRedirectReconciler (wBlock/CloudSyncRegexRedirectSync.swift): three-way
+// CloudSyncRegexRedirectReconciler (SafariPlus/CloudSyncRegexRedirectSync.swift): three-way
 // per-ID merge for RegexRedirectPreference.Rule plus preset definition deduplication.
 const redirectVer = oneOf('absent', 'v1', 'v2', 'v3');
 const sameVer = (a, b) => a.is('absent').and(b.is('absent'))
@@ -1280,7 +1280,7 @@ decision('regexRedirectMerge',
   ],
 );
 
-// UpgradeStateStore.startupPendingAction + unappliedFilterChangesToken (wBlockCoreService/SharedAutoUpdateManager.swift):
+// UpgradeStateStore.startupPendingAction + unappliedFilterChangesToken (SafariPlusCore/SharedAutoUpdateManager.swift):
 // Preserves unapplied filter changes across relaunches (#1213) without clearing concurrent edits.
 // Action codes: 0 = none, 1 = rebuild, 2 = keepPending, 3 = scheduleBasicAutoApply.
 decision('startupPendingAction',

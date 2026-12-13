@@ -58,7 +58,7 @@ const EXPECTED_EXCLUDES = [
 {
   const combined = readFileSync(path.join(resDir, "no-autoplay-gate.js"), "utf8") + "\n" + readFileSync(path.join(resDir, "no-autoplay.js"), "utf8");
   const runNA = async ({ hostname, pathname = "/", hint = true, hasTurnstileScript = false }) => {
-    const local = makeWebStorage(hint ? { __wblock_no_autoplay_arm_v1: "1" } : {});
+    const local = makeWebStorage(hint ? { __safariplus_no_autoplay_arm_v1: "1" } : {});
     const runtimeMessages = [];
     let inlineExecutions = 0;
     const attrs = new Map();
@@ -87,12 +87,12 @@ const EXPECTED_EXCLUDES = [
         runtime: {
           sendMessage: (m) => {
             runtimeMessages.push(m);
-            if (m.action === "wblock:noAutoplay:getState") return Promise.resolve({ ok: true, enabled: true, siteAllowed: false });
-            if (m.action === "wblock:getSiteDisabledState") return Promise.resolve({ ok: true, disabled: false });
+            if (m.action === "safariplus:noAutoplay:getState") return Promise.resolve({ ok: true, enabled: true, siteAllowed: false });
+            if (m.action === "safariplus:getSiteDisabledState") return Promise.resolve({ ok: true, disabled: false });
             return Promise.resolve({ ok: true });
           },
         },
-        storage: { local: { get: async () => ({ "wblock.noAutoplay.enabled.v1": true }) }, onChanged: { addListener() {}, removeListener() {} } },
+        storage: { local: { get: async () => ({ "safariplus.noAutoplay.enabled.v1": true }) }, onChanged: { addListener() {}, removeListener() {} } },
       },
     };
     sandbox.window = sandbox;
@@ -100,7 +100,7 @@ const EXPECTED_EXCLUDES = [
     vm.runInContext(combined, ctx);
     await settle();
     return {
-      inlineExecutions, runtimeMessages, hintCleared: !local.values.has("__wblock_no_autoplay_arm_v1"),
+      inlineExecutions, runtimeMessages, hintCleared: !local.values.has("__safariplus_no_autoplay_arm_v1"),
       attachShadowUntouched: Element.prototype.attachShadow === origAttach,
       createElementUntouched: Document.prototype.createElement === createElement, Element,
     };
@@ -120,8 +120,8 @@ const EXPECTED_EXCLUDES = [
   const root = normal.Element.prototype.attachShadow.call({}, { mode: "closed" });
   check("no-autoplay skips Turnstile host pages and leaves no expandos on attachShadow/ShadowRoot",
     turnstileHost.inlineExecutions === 0 && turnstileHost.attachShadowUntouched
-      && !Object.hasOwn(normal.Element.prototype.attachShadow, "_wblockNoAutoplayPatched")
-      && !Object.hasOwn(root, "_wblockNoAutoplayObserved"));
+      && !Object.hasOwn(normal.Element.prototype.attachShadow, "_safariplusNoAutoplayPatched")
+      && !Object.hasOwn(root, "_safariplusNoAutoplayObserved"));
 }
 
 // 5. early/warm-scriptlets.js skips Cloudflare challenge frames
@@ -166,10 +166,10 @@ for (const [label, filePath] of BACKGROUND_FILES) {
     tabMessageHandler: async () => { throw new Error("no content script"); },
     dynamicRules: [{ id: 1700000, priority: 2, action: { type: "modifyHeaders", requestHeaders: [{ header: "Sec-GPC", operation: "set", value: "1" }] }, condition: { resourceTypes: ["main_frame"] } }],
     initialRegisteredScripts: [
-      { id: "wblock-gpc", js: ["gpc.js"], matches: ["<all_urls>"], allFrames: true, runAt: "document_start", world: "MAIN" },
-      { id: "wblock-no-autoplay", js: ["no-autoplay-gate.js", "no-autoplay.js"], matches: ["<all_urls>"], allFrames: true, runAt: "document_start" },
+      { id: "safariplus-gpc", js: ["gpc.js"], matches: ["<all_urls>"], allFrames: true, runAt: "document_start", world: "MAIN" },
+      { id: "safariplus-no-autoplay", js: ["no-autoplay-gate.js", "no-autoplay.js"], matches: ["<all_urls>"], allFrames: true, runAt: "document_start" },
       { id: "wblock-userscripts", js: ["userscript-injector.js"], matches: ["<all_urls>"], allFrames: true, runAt: "document_start" },
-      { id: "wblock-zapper", js: ["zapper-content.js"], matches: ["*://*.example.com/*"], allFrames: true, runAt: "document_start" },
+      { id: "safariplus-zapper", js: ["zapper-content.js"], matches: ["*://*.example.com/*"], allFrames: true, runAt: "document_start" },
     ],
     nativeHandler: (m) => {
       if (m.action === "getGlobalPrivacyControlState") return { enabled: true };
@@ -182,7 +182,7 @@ for (const [label, filePath] of BACKGROUND_FILES) {
   await settle(25);
 
   const gpcRule = h.getInstalledRules().find((r) => r.id === 1700000);
-  const allScriptsHaveExcludes = ["wblock-gpc", "wblock-no-autoplay", "wblock-userscripts", "wblock-zapper"]
+  const allScriptsHaveExcludes = ["safariplus-gpc", "safariplus-no-autoplay", "wblock-userscripts", "safariplus-zapper"]
     .every((id) => EXPECTED_EXCLUDES.every((p) => h.getRegistered().find((s) => s.id === id)?.excludeMatches?.includes(p)));
   check(`[${label}] GPC rule & all dynamic scripts upgrade with Cloudflare exclusions`,
     gpcRule?.condition?.excludedRequestDomains?.includes("challenges.cloudflare.com")
@@ -191,7 +191,7 @@ for (const [label, filePath] of BACKGROUND_FILES) {
   await h.onMessage({ type: "InitContentScript" }, { tab: { id: 8, url: "https://normal.example/" }, frameId: 0, url: "https://normal.example/" });
   await h.onMessage({ type: "InitContentScript" }, { tab: { id: 7, url: "https://debug.challenges.cloudflare.com/" }, frameId: 0, url: "https://debug.challenges.cloudflare.com/" });
   await settle(20);
-  const normalProc = h.getRegistered().find((s) => s.id === "wblock-procedural-https-normal.example");
+  const normalProc = h.getRegistered().find((s) => s.id === "safariplus-procedural-https-normal.example");
   check(`[${label}] procedural registers with Cloudflare excludes for normal origins only`,
     !!normalProc && EXPECTED_EXCLUDES.every((p) => normalProc.excludeMatches?.includes(p))
       && !h.getRegistered().some((s) => String(s.id).includes("challenges.cloudflare.com")));
@@ -199,9 +199,9 @@ for (const [label, filePath] of BACKGROUND_FILES) {
   h.executed.length = 0;
   h.events.onTabUpdated.emit(7, { status: "complete" }, { id: 7, index: 0, active: true, windowId: 1, url: "https://debug.challenges.cloudflare.com/" });
   await settle(20);
-  const gateReply = await h.onMessage({ action: "wblock:noAutoplay:injectGate", token: "abc" }, { tab: { id: 7, url: "https://debug.challenges.cloudflare.com/" }, frameId: 2, url: "https://challenges.cloudflare.com/turnstile" });
+  const gateReply = await h.onMessage({ action: "safariplus:noAutoplay:injectGate", token: "abc" }, { tab: { id: 7, url: "https://debug.challenges.cloudflare.com/" }, frameId: 2, url: "https://challenges.cloudflare.com/turnstile" });
   const blankInit = await h.onMessage({ type: "InitContentScript" }, { tab: { id: 7, url: "https://debug.challenges.cloudflare.com/" }, frameId: 3, url: "about:blank" });
-  const cleanReply = await h.onMessage({ action: "wblock:getCleanURL", url: "https://debug.challenges.cloudflare.com/?utm_source=test" }, { tab: { id: 7 }, frameId: 0, url: "https://debug.challenges.cloudflare.com/?utm_source=test" });
+  const cleanReply = await h.onMessage({ action: "safariplus:getCleanURL", url: "https://debug.challenges.cloudflare.com/?utm_source=test" }, { tab: { id: 7 }, frameId: 0, url: "https://debug.challenges.cloudflare.com/?utm_source=test" });
   check(`[${label}] background skips shut-out replacement, injectGate, about:blank, and getCleanURL on Cloudflare challenges`,
     h.executed.length === 0 && h.tabsCreated.length === 0
       && gateReply?.ok === false && blankInit?.disabled === true

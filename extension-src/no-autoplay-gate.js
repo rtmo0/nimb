@@ -3,8 +3,8 @@
     function noAutoplayGate(token) {
         'use strict';
 
-        if (window.__wblockNoAutoplayGateActive) return;
-        window.__wblockNoAutoplayGateActive = true;
+        if (window.__safariplusNoAutoplayGateActive) return;
+        window.__safariplusNoAutoplayGateActive = true;
 
         var doc = document;
         var disabled = false;
@@ -14,7 +14,7 @@
         // whether page-world injection survived the page's CSP.
         try {
             if (doc.documentElement) {
-                doc.documentElement.setAttribute('data-wblock-no-autoplay-gate', '1');
+                doc.documentElement.setAttribute('data-safariplus-no-autoplay-gate', '1');
             }
         } catch (e) { /* ignore */ }
 
@@ -53,17 +53,17 @@
             if (disabled) return true;
             if (!media) return false;
             if (isLiveStream(media)) return true;
-            try { if (media._wblockNoAutoplayUnlocked) return true; } catch (e) { /* ignore */ }
+            try { if (media._safariplusNoAutoplayUnlocked) return true; } catch (e) { /* ignore */ }
             try {
-                if (media.getAttribute && media.getAttribute('data-wblock-no-autoplay-unlocked') === '1') return true;
+                if (media.getAttribute && media.getAttribute('data-safariplus-no-autoplay-unlocked') === '1') return true;
             } catch (e) { /* ignore */ }
             return !!(unlocked && unlocked.has(media));
         }
 
         function unlock(media) {
             if (!isMedia(media)) return;
-            try { media._wblockNoAutoplayUnlocked = true; } catch (e) { /* ignore */ }
-            try { media.setAttribute('data-wblock-no-autoplay-unlocked', '1'); } catch (e) { /* ignore */ }
+            try { media._safariplusNoAutoplayUnlocked = true; } catch (e) { /* ignore */ }
+            try { media.setAttribute('data-safariplus-no-autoplay-unlocked', '1'); } catch (e) { /* ignore */ }
             if (unlocked) {
                 try { unlocked.add(media); } catch (e) { /* ignore */ }
             }
@@ -75,11 +75,11 @@
             // still starts on its own.
             var wanted = false;
             try {
-                wanted = media.hasAttribute('autoplay') || media.getAttribute('data-wblock-no-autoplay') === 'autoplay';
+                wanted = media.hasAttribute('autoplay') || media.getAttribute('data-safariplus-no-autoplay') === 'autoplay';
             } catch (e) { /* ignore */ }
             try { media.autoplay = false; } catch (e) { /* ignore */ }
             try { media.removeAttribute('autoplay'); } catch (e) { /* ignore */ }
-            try { media.setAttribute('data-wblock-no-autoplay', wanted ? 'autoplay' : '1'); } catch (e) { /* ignore */ }
+            try { media.setAttribute('data-safariplus-no-autoplay', wanted ? 'autoplay' : '1'); } catch (e) { /* ignore */ }
         }
 
         function pauseIfLocked(media) {
@@ -201,7 +201,7 @@
                         if (!isUnlocked(this) && value) {
                             autoplayDesc.set.call(this, false);
                             try { this.removeAttribute('autoplay'); } catch (e) { /* ignore */ }
-                            try { this.setAttribute('data-wblock-no-autoplay', 'autoplay'); } catch (e) { /* ignore */ }
+                            try { this.setAttribute('data-safariplus-no-autoplay', 'autoplay'); } catch (e) { /* ignore */ }
                             return;
                         }
                         autoplayDesc.set.call(this, value);
@@ -231,7 +231,7 @@
             var media = event.target;
             if (isMedia(media) && isLiveStream(media)) {
                 try {
-                    if (media.getAttribute('data-wblock-no-autoplay') === 'autoplay') media.autoplay = true;
+                    if (media.getAttribute('data-safariplus-no-autoplay') === 'autoplay') media.autoplay = true;
                 } catch (e) { /* ignore */ }
                 return;
             }
@@ -239,9 +239,9 @@
         }
 
         function guardRoot(root) {
-            if (!root || (observedRoots ? observedRoots.has(root) : root._wblockNoAutoplayObserved)) return;
+            if (!root || (observedRoots ? observedRoots.has(root) : root._safariplusNoAutoplayObserved)) return;
             if (observedRoots) observedRoots.add(root);
-            else root._wblockNoAutoplayObserved = true;
+            else root._safariplusNoAutoplayObserved = true;
             roots.push(new WeakRef(root));
             try {
                 root.addEventListener('loadstart', onLoadStart, true);
@@ -266,10 +266,10 @@
         // gate. The token is random per page load so page scripts cannot
         // guess the event names ahead of time.
         try {
-            doc.addEventListener('wblock-no-autoplay-disable-' + token, function () {
+            doc.addEventListener('safariplus-no-autoplay-disable-' + token, function () {
                 disabled = true;
             }, false);
-            doc.addEventListener('wblock-no-autoplay-enable-' + token, function () {
+            doc.addEventListener('safariplus-no-autoplay-enable-' + token, function () {
                 if (!disabled) return;
                 disabled = false;
                 // Media that loaded while disabled kept autoplay, so rescan
@@ -295,5 +295,5 @@
 
         boot();
     }
-    globalThis.__wblockNoAutoplayGate = noAutoplayGate;
+    globalThis.__safariplusNoAutoplayGate = noAutoplayGate;
 })();

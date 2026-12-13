@@ -1,6 +1,6 @@
-// wBlock Element Zapper — interactive picker UI (loaded on demand)
+// Safari+ Element Zapper — interactive picker UI (loaded on demand)
 //
-// - Requires zapper-content.js (__wblockZapperCore)
+// - Requires zapper-content.js (__safariplusZapperCore)
 // - Provides an in-page picker overlay UI when activated from the extension popup,
 //   the macOS right-click menu, or the iOS Share Sheet
 
@@ -19,13 +19,13 @@
     return;
   }
 
-  const core = globalThis.__wblockZapperCore;
+  const core = globalThis.__safariplusZapperCore;
   if (!core) return;
 
   // One copy per document. A second copy would build its own panel and its
   // own click interceptor, which swallows clicks meant for the first panel.
-  if (window.__wblockZapperPickerLoaded) return;
-  window.__wblockZapperPickerLoaded = true;
+  if (window.__safariplusZapperPickerLoaded) return;
+  window.__safariplusZapperPickerLoaded = true;
 
   const {
     STYLE_ID,
@@ -40,9 +40,9 @@
     listenWhileShown,
   } = core;
 
-  const UI_ROOT_ID = 'wblock-zapper-root';
-  const HIGHLIGHT_ID = 'wblock-zapper-highlight';
-  const TOAST_ID = 'wblock-zapper-toast';
+  const UI_ROOT_ID = 'safariplus-zapper-root';
+  const HIGHLIGHT_ID = 'safariplus-zapper-highlight';
+  const TOAST_ID = 'safariplus-zapper-toast';
 
   const picker = {
     active: false,
@@ -208,7 +208,7 @@
 
   // Footer icons share one size and baseline; text glyphs like ··· sat low.
   function iconButton(pathData, label, onActivate) {
-    const button = uiButton('', 'wblock-step', onActivate);
+    const button = uiButton('', 'safariplus-step', onActivate);
     button.title = label;
     button.setAttribute('aria-label', label);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -241,34 +241,34 @@
       @media (prefers-reduced-motion: reduce) {
         #${UI_ROOT_ID} { --dur-move: 0ms; }
       }
-      #${UI_ROOT_ID}.wblock-dragging { cursor: grabbing; }
-      #${UI_ROOT_ID}.wblock-left { right: auto; left: calc(10px + env(safe-area-inset-left, 0px)); }
-      #${UI_ROOT_ID}.wblock-left .wblock-overflow { right: auto; left: calc(100% + 8px); transform-origin: bottom left; }
-      #${UI_ROOT_ID}.wblock-left #${TOAST_ID} { right: auto; left: 0; }
+      #${UI_ROOT_ID}.safariplus-dragging { cursor: grabbing; }
+      #${UI_ROOT_ID}.safariplus-left { right: auto; left: calc(10px + env(safe-area-inset-left, 0px)); }
+      #${UI_ROOT_ID}.safariplus-left .safariplus-overflow { right: auto; left: calc(100% + 8px); transform-origin: bottom left; }
+      #${UI_ROOT_ID}.safariplus-left #${TOAST_ID} { right: auto; left: 0; }
       #${UI_ROOT_ID}:focus { outline: none; }
       #${UI_ROOT_ID} button { all: initial; appearance: none; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 0; min-height: 34px; margin: 0; border: 0; border-radius: 13px; padding: 7px 6px; background: var(--wb-fill); color: var(--wb-text) !important; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; overflow-wrap: anywhere; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: opacity var(--dur-fade) var(--ease), background-color var(--dur-fade) var(--ease); }
       #${UI_ROOT_ID} button:active:not(:disabled) { opacity: 0.78; }
       #${UI_ROOT_ID} button:focus-visible { outline: 2px solid AccentColor; outline-offset: 2px; }
       #${UI_ROOT_ID} button:disabled { opacity: 0.4; cursor: default; }
-      #${UI_ROOT_ID} .wblock-grip { width: 28px; height: 4px; margin: 0 auto 2px; border-radius: 2px; background: rgba(120, 120, 128, 0.45); }
-      #${UI_ROOT_ID} .wblock-hide { color: var(--wb-danger) !important; }
-      #${UI_ROOT_ID} .wblock-hide.wblock-ready { background: var(--wb-danger-fill); }
-      #${UI_ROOT_ID} .wblock-footer { position: relative; display: flex; align-items: center; justify-content: space-between; }
-      #${UI_ROOT_ID} .wblock-step { flex: 0 0 30px; width: 30px; min-height: 28px; padding: 0; background: transparent; border-radius: 8px; }
-      #${UI_ROOT_ID} .wblock-step:active:not(:disabled) { background: var(--wb-fill); opacity: 1; }
-      #${UI_ROOT_ID} .wblock-step svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-      #${UI_ROOT_ID} .wblock-overflow { display: flex; flex-direction: column; gap: 4px; position: absolute; right: calc(100% + 8px); bottom: 0; min-width: 170px; padding: 4px; border-radius: 14px; background: var(--wb-menu); border: 1px solid var(--wb-line); box-shadow: 0 8px 24px var(--wb-shadow); opacity: 0; transform: scale(0.97); transform-origin: bottom right; transition: opacity var(--dur-fade) var(--ease), transform var(--dur-move) var(--ease); pointer-events: none; }
-      #${UI_ROOT_ID} .wblock-overflow.wblock-open { opacity: 1; transform: scale(1); pointer-events: auto; }
-      #${UI_ROOT_ID} .wblock-history { display: flex; align-items: center; justify-content: space-evenly; }
-      #${UI_ROOT_ID} .wblock-rule-form { display: flex; flex-direction: column; gap: 6px; padding: 0; }
+      #${UI_ROOT_ID} .safariplus-grip { width: 28px; height: 4px; margin: 0 auto 2px; border-radius: 2px; background: rgba(120, 120, 128, 0.45); }
+      #${UI_ROOT_ID} .safariplus-hide { color: var(--wb-danger) !important; }
+      #${UI_ROOT_ID} .safariplus-hide.safariplus-ready { background: var(--wb-danger-fill); }
+      #${UI_ROOT_ID} .safariplus-footer { position: relative; display: flex; align-items: center; justify-content: space-between; }
+      #${UI_ROOT_ID} .safariplus-step { flex: 0 0 30px; width: 30px; min-height: 28px; padding: 0; background: transparent; border-radius: 8px; }
+      #${UI_ROOT_ID} .safariplus-step:active:not(:disabled) { background: var(--wb-fill); opacity: 1; }
+      #${UI_ROOT_ID} .safariplus-step svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+      #${UI_ROOT_ID} .safariplus-overflow { display: flex; flex-direction: column; gap: 4px; position: absolute; right: calc(100% + 8px); bottom: 0; min-width: 170px; padding: 4px; border-radius: 14px; background: var(--wb-menu); border: 1px solid var(--wb-line); box-shadow: 0 8px 24px var(--wb-shadow); opacity: 0; transform: scale(0.97); transform-origin: bottom right; transition: opacity var(--dur-fade) var(--ease), transform var(--dur-move) var(--ease); pointer-events: none; }
+      #${UI_ROOT_ID} .safariplus-overflow.safariplus-open { opacity: 1; transform: scale(1); pointer-events: auto; }
+      #${UI_ROOT_ID} .safariplus-history { display: flex; align-items: center; justify-content: space-evenly; }
+      #${UI_ROOT_ID} .safariplus-rule-form { display: flex; flex-direction: column; gap: 6px; padding: 0; }
       /* iOS zooms the page into a focused field under 16px, so the field is
          16px drawn at 13px to match the panel. */
-      #${UI_ROOT_ID} .wblock-rule-form input { all: initial; box-sizing: border-box; width: calc(100% / 0.8125); height: calc(34px / 0.8125); margin: 0 calc(-100% * 0.1875 / 0.8125) calc(34px - 34px / 0.8125) 0; padding: 0 11px; border-radius: 11px; background: var(--wb-fill); color: var(--wb-text); font: 16px -apple-system, system-ui, sans-serif; transform: scale(0.8125); transform-origin: 0 0; cursor: text; -webkit-user-select: text; user-select: text; }
-      #${UI_ROOT_ID} .wblock-rule-form input:focus-visible { outline: 2px solid AccentColor; outline-offset: -2px; }
-      #${UI_ROOT_ID} .wblock-rule-form button { width: 100%; justify-content: center; text-align: center; min-height: 36px; padding: 8px 10px; border-radius: 9px; background: var(--wb-fill); border: 0; font-weight: 600; }
+      #${UI_ROOT_ID} .safariplus-rule-form input { all: initial; box-sizing: border-box; width: calc(100% / 0.8125); height: calc(34px / 0.8125); margin: 0 calc(-100% * 0.1875 / 0.8125) calc(34px - 34px / 0.8125) 0; padding: 0 11px; border-radius: 11px; background: var(--wb-fill); color: var(--wb-text); font: 16px -apple-system, system-ui, sans-serif; transform: scale(0.8125); transform-origin: 0 0; cursor: text; -webkit-user-select: text; user-select: text; }
+      #${UI_ROOT_ID} .safariplus-rule-form input:focus-visible { outline: 2px solid AccentColor; outline-offset: -2px; }
+      #${UI_ROOT_ID} .safariplus-rule-form button { width: 100%; justify-content: center; text-align: center; min-height: 36px; padding: 8px 10px; border-radius: 9px; background: var(--wb-fill); border: 0; font-weight: 600; }
       #${HIGHLIGHT_ID} { position: fixed; pointer-events: none; z-index: 2147483646; border: 2px solid var(--wb-danger); border-radius: 8px; background: var(--wb-highlight-fill); transform: translate3d(0,0,0); }
       #${TOAST_ID} { position: absolute; right: 0; bottom: calc(100% + 8px); display: none; pointer-events: none; }
-      #${TOAST_ID} .wblock-toast-inner { width: max-content; max-width: 200px; padding: 8px 10px; border-radius: 12px; background: var(--wb-menu); color: var(--wb-text); font-size: 12px; line-height: 1.3; text-align: center; box-shadow: 0 8px 24px var(--wb-shadow); }
+      #${TOAST_ID} .safariplus-toast-inner { width: max-content; max-width: 200px; padding: 8px 10px; border-radius: 12px; background: var(--wb-menu); color: var(--wb-text); font-size: 12px; line-height: 1.3; text-align: center; box-shadow: 0 8px 24px var(--wb-shadow); }
       @supports (text-box: trim-both cap alphabetic) { #${UI_ROOT_ID} button { text-box: trim-both cap alphabetic; } }
     `.trim();
 
@@ -276,15 +276,15 @@
     root.id = UI_ROOT_ID;
     root.tabIndex = -1;
     root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-label', t('zapper_aria_label', undefined, 'wBlock Element Zapper'));
+    root.setAttribute('aria-label', t('zapper_aria_label', undefined, 'Safari+ Element Zapper'));
 
     const grip = document.createElement('div');
-    grip.className = 'wblock-grip';
+    grip.className = 'safariplus-grip';
 
-    const addRuleButton = uiButton(t('zapper_button_add_rule', undefined, 'Add Rule'), 'wblock-hide', () => confirmHide());
+    const addRuleButton = uiButton(t('zapper_button_add_rule', undefined, 'Add Rule'), 'safariplus-hide', () => confirmHide());
     addRuleButton.disabled = true;
 
-    const hideOnceButton = uiButton(t('zapper_button_hide_once', undefined, 'Hide Once'), 'wblock-hide', () => confirmHide({ temporary: true }));
+    const hideOnceButton = uiButton(t('zapper_button_hide_once', undefined, 'Hide Once'), 'safariplus-hide', () => confirmHide({ temporary: true }));
     hideOnceButton.disabled = true;
 
     const doneButton = uiButton(t('zapper_button_done', undefined, 'Done'), '', () => {
@@ -296,13 +296,13 @@
 
     // --- Custom CSS selector popover opens beside the picker ---
     const overflowMenu = document.createElement('div');
-    overflowMenu.className = 'wblock-overflow';
+    overflowMenu.className = 'safariplus-overflow';
     overflowMenu.inert = true;
 
     // The custom rule field lives in the popover. window.prompt could be
     // suppressed by Safari, which left the item with no response (#1066).
     const ruleForm = document.createElement('form');
-    ruleForm.className = 'wblock-rule-form';
+    ruleForm.className = 'safariplus-rule-form';
     const ruleInput = document.createElement('input');
     ruleInput.type = 'text';
     ruleInput.autocapitalize = 'off';
@@ -331,7 +331,7 @@
     overflowMenu.append(ruleForm);
 
     function setOverflowOpen(open) {
-      overflowMenu.classList.toggle('wblock-open', open);
+      overflowMenu.classList.toggle('safariplus-open', open);
       overflowMenu.inert = !open;
       if (open) ruleInput.focus();
       else ruleInput.blur();
@@ -342,9 +342,9 @@
     }
 
     const footer = document.createElement('div');
-    footer.className = 'wblock-footer';
+    footer.className = 'safariplus-footer';
     const customRuleButton = iconButton('M5.5 4.5 L2.5 8 L5.5 11.5 M10.5 4.5 L13.5 8 L10.5 11.5', t('zapper_button_add_custom_rule', undefined, 'Add Custom CSS Rule…'), () => {
-      setOverflowOpen(!overflowMenu.classList.contains('wblock-open'));
+      setOverflowOpen(!overflowMenu.classList.contains('safariplus-open'));
     });
     const parentButton = iconButton('M3 10 L8 5 L13 10', t('zapper_button_select_parent', undefined, 'Select parent element'), () => navigateParent());
     const childButton = iconButton('M3 6 L8 11 L13 6', t('zapper_button_select_child', undefined, 'Select child element'), () => navigateChild());
@@ -353,7 +353,7 @@
     footer.append(parentButton, customRuleButton, childButton, overflowMenu);
 
     const historyRow = document.createElement('div');
-    historyRow.className = 'wblock-history';
+    historyRow.className = 'safariplus-history';
     const undoButton = iconButton('M5.5 4.5 L2.5 7.5 L5.5 10.5 M3 7.5 H10 A3 3 0 0 1 10 13.5 H8', t('zapper_button_undo', undefined, 'Undo'), () => {
       closeOverflow();
       undoLastZap().catch(() => {});
@@ -367,7 +367,7 @@
     historyRow.append(undoButton, redoButton);
 
     const onOverflowOutside = (event) => {
-      if (!overflowMenu.classList.contains('wblock-open')) return;
+      if (!overflowMenu.classList.contains('safariplus-open')) return;
       if (event.target === host || footer.contains(event.target)) return;
       closeOverflow();
     };
@@ -387,7 +387,7 @@
     const toast = document.createElement('div');
     toast.id = TOAST_ID;
     const toastInner = document.createElement('div');
-    toastInner.className = 'wblock-toast-inner';
+    toastInner.className = 'safariplus-toast-inner';
     toast.appendChild(toastInner);
 
     root.append(grip, addRuleButton, hideOnceButton, doneButton, cancelButton, footer, historyRow, toast);
@@ -426,7 +426,7 @@
         const rect = root.getBoundingClientRect();
         dragStart = { ...press, offsetX, offsetY, baseLeft: rect.left - offsetX };
         root.style.transition = '';
-        root.classList.add('wblock-dragging');
+        root.classList.add('safariplus-dragging');
       }
       const width = root.offsetWidth;
       offsetX = Math.max(4 - dragStart.baseLeft, Math.min(window.innerWidth - 4 - width - dragStart.baseLeft,
@@ -442,10 +442,10 @@
       const dragged = dragStart !== null;
       press = null;
       dragStart = null;
-      root.classList.remove('wblock-dragging');
+      root.classList.remove('safariplus-dragging');
       if (!dragged) return;
       const before = root.getBoundingClientRect();
-      root.classList.toggle('wblock-left', before.left + before.width / 2 < window.innerWidth / 2);
+      root.classList.toggle('safariplus-left', before.left + before.width / 2 < window.innerWidth / 2);
       offsetX = 0;
       placePanel(0, offsetY);
       const shift = before.left - root.getBoundingClientRect().left;
@@ -459,11 +459,11 @@
     }
 
     const onPanelPointerDown = (e) => {
-      if (e.target.closest('button, .wblock-overflow')) return;
+      if (e.target.closest('button, .safariplus-overflow')) return;
       press = { x: e.clientX, y: e.clientY };
     };
     const onPanelTouchStart = (e) => {
-      if (e.target.closest('button, .wblock-overflow')) return;
+      if (e.target.closest('button, .safariplus-overflow')) return;
       if (e.touches.length !== 1) return;
       press = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     };
@@ -500,7 +500,7 @@
     ensureUi();
     const toast = picker.ui.toast;
     if (!toast) return;
-    const inner = toast.querySelector('.wblock-toast-inner');
+    const inner = toast.querySelector('.safariplus-toast-inner');
     if (inner) inner.textContent = message;
     toast.style.display = 'flex';
     clearTimeout(showToast._timer);
@@ -745,7 +745,7 @@
     for (const button of [picker.ui.addRuleButton, picker.ui.hideOnceButton]) {
       if (!button) continue;
       button.disabled = !ready;
-      button.classList.toggle('wblock-ready', ready);
+      button.classList.toggle('safariplus-ready', ready);
     }
     if (picker.ui.parentButton) picker.ui.parentButton.disabled = !ready || isZapperBoundary(picker.candidateElement.parentElement);
     if (picker.ui.childButton) picker.ui.childButton.disabled = picker.traversalPath.length === 0;
@@ -802,14 +802,14 @@
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('contextmenu', (event) => {
       lastContextMenuTarget = event.target instanceof Element ? event.target : null;
-      globalThis.__wblockLastContextMenuTarget = lastContextMenuTarget;
+      globalThis.__safariplusLastContextMenuTarget = lastContextMenuTarget;
     }, true);
   }
 
   function preselectContextMenuTarget() {
-    const el = lastContextMenuTarget || globalThis.__wblockLastContextMenuTarget || null;
+    const el = lastContextMenuTarget || globalThis.__safariplusLastContextMenuTarget || null;
     lastContextMenuTarget = null;
-    globalThis.__wblockLastContextMenuTarget = null;
+    globalThis.__safariplusLastContextMenuTarget = null;
     if (!el || !el.isConnected || shouldIgnoreTarget(el)) return;
     enterRefineMode(el);
   }
@@ -1009,7 +1009,7 @@
 
   listenWhileShown(browser.runtime.onMessage, (message, _sender, sendResponse) => {
     if (!message || typeof message !== 'object') return;
-    if (message.type === 'wblock:zapper:activate') {
+    if (message.type === 'safariplus:zapper:activate') {
       // Activation may reach every frame of the tab. Only the top frame builds
       // the panel; a context-menu activation targets the frame that was clicked.
       if (message.fromContextMenu !== true && window.top !== window) return;
@@ -1026,7 +1026,7 @@
       );
       return typeof sendResponse === 'function' ? true : done;
     }
-    if (message.type === 'wblock:zapper:deactivate') {
+    if (message.type === 'safariplus:zapper:deactivate') {
       deactivateZapper({ removeUi: true });
       const payload = { ok: true, handledBy: 'zapper-content' };
       if (typeof sendResponse === 'function') {

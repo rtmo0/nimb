@@ -17,7 +17,7 @@ import {
 const suite = createSuite("popup checks");
 const { check } = suite;
 
-const rawPopupSource = readRepo("wBlock Scripts", "Resources", "pages", "popup", "popup.js");
+const rawPopupSource = readRepo("SafariPlus Extension", "Resources", "pages", "popup", "popup.js");
 const instrumentedPopup = rawPopupSource.replace(
   "const load = refreshUi();",
   "const load = globalThis.__popupLoadPromise = refreshUi();",
@@ -156,7 +156,7 @@ async function createPopup({
       tabsQuery: async (q) => queryTabs(q),
       tabsGet: async (id) => { const t = tabsById.get(id); if (!t) throw new Error(`Tab ${id} not found`); return t; },
       tabSendMessage: async (tabId, msg) => {
-        if (msg?.type === "wblock:pageSupportProbe") {
+        if (msg?.type === "safariplus:pageSupportProbe") {
           const p = probeByTabId.get(tabId);
           if (!p) throw new Error("No content script");
           return p;
@@ -164,7 +164,7 @@ async function createPopup({
         return { ok: true };
       },
       runtimeSendMessage: async (msg) => {
-        if (msg?.action === "wblock:popup:nativeMessage") {
+        if (msg?.action === "safariplus:popup:nativeMessage") {
           nativeMessages.push(msg.message);
           if (msg.message.action === "getPopupState") {
             return {
@@ -377,16 +377,16 @@ async function createPopup({
     os: "mac",
     tabsQuery: async () => [activeTab],
     tabsGet: async () => activeTab,
-    tabSendMessage: async (_id, msg) => (msg?.type === "wblock:pageSupportProbe" ? { ok: true, protocol: "https:", host: "example.com" } : { ok: true }),
+    tabSendMessage: async (_id, msg) => (msg?.type === "safariplus:pageSupportProbe" ? { ok: true, protocol: "https:", host: "example.com" } : { ok: true }),
     runtimeSendMessage: async (message) => {
       runtimeMessages.push(message);
-      if (message?.action === "wblock:popup:nativeMessage") {
+      if (message?.action === "safariplus:popup:nativeMessage") {
         if (relayAsleep) return undefined;
         return { ok: true, response: await nativeHandler(message.message) };
       }
-      if (message?.action === "wblock:filterUpdate:getStatus") return { ok: true, state: "idle" };
-      if (message?.action === "wblock:menu:getCommands") return { ok: true, commands: [] };
-      if (message?.action === "wblock:zapper:getRules") return { ok: true, rules: zapperRules.slice(), disabled: componentsDisabled };
+      if (message?.action === "safariplus:filterUpdate:getStatus") return { ok: true, state: "idle" };
+      if (message?.action === "safariplus:menu:getCommands") return { ok: true, commands: [] };
+      if (message?.action === "safariplus:zapper:getRules") return { ok: true, rules: zapperRules.slice(), disabled: componentsDisabled };
       return { ok: true };
     },
     sendNativeMessage: async (_host, message) => {
@@ -421,28 +421,28 @@ async function createPopup({
 
   // Zapper relay acknowledgment & asleep fallback
   await vm.runInContext("setSiteZapperDisabled('example.com', true)", sandbox);
-  const savedTrue = storage.get("wblock.zapperMeta.v1:example.com")?.disabled === true;
+  const savedTrue = storage.get("safariplus.zapperMeta.v1:example.com")?.disabled === true;
   zapperMutationResponse = {};
   let rejected = false;
   try { await vm.runInContext("setSiteZapperDisabled('example.com', false)", sandbox); } catch { rejected = true; }
-  const keptTrue = storage.get("wblock.zapperMeta.v1:example.com")?.disabled === true;
+  const keptTrue = storage.get("safariplus.zapperMeta.v1:example.com")?.disabled === true;
   zapperMutationResponse = { ok: true, disabled: false };
   await vm.runInContext("setSiteZapperDisabled('example.com', false)", sandbox);
   check("zapper toggle persists valid acks and rejects malformed ones",
-    savedTrue && rejected && keptTrue && storage.get("wblock.zapperMeta.v1:example.com")?.disabled === false);
+    savedTrue && rejected && keptTrue && storage.get("safariplus.zapperMeta.v1:example.com")?.disabled === false);
 
   relayAsleep = true;
-  storage.set("wblockConfigCacheV2", { engineTimestamp: 1, entries: [] });
+  storage.set("safariplusConfigCacheV2", { engineTimestamp: 1, entries: [] });
   const asleepState = await vm.runInContext("sendNativeMessage({ action: 'getBlockingPausedState' })", sandbox);
   relayAsleep = false;
   check("asleep relay falls back to direct native and drops persisted config cache",
-    asleepState?.paused === false && !storage.has("wblockConfigCacheV2"));
+    asleepState?.paused === false && !storage.has("safariplusConfigCacheV2"));
 
   // Authoritative zapper counts override stale cache
-  storage.set("wblock.zapperRules.v1:example.com", []); zapperRules = [".ad", ".banner"];
+  storage.set("safariplus.zapperRules.v1:example.com", []); zapperRules = [".ad", ".banner"];
   await refresh();
   const nonEmptyOk = elements.get("zapper-count").textContent === "2" && elements.get("zapper-clear").disabled === false;
-  storage.set("wblock.zapperRules.v1:example.com", [".stale"]); zapperRules = [];
+  storage.set("safariplus.zapperRules.v1:example.com", [".stale"]); zapperRules = [];
   await refresh();
   check("authoritative zapper counts override stale local cache in both directions",
     nonEmptyOk && elements.get("zapper-count").textContent === "0" && elements.get("zapper-clear").disabled === true);
@@ -450,14 +450,14 @@ async function createPopup({
   // No Autoplay cache fidelity across site overrides
   noAutoplayGlobalEnabled = false; noAutoplaySiteAllowedOverride = false;
   await vm.runInContext("getNoAutoplayState('example.com')", sandbox);
-  const na1 = storage.get("wblock.noAutoplay.enabled.v1") === false && !storage.has("wblock.noAutoplayAllow.v1:example.com");
+  const na1 = storage.get("safariplus.noAutoplay.enabled.v1") === false && !storage.has("safariplus.noAutoplayAllow.v1:example.com");
   await vm.runInContext("setNoAutoplaySiteAllowed('example.com', false)", sandbox);
-  const na2 = storage.get("wblock.noAutoplay.enabled.v1") === false && !storage.has("wblock.noAutoplayAllow.v1:example.com");
+  const na2 = storage.get("safariplus.noAutoplay.enabled.v1") === false && !storage.has("safariplus.noAutoplayAllow.v1:example.com");
   noAutoplayGlobalEnabled = true; noAutoplaySiteAllowedOverride = true;
   await vm.runInContext("getNoAutoplayState('example.com')", sandbox);
-  const na3 = storage.get("wblock.noAutoplay.enabled.v1") === true && storage.get("wblock.noAutoplayAllow.v1:example.com") === true;
+  const na3 = storage.get("safariplus.noAutoplay.enabled.v1") === true && storage.get("safariplus.noAutoplayAllow.v1:example.com") === true;
   await vm.runInContext("setNoAutoplaySiteAllowed('example.com', true)", sandbox);
-  const na4 = storage.get("wblock.noAutoplay.enabled.v1") === true && storage.get("wblock.noAutoplayAllow.v1:example.com") === true;
+  const na4 = storage.get("safariplus.noAutoplay.enabled.v1") === true && storage.get("safariplus.noAutoplayAllow.v1:example.com") === true;
   noAutoplaySiteAllowedOverride = null;
   check("noAutoplay global cache stays intact under per-site block/allow overrides", na1 && na2 && na3 && na4);
 
@@ -488,7 +488,7 @@ async function createPopup({
   await changeToggle("site-enabled-toggle", false); failAfterCombinedSave = false;
   check("lost response reconciles committed whole-site state and reloads", !elements.get("site-enabled-toggle").checked && reloads.length > rBefore);
   combinedApplyWarning = true; await changeToggle("site-enabled-toggle", true); combinedApplyWarning = false;
-  check("whole-site toggle preserves apply warning", elements.get("error").textContent === "Open wBlock to finish applying filters.");
+  check("whole-site toggle preserves apply warning", elements.get("error").textContent === "Open Safari+ to finish applying filters.");
 
   whitelisted = true; await sandbox.__refreshPopupForTest();
   const wlLocked = !elements.get("site-enabled-toggle").checked && elements.get("site-enabled-toggle").disabled;
@@ -552,12 +552,12 @@ async function createPopup({
     && elements.get("cosmetic-override-meta").hidden === true;
 
   const relBeforeCos = reloads.length;
-  const clrBeforeCos = runtimeMessages.filter((m) => m.action === "wblock:clearCache").length;
+  const clrBeforeCos = runtimeMessages.filter((m) => m.action === "safariplus:clearCache").length;
   elements.get("cosmetic-site-toggle").checked = false;
   elements.get("cosmetic-site-toggle").dispatchEvent({ type: "change" });
   await advance();
   const cosOffOk = nativeMessages.some((m) => m.action === "setSiteCosmeticFilteringState" && m.enabled === false)
-    && runtimeMessages.filter((m) => m.action === "wblock:clearCache").length > clrBeforeCos
+    && runtimeMessages.filter((m) => m.action === "safariplus:clearCache").length > clrBeforeCos
     && reloads.length > relBeforeCos && !elements.get("cosmetic-site-toggle").checked;
 
   cosmeticGlobalEnabled = false; cosmeticSiteEnabled = false;
@@ -587,28 +587,28 @@ async function createPopup({
   check("fallback refreshUi renders userscripts list once", elements.get("userscripts-list").innerHtmlSetCount === 1);
 
   const countNA = () => nativeMessages.filter((m) => m.action === "getNoAutoplayState").length;
-  storage.set("wblock.noAutoplay.nativeMigrated.v1", true);
+  storage.set("safariplus.noAutoplay.nativeMigrated.v1", true);
   let n0 = countNA(); await vm.runInContext("getNoAutoplayState('example.com')", sandbox);
   const mig1 = countNA() === n0 + 1;
-  storage.delete("wblock.noAutoplay.nativeMigrated.v1");
-  for (const k of [...storage.keys()]) if (k.startsWith("wblock.noAutoplayAllow.v1:")) storage.delete(k);
-  storage.set("wblock.noAutoplay.enabled.v1", false);
+  storage.delete("safariplus.noAutoplay.nativeMigrated.v1");
+  for (const k of [...storage.keys()]) if (k.startsWith("safariplus.noAutoplayAllow.v1:")) storage.delete(k);
+  storage.set("safariplus.noAutoplay.enabled.v1", false);
   n0 = countNA(); await vm.runInContext("getNoAutoplayState('example.com')", sandbox);
-  const mig2 = countNA() === n0 + 1 && storage.get("wblock.noAutoplay.nativeMigrated.v1") === true;
-  storage.delete("wblock.noAutoplay.nativeMigrated.v1");
-  storage.set("wblock.noAutoplayAllow.v1:legacy.test", true);
+  const mig2 = countNA() === n0 + 1 && storage.get("safariplus.noAutoplay.nativeMigrated.v1") === true;
+  storage.delete("safariplus.noAutoplay.nativeMigrated.v1");
+  storage.set("safariplus.noAutoplayAllow.v1:legacy.test", true);
   n0 = countNA(); const w0 = nativeMessages.filter((m) => m.action === "setNoAutoplaySiteAllowed" && m.host === "legacy.test").length;
   await vm.runInContext("getNoAutoplayState('example.com')", sandbox);
   const mig3 = countNA() === n0 + 2 && nativeMessages.filter((m) => m.action === "setNoAutoplaySiteAllowed" && m.host === "legacy.test").length === w0 + 1;
-  storage.delete("wblock.noAutoplayAllow.v1:legacy.test");
+  storage.delete("safariplus.noAutoplayAllow.v1:legacy.test");
   check("getNoAutoplayState skips redundant fetches unless legacy migration writes", mig1 && mig2 && mig3);
 
   // Batched getPopupState path, stale batch guard, error surfacing, quota resilience, scroll preservation, pause modes (#1227)
   supportBatchedPopupState = true; filterDisabled = false; whitelisted = false; componentsDisabled = false; paused = false;
   cosmeticGlobalEnabled = true; cosmeticSiteEnabled = false; noAutoplayGlobalEnabled = true; noAutoplaySiteAllowedOverride = true;
   zapperRules = [".ad-slot"];
-  storage.set("wblock.noAutoplay.nativeMigrated.v1", true);
-  storage.delete("wblock.zapperRules.v1:batched.test"); storage.delete("wblock.zapperMeta.v1:batched.test");
+  storage.set("safariplus.noAutoplay.nativeMigrated.v1", true);
+  storage.delete("safariplus.zapperRules.v1:batched.test"); storage.delete("safariplus.zapperMeta.v1:batched.test");
   showTab("https://batched.test/article", 12);
   const msgStart = nativeMessages.length, rtStart = runtimeMessages.length;
   elements.get("userscripts-list").innerHtmlSetCount = 0;
@@ -618,7 +618,7 @@ async function createPopup({
   check("batched getPopupState loads all controls in one native call and renders userscripts once",
     batchNative.filter((m) => m.action === "getPopupState" && m.host === "batched.test" && m.url === "https://batched.test/article").length === 1
       && batchNative.every((m) => !indiv.has(m.action))
-      && !runtimeMessages.slice(rtStart).some((m) => m.action === "wblock:zapper:getRules")
+      && !runtimeMessages.slice(rtStart).some((m) => m.action === "safariplus:zapper:getRules")
       && elements.get("userscripts-list").innerHtmlSetCount === 1
       && elements.get("site-host").textContent === "batched.test" && elements.get("blocking-status").textContent === "Active"
       && elements.get("enable-toggle").checked && elements.get("site-enabled-toggle").checked

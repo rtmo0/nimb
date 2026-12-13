@@ -81,7 +81,7 @@
   const markCloudflareChallenge = () => {
     if (cloudflareChallengeContext) return;
     cloudflareChallengeContext = true;
-    console.info("[wBlock] Cloudflare challenge context detected — skipping content script.");
+    console.info("[Safari+] Cloudflare challenge context detected — skipping content script.");
   };
   const isCloudflareChallengeFrameNow = () => {
     try {
@@ -126,12 +126,12 @@
     }
   };
   const requestScriptletInjection = scriptlets => retryBackgroundInjection(
-    'wblock:injectScriptlets',
+    'safariplus:injectScriptlets',
     'scriptlets',
     scriptlets,
     (response, current) => (Array.isArray(response?.failedScriptlets) ? response.failedScriptlets : current)
   );
-  const requestProceduralInjection = procedural => retryBackgroundInjection('wblock:injectProcedural', 'procedural', procedural);
+  const requestProceduralInjection = procedural => retryBackgroundInjection('safariplus:injectProcedural', 'procedural', procedural);
   // Set once this frame's styles live in the page itself. Those survive a bfcache
   // restore, so they must not be restored again.
   let pageStyleApplied = false;
@@ -169,7 +169,7 @@
         void requestScriptletInjection(scriptlets);
       }
     } catch (error) {
-      console.error(`[wBlock] Failed to apply configuration in content script: ${(error && error.stack) || error}`);
+      console.error(`[Safari+] Failed to apply configuration in content script: ${(error && error.stack) || error}`);
     }
   };
   /**
@@ -221,20 +221,20 @@
     initializationStatePromise = configPromise.then(stateFromInitResponse);
     const response = await configPromise;
     if (response?.userScriptsActive === true
-      && !window.wBlockUserscriptInjectorHasRun
+      && !window.safariPlusUserscriptInjectorHasRun
       && /^https?:$/.test(location.protocol)
       && !isCloudflareChallenge()) {
-      void browser.runtime.sendMessage({ action: "wblock:ensureUserscriptInjector" }).catch(() => {});
+      void browser.runtime.sendMessage({ action: "safariplus:ensureUserscriptInjector" }).catch(() => {});
     }
     if (await initializationStatePromise) {
       if (window.top === window && response && (response.disabled === true || response.paused === true)) {
-        try { localStorage.removeItem('__wblock_scriptlets_v1'); } catch (_) {}
+        try { localStorage.removeItem('__safariplus_scriptlets_v1'); } catch (_) {}
       }
       return;
     }
     if (window.top === window && /(^|\.)youtube\.com$/.test(window.location.hostname)) {
       const requestQuality = () => {
-        void browser.runtime.sendMessage({ action: 'wblock:youtubeQuality' }).catch(() => {});
+        void browser.runtime.sendMessage({ action: 'safariplus:youtubeQuality' }).catch(() => {});
       };
       document.addEventListener('playing', event => {
         if (event.target.matches?.('video.html5-main-video')) requestQuality();
@@ -256,13 +256,13 @@
    * disabled or paused while the page was cached stays unstyled.
    */
   let frameStylesRestore;
-  const frameStylesApplied = () => getComputedStyle(document.documentElement).getPropertyValue('--wblock-frame-styles').trim() !== '';
+  const frameStylesApplied = () => getComputedStyle(document.documentElement).getPropertyValue('--safariplus-frame-styles').trim() !== '';
   const restoreFrameStyles = () => {
     if (!frameStylesRestore) {
       frameStylesRestore = (async () => {
         for (let attempt = 0; ; attempt += 1) {
           if (pageStyleApplied || frameStylesApplied() || isCloudflareChallenge(true)) return;
-          const response = await browser.runtime.sendMessage({ action: 'wblock:restoreFrameStyles' })
+          const response = await browser.runtime.sendMessage({ action: 'safariplus:restoreFrameStyles' })
             .catch(error => ({ state: 'error', error: String(error && error.message ? error.message : error) }));
           if (!(response && response.state === 'error') || attempt >= INIT_RETRY_DELAYS_MS.length) return;
           await new Promise(resolve => setTimeout(resolve, INIT_RETRY_DELAYS_MS[attempt]));
@@ -276,7 +276,7 @@
   let topFrameMessageListener = null;
   if (window.top === window && browser.runtime.onMessage && typeof browser.runtime.onMessage.addListener === 'function') {
     topFrameMessageListener = (message, _sender, sendResponse) => {
-      if (message && message.type === 'wblock:pageSupportProbe') {
+      if (message && message.type === 'safariplus:pageSupportProbe') {
         const payload = {
           ok: true,
           host: typeof location !== 'undefined' && typeof location.hostname === 'string' ? location.hostname : '',
@@ -293,7 +293,7 @@
     };
     browser.runtime.onMessage.addListener(topFrameMessageListener);
     window.addEventListener('pagehide', () => {
-      globalThis.__wblockLastContextMenuTarget = null;
+      globalThis.__safariplusLastContextMenuTarget = null;
       if (typeof browser.runtime.onMessage.removeListener === 'function') {
         browser.runtime.onMessage.removeListener(topFrameMessageListener);
       }
@@ -301,7 +301,7 @@
   }
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('contextmenu', event => {
-      globalThis.__wblockLastContextMenuTarget = typeof Element !== 'undefined' && event.target instanceof Element ? event.target : null;
+      globalThis.__safariplusLastContextMenuTarget = typeof Element !== 'undefined' && event.target instanceof Element ? event.target : null;
     }, { capture: true, passive: true });
 
     const parseFilterSubscriptionHref = rawHref => {
@@ -325,8 +325,8 @@
         }
       } else if (protocol === 'abp:' || protocol === 'ubo:' || protocol === 'adguard:') {
         if (!/^(?:abp|ubo|adguard):\/*subscribe\/*\?/i.test(normalized)) return null;
-      } else if (protocol === 'wblockapp:') {
-        if (!/^wblockapp:\/*subscribe\/*\?/i.test(normalized)) return null;
+      } else if (protocol === 'safariplus:') {
+        if (!/^safariplus:\/*subscribe\/*\?/i.test(normalized)) return null;
         acceptsURLAlias = true;
       } else {
         return null;
@@ -359,7 +359,7 @@
       const params = new URLSearchParams();
       params.set('location', location);
       if (title) params.set('title', title);
-      return `wblockapp://subscribe?${params.toString()}`;
+      return `safariplus://subscribe?${params.toString()}`;
     };
 
     if (/^https?:$/i.test(window.location?.protocol || '')) {
@@ -379,7 +379,7 @@
         event.stopPropagation();
         const fallbackURL = buildSubscriptionAppURL(subscription);
         browser.runtime.sendMessage({
-          action: 'wblock:openFilterSubscription',
+          action: 'safariplus:openFilterSubscription',
           location: subscription.location,
           title: subscription.title
         }).then(response => {
@@ -399,7 +399,7 @@
   });
   // Execute the main function and catch any runtime errors.
   main().catch(error => {
-    console.error(`[wBlock] Error in content script: ${(error && error.stack) || error}`);
+    console.error(`[Safari+] Error in content script: ${(error && error.stack) || error}`);
   });
   // Best-effort top-frame URL cleanup fallback for Safari builds where
   // declarativeNetRequest redirect/queryTransform does not run for main_frame
@@ -423,19 +423,19 @@
       if (typeof browser === "undefined" || !browser.runtime || !browser.runtime.sendMessage) return;
       const originalURL = window.location.href;
       const response = await browser.runtime.sendMessage({
-        action: "wblock:getCleanURL",
+        action: "safariplus:getCleanURL",
         url: originalURL
       });
       const cleanUrl = response && typeof response.cleanUrl === "string" ? response.cleanUrl : "";
       if (cleanUrl && cleanUrl !== originalURL && window.location.href === originalURL) {
         if (isCloudflareChallenge(true)) return;
-        console.info("[wBlock] Removing tracking parameters:", window.location.href, "→", cleanUrl);
+        console.info("[Safari+] Removing tracking parameters:", window.location.href, "→", cleanUrl);
         if (typeof history !== "undefined" && typeof history.replaceState === "function") {
           history.replaceState(history.state, "", cleanUrl);
         }
       }
     } catch (error) {
-      console.warn("[wBlock] URL cleanup fallback failed:", error);
+      console.warn("[Safari+] URL cleanup fallback failed:", error);
     }
   })();
 })(typeof browser === "undefined" ? undefined : browser);

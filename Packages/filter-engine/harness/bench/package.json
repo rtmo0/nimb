@@ -1,0 +1,9 @@
+{
+  "name": "filter-engine-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node run.ts",
+    "bench:quick": "node run.ts --engines adguard,wbe --sets ubo-default,safariplus-current --quick"
+  }
+}

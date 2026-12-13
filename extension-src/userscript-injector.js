@@ -1,5 +1,5 @@
 /**
- * wBlock Userscript Injector
+ * Safari+ Userscript Injector
  * Injects and manages userscripts from the native app
  */
 
@@ -22,12 +22,12 @@ const listenWhileShown = (event, listener) => {
 };
 
 // Debug logging flag - set to false to disable verbose console output
-var WBLOCK_DEBUG_LOGGING = false;
-var WBLOCK_WARM_START_CACHE_KEY = '__wblock_warm_start_v1';
-var WBLOCK_WARM_START_LEASE_MS = 30 * 60 * 1000;
-var WBLOCK_WARM_START_MAX_SCRIPTS = 4;
-var WBLOCK_WARM_START_MAX_BYTES = 2 * 1024 * 1024;
-var WBLOCK_DARK_READER_URL = 'https://raw.githubusercontent.com/0xCUB3/wBlock-userscripts/main/packages/dark-reader/dist/dark-reader.user.js';
+var SAFARIPLUS_DEBUG_LOGGING = false;
+var SAFARIPLUS_WARM_START_CACHE_KEY = '__safariplus_warm_start_v1';
+var SAFARIPLUS_WARM_START_LEASE_MS = 30 * 60 * 1000;
+var SAFARIPLUS_WARM_START_MAX_SCRIPTS = 4;
+var SAFARIPLUS_WARM_START_MAX_BYTES = 2 * 1024 * 1024;
+var SAFARIPLUS_DARK_READER_URL = 'https://raw.githubusercontent.com/0xCUB3/wBlock-userscripts/main/packages/dark-reader/dist/dark-reader.user.js';
 
 // The warm-start cache lives in localStorage so a brand-new tab still gets the
 // before-first-paint injection of eligible document-start scripts; the old
@@ -39,33 +39,33 @@ var WBLOCK_DARK_READER_URL = 'https://raw.githubusercontent.com/0xCUB3/wBlock-us
 // sessionStorage entry is read as a fallback once and cleared on write.
 function readWarmStartCache() {
     var raw = null;
-    try { raw = localStorage.getItem(WBLOCK_WARM_START_CACHE_KEY); } catch (_) {}
+    try { raw = localStorage.getItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
     if (raw !== null) return raw;
-    try { raw = sessionStorage.getItem(WBLOCK_WARM_START_CACHE_KEY); } catch (_) {}
+    try { raw = sessionStorage.getItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
     return raw;
 }
 function writeWarmStartCache(serialized) {
-    try { localStorage.setItem(WBLOCK_WARM_START_CACHE_KEY, serialized); } catch (_) {}
-    try { sessionStorage.removeItem(WBLOCK_WARM_START_CACHE_KEY); } catch (_) {}
+    try { localStorage.setItem(SAFARIPLUS_WARM_START_CACHE_KEY, serialized); } catch (_) {}
+    try { sessionStorage.removeItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
 }
 function removeWarmStartCache() {
-    try { localStorage.removeItem(WBLOCK_WARM_START_CACHE_KEY); } catch (_) {}
-    try { sessionStorage.removeItem(WBLOCK_WARM_START_CACHE_KEY); } catch (_) {}
+    try { localStorage.removeItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
+    try { sessionStorage.removeItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
 }
 
-var wBlockLog = (...args) => {
-    if (WBLOCK_DEBUG_LOGGING) {
+var safariPlusLog = (...args) => {
+    if (SAFARIPLUS_DEBUG_LOGGING) {
         console.log(...args);
     }
 };
 
-var wBlockWarn = (...args) => {
-    if (WBLOCK_DEBUG_LOGGING) {
+var safariPlusWarn = (...args) => {
+    if (SAFARIPLUS_DEBUG_LOGGING) {
         console.warn(...args);
     }
 };
 
-var wBlockError = (...args) => {
+var safariPlusError = (...args) => {
     // Always log errors
     console.error(...args);
 };
@@ -76,11 +76,11 @@ var wBlockError = (...args) => {
 function createGMRuntime(cfg, hooks) {
     const isContent = !!hooks;
     const debug = !!cfg.debug;
-    const wBlockLog = (...args) => { if (debug) console.log(...args); };
-    const wBlockWarn = (...args) => { if (debug) console.warn(...args); };
-    const wBlockError = (...args) => console.error(...args);
+    const safariPlusLog = (...args) => { if (debug) console.log(...args); };
+    const safariPlusWarn = (...args) => { if (debug) console.warn(...args); };
+    const safariPlusError = (...args) => console.error(...args);
 
-    wBlockLog(`[wBlock UserScript] Executing: ${cfg.name} in ${isContent ? 'content' : 'page'} context`);
+    safariPlusLog(`[Safari+ UserScript] Executing: ${cfg.name} in ${isContent ? 'content' : 'page'} context`);
 
     const scriptResources = cfg.resources || {};
     const storageListeners = new Map();
@@ -90,7 +90,7 @@ function createGMRuntime(cfg, hooks) {
     const menuBridgeId = isContent
         ? (hooks.menuBridgeId || '')
         : (pageMenuBridgeElement && typeof pageMenuBridgeElement.getAttribute === 'function'
-            ? (pageMenuBridgeElement.getAttribute('data-wblock-menu-bridge') || '') : '');
+            ? (pageMenuBridgeElement.getAttribute('data-safariplus-menu-bridge') || '') : '');
     const portBridgeId = isContent ? (hooks.portBridgeId || '') : '';
     const contentMenuBridge = isContent ? (hooks.contentMenuBridge || null) : null;
     const scriptStorageState = Object.assign({}, cfg.storageSnapshot || {});
@@ -105,7 +105,7 @@ function createGMRuntime(cfg, hooks) {
             dispatch(...args) {
                 listeners.forEach(listener => {
                     try { listener(...args); }
-                    catch (error) { wBlockError('[wBlock] Runtime port listener error:', error); }
+                    catch (error) { safariPlusError('[Safari+] Runtime port listener error:', error); }
                 });
             }
         };
@@ -150,7 +150,7 @@ function createGMRuntime(cfg, hooks) {
 
     if (isContent && hooks.listenPort) {
         hooks.listenPort((data) => {
-            if (!data || data.type !== 'wblock:gm-port-message') return;
+            if (!data || data.type !== 'safariplus:gm-port-message') return;
             const ports = runtimePorts.get(data.portName || '');
             if (ports && ports.size > 0) ports.forEach(port => port.onMessage.dispatch(data.message, port));
         });
@@ -178,14 +178,14 @@ function createGMRuntime(cfg, hooks) {
             set(value) { immersiveBrowserAPI = patchRuntimeConnect(value); }
         });
     } catch (error) {
-        wBlockWarn('[wBlock] Failed to install runtime port shim:', error);
+        safariPlusWarn('[Safari+] Failed to install runtime port shim:', error);
     }
 
     const parseStoredValue = (rawValue) => {
         if (rawValue === null || typeof rawValue === 'undefined') return undefined;
         try { return JSON.parse(rawValue); }
         catch (error) {
-            wBlockWarn('[wBlock] Failed to parse stored GM value, returning raw string:', error);
+            safariPlusWarn('[Safari+] Failed to parse stored GM value, returning raw string:', error);
             return rawValue;
         }
     };
@@ -200,13 +200,13 @@ function createGMRuntime(cfg, hooks) {
         if (!listeners || listeners.size === 0) return;
         listeners.forEach((callback) => {
             try { callback(key, oldValue, newValue, remote); }
-            catch (error) { wBlockError('[wBlock] Storage listener error:', error); }
+            catch (error) { safariPlusError('[Safari+] Storage listener error:', error); }
         });
     };
 
     const postMenuCommandResult = (requestId, success, error) => {
         if (!pageMenuBridgeElement || typeof requestId !== 'string' || requestId.length === 0) return;
-        pageMenuBridgeElement.dispatchEvent(new CustomEvent('wblock-gm-menu-invoke-result', {
+        pageMenuBridgeElement.dispatchEvent(new CustomEvent('safariplus-gm-menu-invoke-result', {
             detail: {
                 bridgeId: menuBridgeId,
                 requestId,
@@ -245,7 +245,7 @@ function createGMRuntime(cfg, hooks) {
         }
         if (!pageMenuBridgeElement) return;
         pageMenuBridgeElement.dispatchEvent(new CustomEvent(
-            kind === 'register' ? 'wblock-gm-menu-register' : 'wblock-gm-menu-unregister',
+            kind === 'register' ? 'safariplus-gm-menu-register' : 'safariplus-gm-menu-unregister',
             {
                 detail: kind === 'register'
                     ? { bridgeId: menuBridgeId, commandId, ...normalizedDetails }
@@ -255,7 +255,7 @@ function createGMRuntime(cfg, hooks) {
     };
 
     if (pageMenuBridgeElement) {
-        pageMenuBridgeElement.addEventListener('wblock-gm-menu-invoke', (event) => {
+        pageMenuBridgeElement.addEventListener('safariplus-gm-menu-invoke', (event) => {
             const detail = event && event.detail ? event.detail : {};
             if (detail.bridgeId !== menuBridgeId || typeof detail.commandId !== 'string') return;
             const callback = menuCommandCallbacks.get(detail.commandId);
@@ -301,17 +301,17 @@ function createGMRuntime(cfg, hooks) {
             return;
         }
         if (cfg.storageBridgeKind === 'tube') {
-            if (kind === 'set' && key === 'wblock.tubeCleaner.sponsorBlock') {
-                try { window.postMessage({ type: 'wblock:tube-preferences', settings: JSON.parse(rawValue) }, '*'); } catch (_) {}
+            if (kind === 'set' && key === 'safariplus.tubeCleaner.sponsorBlock') {
+                try { window.postMessage({ type: 'safariplus:tube-preferences', settings: JSON.parse(rawValue) }, '*'); } catch (_) {}
                 return;
             }
-            if (kind === 'set' && key === 'wblock.tubeCleaner.quality') {
-                try { window.postMessage({ type: 'wblock:tube-preferences', quality: JSON.parse(rawValue) }, '*'); } catch (_) {}
+            if (kind === 'set' && key === 'safariplus.tubeCleaner.quality') {
+                try { window.postMessage({ type: 'safariplus:tube-preferences', quality: JSON.parse(rawValue) }, '*'); } catch (_) {}
                 return;
             }
         }
         if (cfg.storageBridgeKind === 'popup') {
-            if (kind === 'set') window.postMessage({ type: 'wblock:popup-blocker-storage', key, rawValue }, '*');
+            if (kind === 'set') window.postMessage({ type: 'safariplus:popup-blocker-storage', key, rawValue }, '*');
             return;
         }
         if (typeof onFailure === 'function') onFailure('Missing GM storage bridge identifier');
@@ -350,7 +350,7 @@ function createGMRuntime(cfg, hooks) {
             }
             return decodeURIComponent(match[3] || '');
         } catch (error) {
-            wBlockWarn('[wBlock] Failed to decode data URL resource text:', error);
+            safariPlusWarn('[Safari+] Failed to decode data URL resource text:', error);
             return undefined;
         }
     };
@@ -382,7 +382,7 @@ function createGMRuntime(cfg, hooks) {
                     ? parseStoredValue(scriptStorageState[key])
                     : defaultValue;
             } catch (e) {
-                wBlockWarn('[wBlock] Failed to get value for key:', key, e);
+                safariPlusWarn('[Safari+] Failed to get value for key:', key, e);
                 return defaultValue;
             }
         },
@@ -397,11 +397,11 @@ function createGMRuntime(cfg, hooks) {
                 persistStorageChange('set', key, rawValue, (error) => {
                     if (hadValue) scriptStorageState[key] = previousRawValue;
                     else delete scriptStorageState[key];
-                    wBlockWarn('[wBlock] Failed to persist value for key:', key, error);
+                    safariPlusWarn('[Safari+] Failed to persist value for key:', key, error);
                     notifyStorageListeners(key, value, oldValue, true);
                 });
             } catch (e) {
-                wBlockWarn('[wBlock] Failed to save value for key:', key, e);
+                safariPlusWarn('[Safari+] Failed to save value for key:', key, e);
             }
         },
         deleteValue(key) {
@@ -413,21 +413,21 @@ function createGMRuntime(cfg, hooks) {
                 notifyStorageListeners(key, oldValue, undefined, false);
                 persistStorageChange('delete', key, undefined, (error) => {
                     scriptStorageState[key] = previousRawValue;
-                    wBlockWarn('[wBlock] Failed to delete value for key:', key, error);
+                    safariPlusWarn('[Safari+] Failed to delete value for key:', key, error);
                     notifyStorageListeners(key, undefined, oldValue, true);
                 });
             } catch (e) {
-                wBlockWarn('[wBlock] Failed to delete value for key:', key, e);
+                safariPlusWarn('[Safari+] Failed to delete value for key:', key, e);
             }
         },
         listValues() {
             try { return Object.keys(scriptStorageState); }
-            catch (e) { wBlockWarn('[wBlock] Failed to list values:', e); return []; }
+            catch (e) { safariPlusWarn('[Safari+] Failed to list values:', e); return []; }
         },
         getResourceURL(resourceName) {
             const resolvedURL = makeResourceURL(resourceName);
             if (resolvedURL) return resolvedURL;
-            wBlockWarn('[wBlock] Resource URL not found:', resourceName);
+            safariPlusWarn('[Safari+] Resource URL not found:', resourceName);
             return undefined;
         },
         getResourceText(resourceName) {
@@ -435,12 +435,12 @@ function createGMRuntime(cfg, hooks) {
             if (typeof resourceValue === 'string') {
                 return /^data:/i.test(resourceValue) ? decodeDataUrlText(resourceValue) : resourceValue;
             }
-            wBlockWarn('[wBlock] Resource not found:', resourceName);
+            safariPlusWarn('[Safari+] Resource not found:', resourceName);
             return undefined;
         },
         xmlhttpRequest(details) {
             if (!details || !details.url) {
-                wBlockError('[wBlock] GM_xmlhttpRequest: No URL provided');
+                safariPlusError('[Safari+] GM_xmlhttpRequest: No URL provided');
                 return;
             }
             const method = (details.method || 'GET').toUpperCase();
@@ -493,7 +493,7 @@ function createGMRuntime(cfg, hooks) {
                 if (completed) return;
                 completed = true;
                 clearRequestTimeout();
-                wBlockError('[wBlock] GM_xmlhttpRequest error:', errorMsg);
+                safariPlusError('[Safari+] GM_xmlhttpRequest error:', errorMsg);
                 const response = { error: errorMsg, statusText: errorMsg, readyState: 4 };
                 if (typeof details[callbackName] === 'function') details[callbackName](response);
                 else if (callbackName !== 'onerror' && typeof details.onerror === 'function') details.onerror(response);
@@ -615,10 +615,10 @@ function createGMRuntime(cfg, hooks) {
             },
             scriptUpdateURL: cfg.updateURL,
             scriptDownloadURL: cfg.downloadURL,
-            scriptHandler: 'wBlock Injector',
+            scriptHandler: 'Safari+ Injector',
             version: '0.2.0'
         },
-        log(...args) { wBlockLog(`[UserScript:${cfg.name}]`, ...args); },
+        log(...args) { safariPlusLog(`[UserScript:${cfg.name}]`, ...args); },
         getValue(key, defaultValue) { return Promise.resolve(legacyGM.getValue(key, defaultValue)); },
         setValue(key, value) { legacyGM.setValue(key, value); return Promise.resolve(); },
         deleteValue(key) { legacyGM.deleteValue(key); return Promise.resolve(); },
@@ -650,7 +650,7 @@ function createGMRuntime(cfg, hooks) {
                 if (parent) parent.appendChild(element);
                 return element;
             } catch (e) {
-                wBlockError('[wBlock] GM_addElement failed:', e);
+                safariPlusError('[Safari+] GM_addElement failed:', e);
                 return null;
             }
         },
@@ -693,7 +693,7 @@ function createGMRuntime(cfg, hooks) {
                 (document.head || document.documentElement).appendChild(style);
                 return style;
             } catch (e) {
-                wBlockError('[wBlock] GM.addStyle failed:', e);
+                safariPlusError('[Safari+] GM.addStyle failed:', e);
                 return null;
             }
         },
@@ -725,7 +725,7 @@ function createGMRuntime(cfg, hooks) {
             return newWindow;
         },
         notification(options) {
-            wBlockLog('[wBlock] GM_notification:', typeof options === 'string' ? options : options && options.text);
+            safariPlusLog('[Safari+] GM_notification:', typeof options === 'string' ? options : options && options.text);
         },
         download(details, name) {
             const normalized = typeof details === 'string' ? { url: details, name } : (details || {});
@@ -772,7 +772,7 @@ function createGMRuntime(cfg, hooks) {
                         if (typeof normalized.onload === 'function') normalized.onload(response);
                     } catch (error) {
                         if (typeof normalized.onerror === 'function') normalized.onerror(error);
-                        else wBlockError('[wBlock] GM_download failed:', error);
+                        else safariPlusError('[Safari+] GM_download failed:', error);
                     }
                 },
                 onerror: normalized.onerror,
@@ -836,7 +836,7 @@ function createGMRuntime(cfg, hooks) {
                             if (opened) return opened;
                             const href = typeof url === 'string' ? url : '';
                             if (optionsURLs.has(href)) {
-                                window.postMessage({ type: 'wblock:popup-blocker-open-options', url: href }, '*');
+                                window.postMessage({ type: 'safariplus:popup-blocker-open-options', url: href }, '*');
                                 return null;
                             }
                             if (href && origAnchorClick && typeof document !== 'undefined' && document.createElement) {
@@ -873,8 +873,8 @@ const CONTENT_GM_PARAMS_WITH_UNSAFE = [...CONTENT_GM_PARAMS, 'unsafeWindow'];
 const PAGE_GM_RUNTIME_SRC = createGMRuntime.toString();
 
 // Page hooks may share these playback preferences, never a general GM capability.
-const TUBE_SETTINGS_KEY = 'wblock.tubeCleaner.sponsorBlock';
-const TUBE_QUALITY_KEY = 'wblock.tubeCleaner.quality';
+const TUBE_SETTINGS_KEY = 'safariplus.tubeCleaner.sponsorBlock';
+const TUBE_QUALITY_KEY = 'safariplus.tubeCleaner.quality';
 const TUBE_QUALITY_VALUES = new Set(['auto', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny']);
 function boundedTubeQuality(raw) {
     return typeof raw === 'string' && TUBE_QUALITY_VALUES.has(raw) ? raw : null;
@@ -975,31 +975,31 @@ function boundedTubeSettings(value) {
         modes, excludedChannels: value.excludedChannels.slice() };
 }
 
-let wBlockTrustedScriptPolicy = null;
-let wBlockTrustedScriptPolicyChecked = false;
+let safariPlusTrustedScriptPolicy = null;
+let safariPlusTrustedScriptPolicyChecked = false;
 function assignScriptText(scriptElement, code) {
-    if (!wBlockTrustedScriptPolicyChecked) {
-        wBlockTrustedScriptPolicyChecked = true;
+    if (!safariPlusTrustedScriptPolicyChecked) {
+        safariPlusTrustedScriptPolicyChecked = true;
         try {
             if (typeof window !== 'undefined' && window.trustedTypes && typeof window.trustedTypes.createPolicy === 'function') {
-                wBlockTrustedScriptPolicy = window.trustedTypes.createPolicy('wblock-userscripts', { createScript: s => s });
+                safariPlusTrustedScriptPolicy = window.trustedTypes.createPolicy('wblock-userscripts', { createScript: s => s });
             }
         } catch (_) {
-            wBlockTrustedScriptPolicy = null;
+            safariPlusTrustedScriptPolicy = null;
         }
     }
-    scriptElement.textContent = wBlockTrustedScriptPolicy ? wBlockTrustedScriptPolicy.createScript(code) : code;
+    scriptElement.textContent = safariPlusTrustedScriptPolicy ? safariPlusTrustedScriptPolicy.createScript(code) : code;
 }
 
 // Best-effort CSP nonce detection for script-tag injection on strict CSP pages
-var wBlockCachedCspNonce = null;
+var safariPlusCachedCspNonce = null;
 function getCspNonce() {
-    if (wBlockCachedCspNonce) return wBlockCachedCspNonce;
+    if (safariPlusCachedCspNonce) return safariPlusCachedCspNonce;
     try {
         const el = document.querySelector('script[nonce]');
         const nonce = el ? (el.nonce || el.getAttribute('nonce') || '') : '';
         if (nonce) {
-            wBlockCachedCspNonce = nonce;
+            safariPlusCachedCspNonce = nonce;
         }
         return nonce || '';
     } catch (e) {
@@ -1008,11 +1008,11 @@ function getCspNonce() {
 }
 
 // Prevent multiple executions of this entire script in the same context
-if (window.wBlockUserscriptInjectorHasRun) {
-    wBlockLog('[wBlock] Userscript injector already ran in this frame.');
+if (window.safariPlusUserscriptInjectorHasRun) {
+    safariPlusLog('[Safari+] Userscript injector already ran in this frame.');
 } else {
-    window.wBlockUserscriptInjectorHasRun = true;
-    wBlockLog('[wBlock] Initializing Userscript Injector for this frame.');
+    window.safariPlusUserscriptInjectorHasRun = true;
+    safariPlusLog('[Safari+] Initializing Userscript Injector for this frame.');
 
     // Userscript execution engine
     class UserScriptEngine {
@@ -1051,12 +1051,12 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 this.pageHidden = false;
                 this.requestUserScripts();
             });
-            wBlockLog('[wBlock] UserScriptEngine constructor called.');
+            safariPlusLog('[Safari+] UserScriptEngine constructor called.');
             this.init();
         }
 
         init() {
-            wBlockLog('[wBlock] UserScriptEngine init.');
+            safariPlusLog('[Safari+] UserScriptEngine init.');
             // Listen for response from native app before making any requests.
             // On Safari App Extensions, responses can arrive very quickly and be missed
             // if the listener isn't attached yet.
@@ -1067,7 +1067,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
             const warmStartValidationDispatch = this.loadWarmStartScripts();
             if (warmStartValidationDispatch) {
                 warmStartValidationDispatch
-                    .catch(error => wBlockWarn('[wBlock] Warm-start integrity check failed:', error))
+                    .catch(error => safariPlusWarn('[Safari+] Warm-start integrity check failed:', error))
                     .finally(() => this.requestUserScripts());
             } else {
                 this.requestUserScripts();
@@ -1132,7 +1132,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
 
         inlinePageScriptsCanRun(useNonce = false) {
             try {
-                const marker = `data-wblock-inline-${Math.random().toString(36).slice(2)}`;
+                const marker = `data-safariplus-inline-${Math.random().toString(36).slice(2)}`;
                 const probe = document.createElement('script');
                 assignScriptText(probe, `document.documentElement.setAttribute('${marker}', '1')`);
                 if (useNonce) {
@@ -1179,12 +1179,12 @@ if (window.wBlockUserscriptInjectorHasRun) {
             this.pageWritesFlushing = false;
             window.addEventListener('message', event => {
                 if (event.source !== window || !event.data) return;
-                if (event.data.type === 'wblock:popup-blocker-open-options') {
+                if (event.data.type === 'safariplus:popup-blocker-open-options') {
                     this.handlePopupBlockerOpenOptions(event.data);
                     return;
                 }
-                const write = event.data.type === 'wblock:tube-preferences' ? this.tubePreferenceWrite(event.data)
-                    : event.data.type === 'wblock:popup-blocker-storage' ? this.popupBlockerWrite(event.data) : null;
+                const write = event.data.type === 'safariplus:tube-preferences' ? this.tubePreferenceWrite(event.data)
+                    : event.data.type === 'safariplus:popup-blocker-storage' ? this.popupBlockerWrite(event.data) : null;
                 if (!write) return;
                 // These values are intentionally page-writable, like localStorage.
                 // Coalesce floods; the page cannot choose an action, script or identity.
@@ -1202,7 +1202,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
             const now = Date.now();
             if (now - this.lastPopupBlockerOptionsOpenAt < 2000) return;
             this.lastPopupBlockerOptionsOpenAt = now;
-            browser.runtime.sendMessage({ action: 'wblock:popupBlocker:openOptions', url }).catch(() => {});
+            browser.runtime.sendMessage({ action: 'safariplus:popupBlocker:openOptions', url }).catch(() => {});
         }
 
         tubePreferenceWrite(data) {
@@ -1261,7 +1261,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
         }
 
         setupMenuCommandBridge() {
-            window.__wBlockMenuCommandBridge = {
+            window.__safariPlusMenuCommandBridge = {
                 registerMenuCommand: (bridgeId, commandId, details, callback) => {
                     if (typeof callback !== 'function') return;
 
@@ -1284,13 +1284,13 @@ if (window.wBlockUserscriptInjectorHasRun) {
                     this.unregisterMenuCommandDescriptor(bridgeId, commandId);
                 }
             };
-            window.__wBlockUserscriptMenuState = this.getRegisteredMenuCommands();
+            window.__safariPlusUserscriptMenuState = this.getRegisteredMenuCommands();
 
             window.addEventListener('pagehide', () => {
                 this.pageMenuBridgeElements.clear();
                 this.contentMenuCommandCallbacks.clear();
                 this.registeredMenuCommands.clear();
-                window.__wBlockUserscriptMenuState = [];
+                window.__safariPlusUserscriptMenuState = [];
                 this.syncMenuCommandsToBackground();
             }, { once: true });
         }
@@ -1334,17 +1334,17 @@ if (window.wBlockUserscriptInjectorHasRun) {
 
         syncMenuCommandsToBackground() {
             const commands = this.getRegisteredMenuCommands();
-            window.__wBlockUserscriptMenuState = commands;
+            window.__safariPlusUserscriptMenuState = commands;
 
             if (!(typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage)) {
                 return;
             }
 
             browser.runtime.sendMessage({
-                action: 'wblock:menu:updateFrameCommands',
+                action: 'safariplus:menu:updateFrameCommands',
                 commands
             }).catch((error) => {
-                wBlockWarn('[wBlock] Failed to sync menu commands to background:', error);
+                safariPlusWarn('[Safari+] Failed to sync menu commands to background:', error);
             });
         }
 
@@ -1354,9 +1354,9 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 return;
             }
 
-            scriptElement.setAttribute('data-wblock-menu-bridge', bridgeId);
+            scriptElement.setAttribute('data-safariplus-menu-bridge', bridgeId);
             this.pageMenuBridgeElements.set(bridgeId, scriptElement);
-            scriptElement.addEventListener('wblock-gm-menu-register', (event) => {
+            scriptElement.addEventListener('safariplus-gm-menu-register', (event) => {
                 const detail = event && event.detail ? event.detail : {};
                 if (detail.bridgeId !== bridgeId || typeof detail.commandId !== 'string' || typeof detail.caption !== 'string') {
                     return;
@@ -1364,7 +1364,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 this.registerMenuCommandDescriptor(bridgeId, detail.commandId, detail);
             });
 
-            scriptElement.addEventListener('wblock-gm-menu-unregister', (event) => {
+            scriptElement.addEventListener('safariplus-gm-menu-unregister', (event) => {
                 const detail = event && event.detail ? event.detail : {};
                 if (detail.bridgeId !== bridgeId || typeof detail.commandId !== 'string') {
                     return;
@@ -1372,7 +1372,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 this.unregisterMenuCommandDescriptor(bridgeId, detail.commandId);
             });
 
-            scriptElement.addEventListener('wblock-gm-menu-invoke-result', (event) => {
+            scriptElement.addEventListener('safariplus-gm-menu-invoke-result', (event) => {
                 const detail = event && event.detail ? event.detail : {};
                 if (detail.bridgeId !== bridgeId || typeof detail.requestId !== 'string') {
                     return;
@@ -1443,7 +1443,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 }, 15000);
 
                 this.pendingMenuInvocations.set(requestId, { resolve, timeoutId });
-                bridgeElement.dispatchEvent(new CustomEvent('wblock-gm-menu-invoke', {
+                bridgeElement.dispatchEvent(new CustomEvent('safariplus-gm-menu-invoke', {
                     detail: { bridgeId, commandId, requestId }
                 }));
             });
@@ -1474,9 +1474,9 @@ if (window.wBlockUserscriptInjectorHasRun) {
         }
 
         async sendNativeRequest(action, payload = {}) {
-            if (action === 'getUserScripts' && globalThis.__wblockFrameInitialization) {
-                const initialization = globalThis.__wblockFrameInitialization;
-                delete globalThis.__wblockFrameInitialization;
+            if (action === 'getUserScripts' && globalThis.__safariplusFrameInitialization) {
+                const initialization = globalThis.__safariplusFrameInitialization;
+                delete globalThis.__safariplusFrameInitialization;
                 const response = await initialization;
                 // No reply at all is asked again below, directly.
                 if (response) {
@@ -1496,11 +1496,11 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 // answered, as on the first page of a profile whose background
                 // has not loaded yet. The background answers every request, so
                 // this is a failure to retry, never an empty script list.
-                if (reply === undefined) throw new Error(`[wBlock] No reply from the background: ${action}`);
+                if (reply === undefined) throw new Error(`[Safari+] No reply from the background: ${action}`);
                 return reply;
             }
 
-            throw new Error('[wBlock] No suitable messaging API found for native requests.');
+            throw new Error('[Safari+] No suitable messaging API found for native requests.');
         }
 
         getPreferredChunkSize() {
@@ -1628,15 +1628,15 @@ if (window.wBlockUserscriptInjectorHasRun) {
             this.documentEventsReady = true;
             // Listen for document ready states to inject pending scripts
             if (document.readyState !== 'complete') {
-                wBlockLog('[wBlock] Waiting for document readiness.');
+                safariPlusLog('[Safari+] Waiting for document readiness.');
                 
                 document.addEventListener('DOMContentLoaded', () => {
-                    wBlockLog('[wBlock] DOMContentLoaded event fired, retrying pending scripts.');
+                    safariPlusLog('[Safari+] DOMContentLoaded event fired, retrying pending scripts.');
                     this.retryPendingScripts();
                 });
                 
                 window.addEventListener('load', () => {
-                    wBlockLog('[wBlock] Window load event fired, retrying pending scripts.');
+                    safariPlusLog('[Safari+] Window load event fired, retrying pending scripts.');
                     this.retryPendingScripts();
                 });
 
@@ -1644,23 +1644,23 @@ if (window.wBlockUserscriptInjectorHasRun) {
                     const bodyObserver = new MutationObserver(() => {
                         if (!document.body) return;
                         bodyObserver.disconnect();
-                        wBlockLog('[wBlock] document.body appeared, retrying pending scripts.');
+                        safariPlusLog('[Safari+] document.body appeared, retrying pending scripts.');
                         this.retryPendingScripts();
                     });
                     bodyObserver.observe(document.documentElement || document, { childList: true, subtree: true });
                 }
             } else {
-                wBlockLog(`[wBlock] Document already ready (${document.readyState}), no need for event listeners.`);
+                safariPlusLog(`[Safari+] Document already ready (${document.readyState}), no need for event listeners.`);
             }
         }
 
         async retryPendingScripts() {
             if (this.pendingScripts.length === 0) {
-                wBlockLog('[wBlock] No pending scripts to retry.');
+                safariPlusLog('[Safari+] No pending scripts to retry.');
                 return;
             }
 
-            wBlockLog(`[wBlock] Retrying ${this.pendingScripts.length} pending scripts...`);
+            safariPlusLog(`[Safari+] Retrying ${this.pendingScripts.length} pending scripts...`);
             const scriptsToRetry = [...this.pendingScripts];
             this.pendingScripts = [];
             for (const script of scriptsToRetry) {
@@ -1714,7 +1714,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
             const isPageWarmStart = script.injectInto === 'page' && (isRemote || script.isLocal === true);
             const isDarkReaderContentWarmStart = isRemote
                 && script.injectInto === 'content'
-                && script.sourceURL === WBLOCK_DARK_READER_URL
+                && script.sourceURL === SAFARIPLUS_DARK_READER_URL
                 && typeof script.contentDigest === 'string'
                 && /^[0-9a-f]{64}$/.test(script.contentDigest);
             if (!isPageWarmStart && !isDarkReaderContentWarmStart) return false;
@@ -1751,8 +1751,8 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 if (!raw) return null;
                 this.hadWarmStartCache = true;
                 // A UTF-16 unit is at most 3 UTF-8 bytes; encode only near the limit.
-                if (raw.length * 3 > WBLOCK_WARM_START_MAX_BYTES
-                    && new TextEncoder().encode(raw).length > WBLOCK_WARM_START_MAX_BYTES) {
+                if (raw.length * 3 > SAFARIPLUS_WARM_START_MAX_BYTES
+                    && new TextEncoder().encode(raw).length > SAFARIPLUS_WARM_START_MAX_BYTES) {
                     removeWarmStartCache();
                     this.hadWarmStartCache = false;
                     return;
@@ -1762,22 +1762,22 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 const readable = cache && cache.version === 1 && Array.isArray(cache.scripts);
                 // The guard is plain CSS, so it needs no trust and outlives the lease.
                 const darkReader = readable && cache.scripts.find(script => script && script.isEnabled === true
-                    && script.sourceURL === WBLOCK_DARK_READER_URL && this.scriptMatchesCurrentURL(script));
+                    && script.sourceURL === SAFARIPLUS_DARK_READER_URL && this.scriptMatchesCurrentURL(script));
                 if (darkReader) this.showDarkReaderGuard(darkReader);
-                if (!readable || age < 0 || age > WBLOCK_WARM_START_LEASE_MS) {
+                if (!readable || age < 0 || age > SAFARIPLUS_WARM_START_LEASE_MS) {
                     removeWarmStartCache();
                     this.hadWarmStartCache = false;
                     return;
                 }
                 const scripts = cache.scripts
                     .filter(script => this.isWarmStartEligible(script))
-                    .slice(0, WBLOCK_WARM_START_MAX_SCRIPTS)
+                    .slice(0, SAFARIPLUS_WARM_START_MAX_SCRIPTS)
                     .map(script => {
                         const {
                             storageBridgeId, menuBridgeId, xhrBridgeId, portBridgeId,
-                            storageSnapshot, __wblockWarmStart, ...cached
+                            storageSnapshot, __safariplusWarmStart, ...cached
                         } = script;
-                        return { ...cached, __wblockWarmStart: true };
+                        return { ...cached, __safariplusWarmStart: true };
                     });
                 if (scripts.length) {
                     const validationDispatch = this.prepareWarmStartValidations(scripts);
@@ -1785,7 +1785,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                     return validationDispatch;
                 }
             } catch (error) {
-                wBlockWarn('[wBlock] Warm-start cache rejected:', error);
+                safariPlusWarn('[Safari+] Warm-start cache rejected:', error);
                 removeWarmStartCache();
                 this.hadWarmStartCache = false;
             }
@@ -1798,7 +1798,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
         // measure ours, or once this load turns out not to run it.
         darkReaderFollowsSystem(script) {
             return script.followsSystem !== false
-                && !String(script.content).startsWith('const __wblockDarkReaderFollowsSystemAppearance = false;');
+                && !String(script.content).startsWith('const __safariplusDarkReaderFollowsSystemAppearance = false;');
         }
 
         showDarkReaderGuard(script) {
@@ -1816,7 +1816,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
         }
 
         removeDarkReaderGuard(script) {
-            if (!this.darkReaderGuard || script && script.sourceURL !== WBLOCK_DARK_READER_URL) return;
+            if (!this.darkReaderGuard || script && script.sourceURL !== SAFARIPLUS_DARK_READER_URL) return;
             this.darkReaderGuard.remove();
             this.darkReaderGuard = null;
         }
@@ -1867,15 +1867,15 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 const parts = [];
                 let bytes = encoder.encode(head).length + 2;
                 for (const script of scripts) {
-                    if (parts.length >= WBLOCK_WARM_START_MAX_SCRIPTS) break;
+                    if (parts.length >= SAFARIPLUS_WARM_START_MAX_SCRIPTS) break;
                     let part;
                     if (this.isWarmStartEligible(script)) {
                         const {
                             storageBridgeId, menuBridgeId, xhrBridgeId, portBridgeId,
-                            storageSnapshot, __wblockWarmStart, ...cached
+                            storageSnapshot, __safariplusWarmStart, ...cached
                         } = script;
                         part = JSON.stringify(cached);
-                    } else if (script?.sourceURL === WBLOCK_DARK_READER_URL && script.isEnabled && script.storageSnapshot) {
+                    } else if (script?.sourceURL === SAFARIPLUS_DARK_READER_URL && script.isEnabled && script.storageSnapshot) {
                         // Site overrides require fresh native storage. Cache only enough to paint before it arrives.
                         part = JSON.stringify({
                             sourceURL: script.sourceURL, isEnabled: true, matches: script.matches,
@@ -1883,7 +1883,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                         });
                     } else continue;
                     const partBytes = encoder.encode(part).length + (parts.length > 0 ? 1 : 0);
-                    if (bytes + partBytes <= WBLOCK_WARM_START_MAX_BYTES) {
+                    if (bytes + partBytes <= SAFARIPLUS_WARM_START_MAX_BYTES) {
                         parts.push(part);
                         bytes += partBytes;
                     }
@@ -1912,7 +1912,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
         requestUserScripts(attempt = 0, generation = this.documentStartRequestGeneration) {
             if (this.pageHidden || generation !== this.documentStartRequestGeneration) return;
             const url = window.location.href;
-            wBlockLog(`[wBlock] Requesting userscripts for URL: ${url}`);
+            safariPlusLog(`[Safari+] Requesting userscripts for URL: ${url}`);
 
             this.sendNativeRequest('getUserScripts', {
                 url,
@@ -1930,9 +1930,9 @@ if (window.wBlockUserscriptInjectorHasRun) {
 
                     const scripts = response && response.userScripts ? response.userScripts : [];
                     this.persistWarmStartScripts(scripts);
-                    if (!scripts.some(script => script && script.sourceURL === WBLOCK_DARK_READER_URL)) this.removeDarkReaderGuard();
+                    if (!scripts.some(script => script && script.sourceURL === SAFARIPLUS_DARK_READER_URL)) this.removeDarkReaderGuard();
                     this.enableReturnYouTubeDislikePrefetch(scripts);
-                    if (scripts.length === 0) wBlockLog('[wBlock] No userscripts found in getUserScripts response.');
+                    if (scripts.length === 0) safariPlusLog('[Safari+] No userscripts found in getUserScripts response.');
                     this.injectUserScripts(scripts, generation);
                 })
                 .catch((error) => {
@@ -1969,10 +1969,10 @@ if (window.wBlockUserscriptInjectorHasRun) {
         retryUserScriptRequest(attempt, error, generation = this.documentStartRequestGeneration) {
             const delay = this.userScriptRequestRetryDelays[attempt];
             if (typeof delay !== 'number') {
-                wBlockError('[wBlock] Failed to request userscripts:', error);
+                safariPlusError('[Safari+] Failed to request userscripts:', error);
                 return;
             }
-            wBlockError(`[wBlock] Userscript request ${attempt + 1} failed, retrying in ${delay} ms:`, error);
+            safariPlusError(`[Safari+] Userscript request ${attempt + 1} failed, retrying in ${delay} ms:`, error);
 
             setTimeout(() => {
                 if (generation === this.documentStartRequestGeneration) {
@@ -1983,31 +1983,31 @@ if (window.wBlockUserscriptInjectorHasRun) {
 
         setupMessageListener() {
             if (this.messageListenerAttached) {
-                wBlockLog('[wBlock] Message listener already attached.');
+                safariPlusLog('[Safari+] Message listener already attached.');
                 return;
             }
-            wBlockLog('[wBlock] Setting up message listener.');
+            safariPlusLog('[Safari+] Setting up message listener.');
 
             if (typeof browser !== 'undefined' && browser.runtime && browser.runtime.onMessage) {
-                wBlockLog('[wBlock] Using browser.runtime.onMessage for listening.');
+                safariPlusLog('[Safari+] Using browser.runtime.onMessage for listening.');
                 listenWhileShown(browser.runtime.onMessage, (message) => {
-                    wBlockLog('[wBlock] Received message via browser.runtime.onMessage:', message);
+                    safariPlusLog('[Safari+] Received message via browser.runtime.onMessage:', message);
 
-                    if (message && message.type === 'wblock:clearDocumentStartSessionCache') {
+                    if (message && message.type === 'safariplus:clearDocumentStartSessionCache') {
                         this.invalidateDocumentStartSessionCache();
                         return Promise.resolve({ ok: true });
                     }
 
-                    if (message && message.type === 'wblock:menu:invokeCommand') {
+                    if (message && message.type === 'safariplus:menu:invokeCommand') {
                         return this.invokeMenuCommand(message.bridgeId, message.commandId);
                     }
 
-                    if (message && message.type === 'wblock:menu:syncState') {
+                    if (message && message.type === 'safariplus:menu:syncState') {
                         this.syncMenuCommandsToBackground();
                         return Promise.resolve({ ok: true });
                     }
 
-                    if (message && message.type === 'wblock:gm-port-message') {
+                    if (message && message.type === 'safariplus:gm-port-message') {
                         // Isolated wrappers receive this directly from runtime.onMessage.
                         return Promise.resolve({ ok: true });
                     }
@@ -2020,33 +2020,33 @@ if (window.wBlockUserscriptInjectorHasRun) {
                     }
 
                     if (scriptsToInject) {
-                        wBlockLog('[wBlock] Extracted userscripts from message (browser.runtime.onMessage):', scriptsToInject);
+                        safariPlusLog('[Safari+] Extracted userscripts from message (browser.runtime.onMessage):', scriptsToInject);
                         this.injectUserScripts(scriptsToInject);
                     } else {
-                        wBlockLog('[wBlock] No userscripts found in received message (browser.runtime.onMessage).');
+                        safariPlusLog('[Safari+] No userscripts found in received message (browser.runtime.onMessage).');
                     }
 
                 });
                 this.messageListenerAttached = true;
                 this.extensionContextAvailable = true;
-                wBlockLog('[wBlock] browser.runtime.onMessage listener attached.');
+                safariPlusLog('[Safari+] browser.runtime.onMessage listener attached.');
             } else {
                 if (!this.extensionContextUnavailableLogged) {
                     this.extensionContextUnavailableLogged = true;
-                    wBlockWarn('[wBlock] Extension context is unavailable in this frame.');
+                    safariPlusWarn('[Safari+] Extension context is unavailable in this frame.');
                 }
             }
         }
 
         injectUserScripts(userScripts, generation = this.documentStartRequestGeneration) {
             if (this.pageHidden || generation !== this.documentStartRequestGeneration) return;
-            wBlockLog('[wBlock] injectUserScripts called with:', userScripts);
+            safariPlusLog('[Safari+] injectUserScripts called with:', userScripts);
             if (!Array.isArray(userScripts)) {
-                wBlockWarn('[wBlock] injectUserScripts called with non-array:', userScripts);
+                safariPlusWarn('[Safari+] injectUserScripts called with non-array:', userScripts);
                 return;
             }
             if (userScripts.length === 0) {
-                wBlockLog('[wBlock] No userscripts to inject.');
+                safariPlusLog('[Safari+] No userscripts to inject.');
                 return;
             }
             const runAtPriority = { 'document-start': 0, 'document-body': 1, 'document-end': 2, 'document-idle': 3 };
@@ -2067,7 +2067,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                     this.ensureScriptPayload(script)
                         .then(fullScript => this.prefetchScriptValidation(fullScript))
                         .catch(error => {
-                            wBlockWarn(`[wBlock] Failed to preload userscript payload for ${script.name}:`, error);
+                            safariPlusWarn(`[Safari+] Failed to preload userscript payload for ${script.name}:`, error);
                         });
                 });
 
@@ -2078,7 +2078,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                     await this.injectUserScript(script, generation);
                 }
             };
-            runInOrder().catch(error => wBlockWarn('[wBlock] Ordered userscript injection failed:', error));
+            runInOrder().catch(error => safariPlusWarn('[Safari+] Ordered userscript injection failed:', error));
         }
 
         scriptExecutionKey(script) {
@@ -2088,15 +2088,15 @@ if (window.wBlockUserscriptInjectorHasRun) {
         async injectUserScript(script, generation = this.documentStartRequestGeneration) {
             if (generation !== this.documentStartRequestGeneration) return;
             if (!script || !script.name) {
-                wBlockWarn('[wBlock] Attempted to inject invalid script object:', script);
+                safariPlusWarn('[Safari+] Attempted to inject invalid script object:', script);
                 return;
             }
-            wBlockLog(`[wBlock] Processing userscript: ${script.name}`);
+            safariPlusLog(`[Safari+] Processing userscript: ${script.name}`);
 
             const executionKey = this.scriptExecutionKey(script);
             if (this.injectedScripts.has(executionKey)) {
                 this.notifyPageFeatures(executionKey, script.runtimeFeatures);
-                wBlockLog(`[wBlock] Userscript ${script.name} already injected. Skipping.`);
+                safariPlusLog(`[Safari+] Userscript ${script.name} already injected. Skipping.`);
                 return;
             }
             // A copy of this script may still be in flight, usually a warm-start
@@ -2141,7 +2141,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
         }
 
         prefetchScriptValidation(script) {
-            if (!script || !script.id || script.__wblockWarmStart === true) return;
+            if (!script || !script.id || script.__safariplusWarmStart === true) return;
             if (!Number.isSafeInteger(script.payloadRevision) || script.payloadRevision < 0) return;
             const executionKey = this.scriptExecutionKey(script);
             if (this.injectedScripts.has(executionKey)) return;
@@ -2160,7 +2160,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 return false;
             }
             const executionKey = this.scriptExecutionKey(script);
-            const warmValidation = script.__wblockWarmStart === true
+            const warmValidation = script.__safariplusWarmStart === true
                 ? this.warmStartValidationPromises.get(executionKey)
                 : null;
             let result;
@@ -2181,10 +2181,10 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 }
             }
             if (!result || result.ok !== true) {
-                if (result && result.error) wBlockLog(`[wBlock] Native execution validation rejected ${script.name}: ${result.error}`);
+                if (result && result.error) safariPlusLog(`[Safari+] Native execution validation rejected ${script.name}: ${result.error}`);
                 // The script list changed after native sent this copy. Ask for
                 // the current one, once: a copy from that request never asks again.
-                if (result && result.error === 'userscript-state-changed' && script.__wblockWarmStart !== true
+                if (result && result.error === 'userscript-state-changed' && script.__safariplusWarmStart !== true
                     && generation === this.documentStartRequestGeneration
                     && generation !== this.stateChangeRetryGeneration) {
                     this.stateChangeRetryGeneration = generation + 1;
@@ -2199,7 +2199,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
             if (generation !== this.documentStartRequestGeneration) return;
             // Check @noframes directive - skip if in iframe
             if (script.noframes && window !== window.top) {
-                wBlockLog(`[wBlock] Skipping ${script.name} in iframe due to @noframes directive`);
+                safariPlusLog(`[Safari+] Skipping ${script.name} in iframe due to @noframes directive`);
                 return;
             }
             // Userstyles bypass the userscript machinery entirely: the payload is
@@ -2235,7 +2235,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
             if (!this.shouldRunScript(script)) {
                 // Add to pending scripts if it's not ready to run
                 if (!this.pendingScripts.some(s => s.name === script.name)) {
-                    wBlockLog(`[wBlock] Adding ${script.name} to pending scripts list.`);
+                    safariPlusLog(`[Safari+] Adding ${script.name} to pending scripts list.`);
                     this.pendingScripts.push(script);
                     this.setupDocumentEventListeners();
                 }
@@ -2244,7 +2244,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
 
             const executionKey = this.scriptExecutionKey(script);
             this.injectingScripts.set(executionKey, generation);
-            const warmStart = script.__wblockWarmStart === true;
+            const warmStart = script.__safariplusWarmStart === true;
             if (warmStart) {
                 // The warm-start cache belongs to the page. Strip every bridge field
                 // before the first await. Cached page code receives no native capability.
@@ -2279,7 +2279,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                     delete fullScript.xhrBridgeId;
                     delete fullScript.portBridgeId;
                 }
-                wBlockLog(`[wBlock] Injecting userscript: ${fullScript.name} (mode: ${injectInto})`);
+                safariPlusLog(`[Safari+] Injecting userscript: ${fullScript.name} (mode: ${injectInto})`);
 
                 // Page-world injection requires an element parent. Start fetching
                 // document-start scripts immediately, but wait only until <html>
@@ -2288,7 +2288,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                     await this.waitForDocumentRoot();
                     if (generation !== this.documentStartRequestGeneration) return;
                     if (fullScript.runAt === 'document-start' && !getCspNonce()) {
-                        if (fullScript.wblockWaitForCspNonce || !this.inlinePageScriptsCanRun()) {
+                        if (fullScript.safariplusWaitForCspNonce || !this.inlinePageScriptsCanRun()) {
                             await this.waitForCspNonce();
                         }
                     }
@@ -2318,7 +2318,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 } else if (injectInto === 'auto') {
                     // Try page context first, fall back to content if CSP blocks
                     if (!this.tryInjectInPageContext(fullScript)) {
-                        wBlockLog(`[wBlock] Page injection blocked (likely CSP), falling back to content context for ${fullScript.name}`);
+                        safariPlusLog(`[Safari+] Page injection blocked (likely CSP), falling back to content context for ${fullScript.name}`);
                         this.injectInContentContext(fullScript);
                     }
                 } else {
@@ -2328,7 +2328,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
 
                 if (generation === this.documentStartRequestGeneration) {
                     this.injectedScripts.add(executionKey);
-                    wBlockLog(`[wBlock] Successfully injected and registered userscript: ${fullScript.name} at ${fullScript.runAt || 'document-end'}`);
+                    safariPlusLog(`[Safari+] Successfully injected and registered userscript: ${fullScript.name} at ${fullScript.runAt || 'document-end'}`);
                 }
             } finally {
                 if (this.injectingScripts.get(executionKey) === generation) {
@@ -2346,7 +2346,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 id: script.id || '',
                 version: script.version || '1.0.0',
                 description: script.description || '',
-                namespace: script.namespace || 'wblock',
+                namespace: script.namespace || 'safariplus',
                 updateURL: script.updateURL || '',
                 downloadURL: script.downloadURL || '',
                 resources: script.resources || {},
@@ -2355,7 +2355,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 exposeGMGlobals: isContent || exposePageGlobals,
                 exposePageGlobals,
                 storageBridgeKind: isContent ? 'content' : (isTubeCleanerPageScript(script) ? 'tube' : (exposePageGlobals ? 'popup' : 'none')),
-                debug: WBLOCK_DEBUG_LOGGING
+                debug: SAFARIPLUS_DEBUG_LOGGING
             };
         }
 
@@ -2363,7 +2363,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
             if (!features || typeof features !== 'object') return;
             const scriptElement = this.pageFeatureBridges.get(executionKey);
             if (!scriptElement || typeof scriptElement.dispatchEvent !== 'function') return;
-            scriptElement.dispatchEvent(new CustomEvent('wblock-features-update', {
+            scriptElement.dispatchEvent(new CustomEvent('safariplus-features-update', {
                 detail: JSON.stringify(features)
             }));
         }
@@ -2386,7 +2386,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
             }
             (document.head || document.documentElement).appendChild(scriptElement);
             scriptElement.remove();
-            wBlockLog(`[wBlock] Injected ${script.name} in page context via <script> tag`);
+            safariPlusLog(`[Safari+] Injected ${script.name} in page context via <script> tag`);
         }
 
         // Try page context, return false if CSP blocks
@@ -2403,7 +2403,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 const env = createGMRuntime(cfg, {
                     menuBridgeId: script.menuBridgeId || '',
                     portBridgeId: script.portBridgeId || '',
-                    contentMenuBridge: window.__wBlockMenuCommandBridge || null,
+                    contentMenuBridge: window.__safariPlusMenuCommandBridge || null,
                     sendMessage: typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage
                         ? (msg) => browser.runtime.sendMessage(msg) : null,
                     listenPort: typeof browser !== 'undefined' && browser.runtime && browser.runtime.onMessage
@@ -2413,15 +2413,15 @@ if (window.wBlockUserscriptInjectorHasRun) {
                 const executeScript = new Function(...params, `'use strict';\n${script.content}\n`);
                 try {
                     executeScript(...params.map(name => env[name]));
-                    wBlockLog(`[wBlock UserScript] Finished executing: ${cfg.name}`);
+                    safariPlusLog(`[Safari+ UserScript] Finished executing: ${cfg.name}`);
                 } catch (error) {
-                    wBlockError(`[wBlock UserScript Execution Error] in ${cfg.name}:`, error);
-                    wBlockError('[wBlock UserScript Error Stack]:', error && error.stack);
-                    wBlockWarn(`[wBlock] Error in userscript "${cfg.name}": ${error && error.message ? error.message : String(error)}`);
+                    safariPlusError(`[Safari+ UserScript Execution Error] in ${cfg.name}:`, error);
+                    safariPlusError('[Safari+ UserScript Error Stack]:', error && error.stack);
+                    safariPlusWarn(`[Safari+] Error in userscript "${cfg.name}": ${error && error.message ? error.message : String(error)}`);
                 }
-                wBlockLog(`[wBlock] Injected ${script.name} in content context (CSP-safe)`);
+                safariPlusLog(`[Safari+] Injected ${script.name} in content context (CSP-safe)`);
             } catch (error) {
-                wBlockError(`[wBlock] Content context execution failed for ${script.name}:`, error);
+                safariPlusError(`[Safari+] Content context execution failed for ${script.name}:`, error);
             }
         }
 
@@ -2432,9 +2432,9 @@ if (window.wBlockUserscriptInjectorHasRun) {
         injectStyleElement(style, css) {
             const styleElement = document.createElement('style');
             styleElement.textContent = css;
-            styleElement.setAttribute('data-wblock-userstyle', style.name || '');
+            styleElement.setAttribute('data-safariplus-userstyle', style.name || '');
             (document.head || document.documentElement).appendChild(styleElement);
-            wBlockLog(`[wBlock] Injected userstyle ${style.name} (${css.length} chars)`);
+            safariPlusLog(`[Safari+] Injected userstyle ${style.name} (${css.length} chars)`);
             return styleElement;
         }
 
@@ -2443,7 +2443,7 @@ if (window.wBlockUserscriptInjectorHasRun) {
             const readyState = document.readyState;
             let shouldRun = false;
 
-            wBlockLog(`[wBlock] Checking shouldRunScript for ${script.name}: runAt='${runAt}', document.readyState='${readyState}'`);
+            safariPlusLog(`[Safari+] Checking shouldRunScript for ${script.name}: runAt='${runAt}', document.readyState='${readyState}'`);
 
             switch (runAt) {
                 case 'document-start':
@@ -2459,15 +2459,15 @@ if (window.wBlockUserscriptInjectorHasRun) {
                     shouldRun = readyState === 'complete';
                     break;
                 default:
-                    wBlockWarn(`[wBlock] Unknown runAt value: '${runAt}' for script ${script.name}. Defaulting to document-end behavior.`);
+                    safariPlusWarn(`[Safari+] Unknown runAt value: '${runAt}' for script ${script.name}. Defaulting to document-end behavior.`);
                     shouldRun = readyState === 'interactive' || readyState === 'complete';
                     break;
             }
             
             if (!shouldRun) {
-                wBlockLog(`[wBlock] Userscript ${script.name} will NOT run at this time (runAt: '${runAt}', readyState: '${readyState}').`);
+                safariPlusLog(`[Safari+] Userscript ${script.name} will NOT run at this time (runAt: '${runAt}', readyState: '${readyState}').`);
             } else {
-                wBlockLog(`[wBlock] Userscript ${script.name} WILL run at this time (runAt: '${runAt}', readyState: '${readyState}').`);
+                safariPlusLog(`[Safari+] Userscript ${script.name} WILL run at this time (runAt: '${runAt}', readyState: '${readyState}').`);
             }
             return shouldRun;
         }
@@ -2478,13 +2478,13 @@ if (window.wBlockUserscriptInjectorHasRun) {
             return `(function() {
     const __g = (${PAGE_GM_RUNTIME_SRC})(${JSON.stringify(cfg)});
     const { GM, GM_info, GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_getResourceURL, GM_getResourceUrl, GM_getResourceText, GM_addElement, GM_addValueChangeListener, GM_removeValueChangeListener, GM_addStyle, GM_setClipboard, GM_openInTab, GM_notification, GM_download, GM_xmlhttpRequest, GM_xmlHttpRequest, GM_registerMenuCommand, GM_unregisterMenuCommand, unsafeWindow, __runWindow } = __g;
-    var __wBlockRunUserScript = function(${exposePageGlobals ? 'window' : ''}) {
+    var __safariPlusRunUserScript = function(${exposePageGlobals ? 'window' : ''}) {
 ${script.content}
     };
     try {
-        __wBlockRunUserScript(${exposePageGlobals ? '__runWindow' : ''});
+        __safariPlusRunUserScript(${exposePageGlobals ? '__runWindow' : ''});
     } catch (error) {
-        console.error('[wBlock UserScript Execution Error] in', ${JSON.stringify(cfg.name)}, error);
+        console.error('[Safari+ UserScript Execution Error] in', ${JSON.stringify(cfg.name)}, error);
     }
 })();`;
         }
@@ -2497,5 +2497,5 @@ ${script.content}
 
 // Ensure that if this script is injected multiple times (e.g. in iframes),
 // each frame gets its own engine, but a single frame doesn't run it multiple times.
-// The window.wBlockUserscriptInjectorHasRun flag handles the single-frame case.
+// The window.safariPlusUserscriptInjectorHasRun flag handles the single-frame case.
 })();

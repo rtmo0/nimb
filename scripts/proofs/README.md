@@ -1,9 +1,9 @@
 # Policy proofs
 
 The native CI suite runs `npm ci` and `npm test` in this directory after building
-wBlockCoreService. To run just these checks against an existing signed Xcode build,
+SafariPlusCore. To run just these checks against an existing signed Xcode build,
 use `npm --prefix scripts/proofs ci --ignore-scripts` followed by
-`npm --prefix scripts/proofs test`. Set `WBLOCK_CORE_PRODUCTS` to its
+`npm --prefix scripts/proofs test`. Set `SAFARIPLUS_CORE_PRODUCTS` to its
 `Build/Products/Debug` directory if more than one build exists. Rebuild the core
 framework after changing core sources; the standalone command does not build it.
 
