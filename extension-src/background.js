@@ -3223,8 +3223,55 @@
     }
     return { matched: true, target: config.engine ? fillSearchTemplate(config.engine, query) : null };
   };
+  // Focus mode: until the chosen time, distracting sites open a calm page instead.
+  const FOCUS_STORAGE_KEY = "safariplusFocusV1";
+  let focusState = null;
+  let focusStateLoad = null;
+  const normalizeFocusState = (value) => {
+    if (!value || typeof value !== "object") return { until: 0, sites: [] };
+    const sites = Array.isArray(value.sites)
+      ? value.sites.map((site) => String(site).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean)
+      : [];
+    return { until: Number(value.until) || 0, sites };
+  };
+  const ensureFocusState = () => {
+    if (focusState) return Promise.resolve(focusState);
+    if (!focusStateLoad) {
+      focusStateLoad = Promise.resolve(browser.storage?.local?.get?.(FOCUS_STORAGE_KEY))
+        .then((stored) => { focusState = normalizeFocusState(stored && stored[FOCUS_STORAGE_KEY]); return focusState; })
+        .catch(() => { focusState = normalizeFocusState(null); return focusState; });
+    }
+    return focusStateLoad;
+  };
+  if (browser.storage?.onChanged?.addListener) {
+    browser.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes && changes[FOCUS_STORAGE_KEY]) {
+        focusState = normalizeFocusState(changes[FOCUS_STORAGE_KEY].newValue);
+      }
+    });
+  }
+  const focusBlocksURL = (state, url) => {
+    if (!state || state.until <= Date.now() || !state.sites.length) return false;
+    let host;
+    try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return false; }
+    return state.sites.some((site) => host === site || host.endsWith(`.${site}`));
+  };
+  const maybeBlockForFocus = async (tabId, url) => {
+    if (typeof tabId !== "number" || tabId < 0 || typeof url !== "string" || !/^https?:\/\//i.test(url)) return false;
+    const state = focusState || await ensureFocusState();
+    if (!focusBlocksURL(state, url) || !browser.runtime?.getURL) return false;
+    const page = `${browser.runtime.getURL("pages/focus/focus.html")}?url=${encodeURIComponent(url)}`;
+    try {
+      await browser.tabs.update(tabId, { url: page });
+      return true;
+    } catch (error) {
+      console.warn("[Safari+] Focus mode could not hold the tab:", error);
+      return false;
+    }
+  };
   const maybeRedirectSearchTab = async (tabId, url) => {
     if (typeof tabId !== "number" || tabId < 0 || typeof url !== "string" || !/^https?:\/\//i.test(url)) return false;
+    if (await maybeBlockForFocus(tabId, url)) return true;
     const config = await ensureSearchConfig();
     const resolved = resolveAddressBarSearch(url, config);
     let target = config.enabled ? resolved.target : null;

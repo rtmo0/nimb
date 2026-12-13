@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title data-i18n="focus_title">Focus</title>
+    <link rel="stylesheet" href="focus.css">
+</head>
+<body>
+    <main>
+        <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="24" cy="24" r="12" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="24" cy="24" r="3.5" fill="currentColor"/></svg>
+        <h1 data-i18n="focus_heading">Time to focus</h1>
+        <p id="site" class="site"></p>
+        <p id="remaining" class="remaining"></p>
+        <div class="actions">
+            <button id="back" type="button" data-i18n="focus_close">Close Tab</button>
+            <button id="stop" type="button" class="quiet" data-i18n="focus_stop">End Focus</button>
+        </div>
+    </main>
+    <script src="focus.js"></script>
+</body>
+</html>

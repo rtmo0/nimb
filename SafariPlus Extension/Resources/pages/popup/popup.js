@@ -2357,6 +2357,59 @@ async function setupTabsSection() {
     renderSessions();
 }
 
+// MARK: Focus — hold back distracting sites for a while (background.js does the holding).
+
+const FOCUS_SETTINGS_KEY = 'safariplusFocusV1';
+const FOCUS_DEFAULT_SITES = ['youtube.com', 'x.com', 'twitter.com', 'reddit.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'vk.com'];
+
+async function setupFocusSection() {
+    const section = document.getElementById('focus-section');
+    const sitesField = document.getElementById('focus-sites');
+    if (!section || !sitesField || !(await isMacPlatform())) return;
+    section.hidden = false;
+    const start = document.getElementById('focus-start');
+    const running = document.getElementById('focus-running');
+    const remaining = document.getElementById('focus-remaining');
+    const load = async () => {
+        const stored = await browser.storage.local.get(FOCUS_SETTINGS_KEY).catch(() => ({}));
+        const value = stored?.[FOCUS_SETTINGS_KEY] || {};
+        return { until: Number(value.until) || 0, sites: Array.isArray(value.sites) ? value.sites : FOCUS_DEFAULT_SITES };
+    };
+    const readSites = () => sitesField.value.split(/[\s,]+/).map((site) => site.trim()).filter(Boolean);
+    const save = (state) => browser.storage.local.set({ [FOCUS_SETTINGS_KEY]: state });
+    let state = await load();
+    sitesField.value = state.sites.join('\n');
+    const render = () => {
+        const active = state.until > Date.now();
+        start.hidden = active;
+        running.hidden = !active;
+        if (!active) {
+            remaining.textContent = '';
+            return;
+        }
+        const time = new Date(state.until).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+        remaining.textContent = t('popup_focus_until', [time], `until ${time}`);
+        section.open = true;
+    };
+    for (const button of start.querySelectorAll('button[data-minutes]')) {
+        button.addEventListener('click', async () => {
+            state = { sites: readSites(), until: Date.now() + Number(button.dataset.minutes) * 60000 };
+            await save(state);
+            render();
+        });
+    }
+    document.getElementById('focus-stop')?.addEventListener('click', async () => {
+        state = { ...state, until: 0 };
+        await save(state);
+        render();
+    });
+    sitesField.addEventListener('change', async () => {
+        state = { ...state, sites: readSites() };
+        await save(state);
+    });
+    render();
+}
+
 // MARK: Keyboard — on/off for the page shortcuts in keyboard.js, and the list of them.
 
 const KEYBOARD_SETTINGS_KEY = 'safariplusKeyboardV1';
@@ -3446,6 +3499,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupMediaSection().catch((error) => console.error('[Safari+] Media section failed:', error));
     setupAISection().catch((error) => console.error('[Safari+] AI section failed:', error));
     setupTabsSection().catch((error) => console.error('[Safari+] Tabs section failed:', error));
+    setupFocusSection().catch((error) => console.error('[Safari+] Focus section failed:', error));
     setupKeyboardSection().catch((error) => console.error('[Safari+] Keyboard section failed:', error));
     followActiveTab();
     loadPopup();

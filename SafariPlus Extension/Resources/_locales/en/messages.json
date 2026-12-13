@@ -537,5 +537,43 @@
   },
   "kb_no_links": {
     "message": "Nothing to click here"
+  },
+  "popup_focus": {
+    "message": "Focus"
+  },
+  "popup_focus_25": {
+    "message": "25 min"
+  },
+  "popup_focus_50": {
+    "message": "50 min"
+  },
+  "popup_focus_120": {
+    "message": "2 hours"
+  },
+  "popup_focus_stop": {
+    "message": "End Focus"
+  },
+  "popup_focus_sites": {
+    "message": "Sites to hold back, one per line:"
+  },
+  "popup_focus_until": {
+    "message": "until $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "focus_title": {
+    "message": "Focus"
+  },
+  "focus_heading": {
+    "message": "Time to focus"
+  },
+  "focus_close": {
+    "message": "Close Tab"
+  },
+  "focus_stop": {
+    "message": "End Focus"
   }
 }

@@ -522,5 +522,43 @@
   },
   "kb_no_links": {
     "message": "Здесь нечего нажимать"
+  },
+  "popup_focus": {
+    "message": "Фокус"
+  },
+  "popup_focus_25": {
+    "message": "25 мин"
+  },
+  "popup_focus_50": {
+    "message": "50 мин"
+  },
+  "popup_focus_120": {
+    "message": "2 часа"
+  },
+  "popup_focus_stop": {
+    "message": "Закончить фокус"
+  },
+  "popup_focus_sites": {
+    "message": "Какие сайты не открывать, по одному в строке:"
+  },
+  "popup_focus_until": {
+    "message": "до $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "focus_title": {
+    "message": "Фокус"
+  },
+  "focus_heading": {
+    "message": "Сейчас время для фокуса"
+  },
+  "focus_close": {
+    "message": "Закрыть вкладку"
+  },
+  "focus_stop": {
+    "message": "Закончить фокус"
   }
 }

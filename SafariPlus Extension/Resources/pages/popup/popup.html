@@ -254,6 +254,24 @@
             <div id="tabs-status" class="hint" role="status" aria-live="polite" hidden></div>
         </details>
 
+        <details id="focus-section" class="section tabs-section" hidden>
+            <summary class="label section-label">
+                <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/></svg>
+                <span data-i18n="popup_focus">Focus</span>
+                <span id="focus-remaining" class="tabs-count"></span>
+            </summary>
+            <div id="focus-start" class="button-row tabs-actions">
+                <button class="btn btn-secondary" type="button" data-minutes="25" data-i18n="popup_focus_25">25 min</button>
+                <button class="btn btn-secondary" type="button" data-minutes="50" data-i18n="popup_focus_50">50 min</button>
+                <button class="btn btn-secondary" type="button" data-minutes="120" data-i18n="popup_focus_120">2 hours</button>
+            </div>
+            <div id="focus-running" class="button-row tabs-actions" hidden>
+                <button id="focus-stop" class="btn btn-secondary" type="button" data-i18n="popup_focus_stop">End Focus</button>
+            </div>
+            <label class="hint focus-sites-label" for="focus-sites" data-i18n="popup_focus_sites">Sites to hold back, one per line:</label>
+            <textarea id="focus-sites" class="focus-sites" rows="4" spellcheck="false"></textarea>
+        </details>
+
         <details id="keyboard-section" class="section tabs-section" hidden>
             <summary class="label section-label">
                 <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4 7h.01M6.5 7h.01M9 7h.01M11.5 7h.01M5 10h6"/></svg>

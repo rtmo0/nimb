@@ -1104,3 +1104,18 @@ button:focus-visible {
     opacity: 0.75;
     white-space: nowrap;
 }
+
+/* Focus */
+.focus-sites-label { display: block; margin-top: 8px; }
+.focus-sites {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    background: transparent;
+    color: inherit;
+    font: 12px ui-monospace, Menlo, monospace;
+    resize: vertical;
+}
