@@ -1119,3 +1119,8 @@ button:focus-visible {
     font: 12px ui-monospace, Menlo, monospace;
     resize: vertical;
 }
+
+/* Page */
+.page-zoom { display: flex; gap: 4px; }
+.page-zoom .btn { min-width: 28px; padding-left: 6px; padding-right: 6px; }
+.page-zoom-value { min-width: 52px; font-variant-numeric: tabular-nums; }

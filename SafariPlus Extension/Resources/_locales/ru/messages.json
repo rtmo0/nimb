@@ -566,5 +566,35 @@
   },
   "popup_link_cleaner_hint": {
     "message": "Убирает параметры слежки и редиректы-обёртки из ссылок, которые вы открываете или копируете."
+  },
+  "popup_page": {
+    "message": "Страница"
+  },
+  "popup_page_dark": {
+    "message": "Тёмная тема на этом сайте"
+  },
+  "popup_page_font": {
+    "message": "Системный шрифт на этом сайте"
+  },
+  "popup_page_zoom": {
+    "message": "Масштаб на этом сайте"
+  },
+  "popup_page_edit": {
+    "message": "Править страницу"
+  },
+  "popup_page_unlock": {
+    "message": "Разрешить копирование"
+  },
+  "popup_page_failed": {
+    "message": "Safari+ не может изменить эту страницу."
+  },
+  "popup_page_edit_on": {
+    "message": "Теперь текст на странице можно править. Нажмите кнопку ещё раз, чтобы закончить."
+  },
+  "popup_page_edit_off": {
+    "message": "Правка выключена."
+  },
+  "popup_page_unlocked": {
+    "message": "Выделение, копирование и контекстное меню снова работают."
   }
 }

@@ -2357,6 +2357,111 @@ async function setupTabsSection() {
     renderSessions();
 }
 
+// MARK: Page — per-site look (site-style.js applies it) and one-off page tools.
+
+const SITE_STYLE_KEY = 'safariplusSiteStyleV1';
+const PAGE_ZOOM_STEPS = [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+
+function togglePageEditing() {
+    const on = document.designMode !== 'on';
+    document.designMode = on ? 'on' : 'off';
+    return on;
+}
+
+function allowPageCopying() {
+    if (!window.__safariPlusCopyAllowed) {
+        window.__safariPlusCopyAllowed = true;
+        for (const type of ['copy', 'cut', 'paste', 'contextmenu', 'selectstart', 'dragstart', 'beforecopy']) {
+            window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+        }
+        const style = document.createElement('style');
+        style.textContent = '*, *::before, *::after { -webkit-user-select: text !important; user-select: text !important; }';
+        (document.head || document.documentElement).appendChild(style);
+    }
+    for (const node of [document, document.body, document.documentElement]) {
+        if (!node) continue;
+        for (const name of ['oncopy', 'oncut', 'onpaste', 'oncontextmenu', 'onselectstart', 'ondragstart']) node[name] = null;
+    }
+    return true;
+}
+
+async function setupPageSection() {
+    const section = document.getElementById('page-section');
+    const status = document.getElementById('page-status');
+    if (!section || !status || !(await isMacPlatform())) return;
+    const tab = await getActiveTab().catch(() => null);
+    let host = '';
+    try {
+        const url = new URL(tab?.url || '');
+        if (url.protocol === 'http:' || url.protocol === 'https:') host = url.hostname.replace(/^www\./, '');
+    } catch {}
+    if (!host || typeof tab?.id !== 'number') return;
+    section.hidden = false;
+    document.getElementById('page-host').textContent = host;
+    const dark = document.getElementById('page-dark');
+    const font = document.getElementById('page-font');
+    const zoomValue = document.getElementById('page-zoom-reset');
+    const showStatus = (text) => {
+        status.hidden = !text;
+        status.textContent = text || '';
+    };
+
+    const loadAll = async () => {
+        const stored = await browser.storage.local.get(SITE_STYLE_KEY).catch(() => ({}));
+        const all = stored?.[SITE_STYLE_KEY];
+        return all && typeof all === 'object' ? all : {};
+    };
+    let style = (await loadAll())[host] || {};
+    const render = () => {
+        dark.checked = style.dark === true;
+        font.checked = style.font === true;
+        zoomValue.textContent = `${Math.round((Number(style.zoom) || 1) * 100)}%`;
+        if (style.dark || style.font || (style.zoom && style.zoom !== 1)) section.open = true;
+    };
+    const save = async (changes) => {
+        style = { ...style, ...changes };
+        const all = await loadAll();
+        const keep = style.dark || style.font || (style.zoom && style.zoom !== 1);
+        if (keep) all[host] = style; else delete all[host];
+        await browser.storage.local.set({ [SITE_STYLE_KEY]: all });
+        render();
+    };
+    dark.addEventListener('change', () => { save({ dark: dark.checked }); });
+    font.addEventListener('change', () => { save({ font: font.checked }); });
+    const stepZoom = (direction) => {
+        const currentZoom = Number(style.zoom) || 1;
+        let index = PAGE_ZOOM_STEPS.findIndex((step) => step >= currentZoom - 0.001);
+        if (index < 0) index = PAGE_ZOOM_STEPS.length - 1;
+        if (direction > 0 && PAGE_ZOOM_STEPS[index] <= currentZoom + 0.001) index += 1;
+        if (direction < 0) index -= 1;
+        index = Math.min(Math.max(index, 0), PAGE_ZOOM_STEPS.length - 1);
+        save({ zoom: PAGE_ZOOM_STEPS[index] });
+    };
+    document.getElementById('page-zoom-in').addEventListener('click', () => stepZoom(1));
+    document.getElementById('page-zoom-out').addEventListener('click', () => stepZoom(-1));
+    zoomValue.addEventListener('click', () => { save({ zoom: 1 }); });
+
+    const runInPage = async (func) => {
+        try {
+            const [result] = await browser.scripting.executeScript({ target: { tabId: tab.id }, func });
+            return result?.result;
+        } catch (error) {
+            console.error('[Safari+] Page tool failed:', error);
+            showStatus(t('popup_page_failed', undefined, 'Safari+ cannot change this page.'));
+            return undefined;
+        }
+    };
+    document.getElementById('page-edit').addEventListener('click', async () => {
+        const on = await runInPage(togglePageEditing);
+        if (on === true) showStatus(t('popup_page_edit_on', undefined, 'You can now edit text on the page. Press the button again to stop.'));
+        else if (on === false) showStatus(t('popup_page_edit_off', undefined, 'Editing is off.'));
+    });
+    document.getElementById('page-unlock').addEventListener('click', async () => {
+        if (await runInPage(allowPageCopying)) showStatus(t('popup_page_unlocked', undefined, 'Selecting, copying and the context menu work again.'));
+    });
+    render();
+}
+
 // MARK: Focus — hold back distracting sites for a while (background.js does the holding).
 
 const FOCUS_SETTINGS_KEY = 'safariplusFocusV1';
@@ -3508,6 +3613,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupMediaSection().catch((error) => console.error('[Safari+] Media section failed:', error));
     setupAISection().catch((error) => console.error('[Safari+] AI section failed:', error));
     setupTabsSection().catch((error) => console.error('[Safari+] Tabs section failed:', error));
+    setupPageSection().catch((error) => console.error('[Safari+] Page section failed:', error));
     setupFocusSection().catch((error) => console.error('[Safari+] Focus section failed:', error));
     setupKeyboardSection().catch((error) => console.error('[Safari+] Keyboard section failed:', error));
     followActiveTab();

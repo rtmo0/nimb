@@ -254,6 +254,41 @@
             <div id="tabs-status" class="hint" role="status" aria-live="polite" hidden></div>
         </details>
 
+        <details id="page-section" class="section tabs-section" hidden>
+            <summary class="label section-label">
+                <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13M6.5 8.5h4M6.5 11h4"/></svg>
+                <span data-i18n="popup_page">Page</span>
+                <span id="page-host" class="tabs-count"></span>
+            </summary>
+            <div class="row keyboard-toggle-row">
+                <div id="page-dark-title" class="label" data-i18n="popup_page_dark">Dark theme on this site</div>
+                <label class="switch" for="page-dark">
+                    <input id="page-dark" type="checkbox" aria-labelledby="page-dark-title" />
+                    <span class="slider" aria-hidden="true"></span>
+                </label>
+            </div>
+            <div class="row keyboard-toggle-row">
+                <div id="page-font-title" class="label" data-i18n="popup_page_font">System font on this site</div>
+                <label class="switch" for="page-font">
+                    <input id="page-font" type="checkbox" aria-labelledby="page-font-title" />
+                    <span class="slider" aria-hidden="true"></span>
+                </label>
+            </div>
+            <div class="row keyboard-toggle-row">
+                <div class="label" data-i18n="popup_page_zoom">Zoom on this site</div>
+                <div class="page-zoom">
+                    <button id="page-zoom-out" class="btn btn-secondary" type="button" aria-label="−">−</button>
+                    <button id="page-zoom-reset" class="btn btn-secondary page-zoom-value" type="button">100%</button>
+                    <button id="page-zoom-in" class="btn btn-secondary" type="button" aria-label="+">+</button>
+                </div>
+            </div>
+            <div class="button-row tabs-actions">
+                <button id="page-edit" class="btn btn-secondary" type="button" data-i18n="popup_page_edit">Edit Page</button>
+                <button id="page-unlock" class="btn btn-secondary" type="button" data-i18n="popup_page_unlock">Allow Copying</button>
+            </div>
+            <div id="page-status" class="hint" role="status" aria-live="polite" hidden></div>
+        </details>
+
         <details id="focus-section" class="section tabs-section" hidden>
             <summary class="label section-label">
                 <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/></svg>

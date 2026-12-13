@@ -581,5 +581,35 @@
   },
   "popup_link_cleaner_hint": {
     "message": "Removes tracking parameters and redirect wrappers from links you click or copy."
+  },
+  "popup_page": {
+    "message": "Page"
+  },
+  "popup_page_dark": {
+    "message": "Dark theme on this site"
+  },
+  "popup_page_font": {
+    "message": "System font on this site"
+  },
+  "popup_page_zoom": {
+    "message": "Zoom on this site"
+  },
+  "popup_page_edit": {
+    "message": "Edit Page"
+  },
+  "popup_page_unlock": {
+    "message": "Allow Copying"
+  },
+  "popup_page_failed": {
+    "message": "Safari+ cannot change this page."
+  },
+  "popup_page_edit_on": {
+    "message": "You can now edit text on the page. Press the button again to stop."
+  },
+  "popup_page_edit_off": {
+    "message": "Editing is off."
+  },
+  "popup_page_unlocked": {
+    "message": "Selecting, copying and the context menu work again."
   }
 }
