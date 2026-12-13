@@ -6,17 +6,18 @@ import SafariPlusCore
 
 struct SettingsView: View {
     @ObservedObject var filterManager: AppFilterManager
-    var onSwitchAppMode: ((AppMode) -> Void)? = nil
     @ObservedObject private var dataManager = ProtobufDataManager.shared
     @ObservedObject private var zapperRuleManager = ZapperRuleManager.shared
     @ObservedObject private var appUpdater = AppUpdater.shared
+    @ObservedObject private var router = SettingsRouter.shared
+    @State private var showingRegexRedirects = false
+    @State private var showingLogs = false
+    @State private var showingDiagnostics = false
     @AppStorage(AppMode.storageKey) private var appMode: AppMode = .basic
     @State private var showAllListsSwitch = UserDefaults.standard.string(forKey: AppMode.storageKey) == AppMode.advanced.rawValue
     @State private var cosmeticFilteringEnabled = CosmeticFilteringPreference.isEnabled()
     @State private var cosmeticIncludesGeneric = CosmeticFilteringPreference.sites().includesGeneric
     @State private var isCosmeticFilteringExpanded = false
-    @State private var showingDeepLinkedSiteOverrides = false
-    @State private var deepLinkedSiteOverridesHost: String? = nil
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let autoUpdateIntervalPresets: [Double] = [1, 2, 4, 6, 12, 24, 48, 72, 168]
@@ -38,8 +39,6 @@ struct SettingsView: View {
     @State private var backupStatusMessage: String? = nil
     @State private var showingBackupStatus = false
     @State private var showingBlockedCountWarning = false
-    @State private var isAutoUpdateCategoriesExpanded = false
-    @State private var scrollTarget: SettingsSection?
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
 
     // Computed properties backed by protobuf
@@ -212,53 +211,10 @@ struct SettingsView: View {
             set: { showAll in
                 let newMode: AppMode = showAll ? .advanced : .basic
                 showAllListsSwitch = showAll
-                if let onSwitchAppMode {
-                    onSwitchAppMode(newMode)
-                } else if newMode != appMode {
-                    appMode = newMode
-                }
+                guard newMode != appMode else { return }
+                NotificationCenter.default.post(name: .safariPlusSetAppModeRequest, object: newMode.rawValue)
             }
         )
-    }
-
-    @ViewBuilder
-    private var generalSection: some View {
-        Section {
-            appearancePicker
-
-            Toggle(isOn: showAllListsBinding) {
-                rowLabel(
-                    "Show All Lists",
-                    detail: Text("Shows every filter list and userscript, with search, reordering, custom lists, and a manual Apply button.")
-                )
-            }
-
-            Toggle(isOn: blockedRequestCountBinding) {
-                rowLabel(
-                    "Blocked Request Count",
-                    detail: Text("Shows on the toolbar icon how many requests Safari+ blocked on the current page. Only some blocks are counted.")
-                )
-            }
-
-            openSafariSettingsButton
-        } header: {
-            // Keep status pills visible in both modes with matching header bleed so
-            // cards align flush and toggling Show All Lists never shifts the switch.
-            VStack(alignment: .leading, spacing: 16) {
-                statusPills
-                    .frame(maxWidth: .infinity)
-                    .formHeaderBleed()
-                sectionHeader(.general)
-            }
-        }
-    }
-
-    private var appearancePicker: some View {
-        Picker("Appearance", selection: $appearance) {
-            ForEach(AppAppearance.allCases) { option in
-                Text(option.title).tag(option)
-            }
-        }
     }
 
     private var masterProtectionBinding: Binding<Bool> {
@@ -355,286 +311,8 @@ struct SettingsView: View {
         )
     }
 
-    @ViewBuilder
-    private var protectionSection: some View {
-        Section {
-            Toggle(isOn: masterProtectionBinding) {
-                rowLabel(
-                    "Safari+",
-                    detail: Text("Turns every protection component on or off. The Pause button in the toolbar does the same thing.")
-                )
-            }
-            .disabled(filterManager.isReloadBusy)
-        } header: {
-            sectionHeader(.protection)
-        }
-        .settingsAnchor(.protection)
-
-        Section {
-            Toggle(isOn: componentEnabledBinding(.filters)) {
-                rowLabel(
-                    "Content Filtering",
-                    detail: Text("Blocks ads, trackers, and annoyances with your enabled filter lists.")
-                )
-            }
-            .disabled(filterManager.isReloadBusy)
-
-            if !filterManager.pausedComponents.contains(.filters) {
-                cosmeticFilteringRow
-                    .disabled(filterManager.isReloadBusy)
-
-                if cosmeticFilteringEnabled && isCosmeticFilteringExpanded {
-                    Toggle(isOn: cosmeticGenericRulesBinding) {
-                        rowLabel(
-                            "Generic Rules",
-                            detail: Text("Hides elements on every site with rules that don't name one. Turning this off keeps site-specific hiding and makes pages lighter.")
-                        )
-                    }
-                    .disabled(filterManager.isReloadBusy)
-                }
-            }
-
-            Toggle(isOn: componentEnabledBinding(.userScripts)) {
-                rowLabel(
-                    "Userscripts & Userstyles",
-                    detail: Text("Runs your enabled userscripts and userstyles.")
-                )
-            }
-            .disabled(filterManager.isReloadBusy)
-
-            Toggle(isOn: componentEnabledBinding(.elementZapper)) {
-                rowLabel(
-                    "Element Zapper",
-                    detail: Text("Applies the rules you made by zapping page elements.")
-                )
-            }
-            .disabled(filterManager.isReloadBusy)
-
-            if filterManager.pausedComponents != .all {
-                Toggle(isOn: blockAutoplayBinding) {
-                    rowLabel(
-                        "Block Autoplay",
-                        detail: Text("Blocks video and audio from starting automatically until you interact with the page. Off uses Safari's default behavior.")
-                    )
-                }
-            }
-        } footer: {
-            Text("These defaults apply to every website. To make an exception for one site, open it in Safari and use the Safari+ button.")
-        }
-    }
-
-    private var cosmeticFilteringRow: some View {
-        Toggle(isOn: cosmeticFilteringBinding) {
-            Button {
-                guard cosmeticFilteringEnabled else { return }
-                withMotion(.layout, reduceMotion: reduceMotion) {
-                    isCosmeticFilteringExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    rowLabel(
-                        "Cosmetic Filtering",
-                        detail: Text("Hides ad placeholders and other page elements using CSS rules from your filter lists.")
-                    )
-                    Spacer(minLength: 8)
-                    if cosmeticFilteringEnabled {
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                            .rotationEffect(.degrees(isCosmeticFilteringExpanded ? 180 : 0))
-                            .accessibilityHidden(true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .noFocusRingCompat()
-        }
-    }
-
-    @ViewBuilder
-    private var websitesSection: some View {
-        Section {
-            NavigationLink {
-                SiteOverridesView(filterManager: filterManager)
-                    .swipeBackNavigationCompat()
-            } label: {
-                siteOverridesRowLabel
-            }
-
-            if !ProtobufDataManager.safariHasGlobalPrivacyControl {
-                Toggle(isOn: globalPrivacyControlBinding) {
-                    rowLabel(
-                        "Global Privacy Control",
-                        detail: Text("Global Privacy Control asks websites not to sell or share personal data. Only some places require sites to honor it. It may make your browser easier to fingerprint.")
-                            + Text(" ") + Text(gpcLearnMore)
-                    )
-                }
-            }
-
-            if ProtobufDataManager.safariSupportsRegexRedirects {
-                NavigationLink {
-                    RegexRedirectsView(filterManager: filterManager)
-                        .swipeBackNavigationCompat()
-                } label: {
-                    SettingsRowLabel("Regex Redirects", accessory: .push)
-                }
-            }
-        } header: {
-            sectionHeader(.websites)
-        } footer: {
-            Text("Review or undo per-site overrides and Element Zapper rules in Site Overrides.")
-        }
-    }
-
-    @ViewBuilder
-    private var siteOverridesRowLabel: some View {
-        let count = siteOverrideCount
-        HStack {
-            SettingsRowLabel("Site Overrides", accessory: .push)
-            if count > 0 {
-                Text("\(count)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var advancedSection: some View {
-        Section {
-            NavigationLink {
-                LogsView()
-                    .macToolbarTitle("Logs")
-                    .swipeBackNavigationCompat()
-            } label: {
-                SettingsRowLabel("View Logs", accessory: .push)
-            }
-
-            NavigationLink {
-                autoUpdateDiagnosticsDetail
-                    .swipeBackNavigationCompat()
-            } label: {
-                SettingsRowLabel("Background Diagnostics", accessory: .push)
-            }
-        } header: {
-            sectionHeader(.advanced)
-        }
-    }
-
-    /// A title over a footnote, the two-line label System Settings gives rows
-    /// that need a sentence of explanation.
-    private func rowLabel(_ title: LocalizedStringKey, detail: Text) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-            // Plain gray: .secondary took the button's red or blue tint and
-            // was hard to read under the Reset rows on iOS (#999).
-            detail
-                .font(.footnote)
-                .foregroundStyle(Color.secondary)
-        }
-        .padding(.vertical, 4)
-        // The form lines its switch or button up with the label's first
-        // baseline, which pinned it to the title of a two-line row (#1027).
-        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] }
-    }
-
     private var nextScheduleSubtitle: Text {
         Text(String.localizedStringWithFormat(NSLocalizedString("Next update: %@", comment: "Auto-update schedule"), nextScheduleLine))
-    }
-
-    private var openSafariSettingsButton: some View {
-        Button {
-            SafariExtensionSetupSupport.openScriptsExtensionSettings()
-        } label: {
-            SettingsRowLabel("Open Safari Extension Settings", systemImage: "gear", accessory: .app)
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// Equal-width status cards at the top of Settings (#924, #1170).
-    private var statusPills: some View {
-        // Relative times in the cards age while Settings stays open.
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            StatsCardsView {
-                pillButton(to: .autoUpdate) {
-                    StatCard(
-                        title: "Next Update",
-                        value: nextUpdateValue,
-                        icon: "clock.arrow.circlepath",
-                        valueColor: isAutoUpdateScheduleActive ? .primary : .secondary
-                    )
-                }
-
-            }
-        }
-    }
-
-    /// A card that scrolls to the section it summarizes (#999).
-    private func pillButton<Label: View>(to section: SettingsSection, @ViewBuilder label: () -> Label) -> some View {
-        Button {
-            scrollTarget = section
-        } label: {
-            label()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.plain)
-        .noFocusRingCompat()
-    }
-
-    @ViewBuilder
-    private var backupButtons: some View {
-        CompatibleLabeledContent {
-            HStack(spacing: 8) {
-                Button("Export…") {
-                    exportBackup()
-                }
-
-                Button("Import…") {
-                    showingImportDialog = true
-                }
-            }
-            .buttonStyle(.bordered)
-        } label: {
-            Text("Local Backup")
-        }
-    }
-
-    @ViewBuilder
-    private var autoUpdateSection: some View {
-        Section {
-            autoUpdateMasterRow
-
-            if isAutoUpdateCategoriesExpanded {
-                Toggle("Filter Lists", isOn: autoUpdateFiltersToggleBinding)
-                Toggle("Userscripts", isOn: autoUpdateUserScriptsToggleBinding)
-            }
-
-            if isAutoUpdateScheduleActive {
-                Picker("Update Interval", selection: autoUpdateIntervalBinding) {
-                    ForEach(Self.autoUpdateIntervalPresets, id: \.self) { hours in
-                        Text(intervalDescription(hours: hours)).tag(hours)
-                    }
-                }
-
-                Toggle(isOn: backgroundAgentEnabledBinding) {
-                    rowLabel(
-                        "Background Update Agent",
-                        detail: Text("Keeps filters updating while Safari+ is closed. Turn off to update only while Safari+ is open.")
-                    )
-                }
-            }
-
-        } header: {
-            sectionHeader(.autoUpdate)
-        } footer: {
-            // The Filters and Userscripts toolbars already check for updates.
-            if isAutoUpdateScheduleActive {
-                nextScheduleSubtitle
-            }
-        }
     }
 
     private var autoUpdateMasterDetail: Text? {
@@ -657,35 +335,6 @@ struct SettingsView: View {
             )
         }
         return nil
-    }
-
-    private var autoUpdateMasterRow: some View {
-        Toggle(isOn: autoUpdateToggleBinding) {
-            Button {
-                withMotion(.layout, reduceMotion: reduceMotion) {
-                    isAutoUpdateCategoriesExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    if let detail = autoUpdateMasterDetail {
-                        rowLabel("Automatic Updates", detail: detail)
-                    } else {
-                        Text("Automatic Updates")
-                            .foregroundStyle(.primary)
-                    }
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(isAutoUpdateCategoriesExpanded ? 180 : 0))
-                        .accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .noFocusRingCompat()
-        }
     }
 
     @ViewBuilder
@@ -768,175 +417,268 @@ struct SettingsView: View {
 
 
     @ViewBuilder
-    private var backupSection: some View {
-        Section {
-            backupButtons
-        } header: {
-            sectionHeader(.backup)
+    private var settingsContent: some View {
+        TabView(selection: $router.pane) {
+            ForEach(SettingsPane.allCases) { pane in
+                paneView(pane)
+                    .tabItem { Label(pane.title, systemImage: pane.systemImage) }
+                    .tag(pane)
+            }
+        }
+        .onAppear {
+            showAllListsSwitch = (appMode == .advanced)
+            syncCosmeticFilteringState()
+        }
+        .onChangeCompat(of: dataManager.hasCompletedOnboarding) { _, _ in
+            syncCosmeticFilteringState()
+        }
+        .onChangeCompat(of: appMode) { _, newMode in
+            let isAdvanced = (newMode == .advanced)
+            if showAllListsSwitch != isAdvanced {
+                showAllListsSwitch = isAdvanced
+            }
+        }
+        .sheet(item: $router.siteOverridesRequest) { request in
+            SettingsSheet {
+                SiteOverridesView(filterManager: filterManager, initialHost: request.host)
+            }
+        }
+        .sheet(isPresented: $showingRegexRedirects) {
+            SettingsSheet { RegexRedirectsView(filterManager: filterManager) }
+        }
+        .sheet(isPresented: $showingLogs) {
+            SettingsSheet { LogsView().macToolbarTitle("Logs") }
+        }
+        .sheet(isPresented: $showingDiagnostics) {
+            SettingsSheet { autoUpdateDiagnosticsDetail }
         }
     }
 
-
     @ViewBuilder
-    private var aboutSection: some View {
-        Section {
-            CompatibleLabeledContent("Version") {
-                Text(
-                    Bundle.main.infoDictionary?["CFBundleShortVersionString"]
-                        as? String ?? "Unknown"
+    private func paneView(_ pane: SettingsPane) -> some View {
+        switch pane {
+        case .general: generalPane
+        case .protection: protectionPane
+        case .websites: websitesPane
+        case .updates: updatesPane
+        case .backup: backupPane
+        case .advanced: advancedPane
+        }
+    }
+
+    private var generalPane: some View {
+        SettingsPaneLayout {
+            SettingsRow("Appearance") {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppAppearance.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            SettingsRow("Filter Lists") {
+                SettingsCheckbox(
+                    title: "Show All Lists",
+                    isOn: showAllListsBinding,
+                    note: Text("Shows every filter list and userscript, with search, reordering, custom lists, and a manual Apply button.")
                 )
             }
-            Toggle("Automatically Check for Updates", isOn: $appUpdater.automaticallyChecksForUpdates)
-            CompatibleLabeledContent("Updates") {
-                Button("Check for Updates…") { appUpdater.checkForUpdates() }
-                    .disabled(!appUpdater.canCheckForUpdates)
+            SettingsRow("Toolbar Button") {
+                SettingsCheckbox(
+                    title: "Blocked Request Count",
+                    isOn: blockedRequestCountBinding,
+                    note: Text("Shows on the toolbar icon how many requests Safari+ blocked on the current page. Only some blocks are counted.")
+                )
             }
-            aboutLinkRow("FAQ", destination: Self.faqURL)
-            Button {
-                presentMacHelpAndSupportMenu()
-            } label: {
-                SettingsRowLabel("Help & Support", accessory: .popover)
+            SettingsDivider()
+            SettingsRow("Safari Extensions") {
+                Button("Open Safari Extension Settings") {
+                    SafariExtensionSetupSupport.openScriptsExtensionSettings()
+                }
             }
-            .buttonStyle(.plain)
-            .background(MacHelpMenuAnchorView())
-            if appMode == .advanced {
-                aboutLinkRow("Source Code", destination: Self.sourceCodeURL)
-            }
-        } header: {
-            sectionHeader(.about)
         }
     }
 
-    @ViewBuilder
-    private func aboutLinkRow(_ title: LocalizedStringKey, destination: URL) -> some View {
-        Button {
-            openURL(destination)
-        } label: {
-            SettingsRowLabel(title, accessory: .external)
+    private var protectionPane: some View {
+        SettingsPaneLayout {
+            SettingsRow("Protection") {
+                SettingsCheckbox(
+                    title: "Safari+",
+                    isOn: masterProtectionBinding,
+                    note: Text("Turns every protection component on or off. The Pause button in the toolbar does the same thing.")
+                )
+                .disabled(filterManager.isReloadBusy)
+            }
+            SettingsDivider()
+            SettingsRow("Components") {
+                SettingsCheckbox(
+                    title: "Content Filtering",
+                    isOn: componentEnabledBinding(.filters),
+                    note: Text("Blocks ads, trackers, and annoyances with your enabled filter lists.")
+                )
+                if !filterManager.pausedComponents.contains(.filters) {
+                    SettingsCheckbox(
+                        title: "Cosmetic Filtering",
+                        isOn: cosmeticFilteringBinding,
+                        note: Text("Hides ad placeholders and other page elements using CSS rules from your filter lists.")
+                    )
+                    if cosmeticFilteringEnabled {
+                        SettingsCheckbox(
+                            title: "Generic Rules",
+                            isOn: cosmeticGenericRulesBinding,
+                            note: Text("Hides elements on every site with rules that don't name one. Turning this off keeps site-specific hiding and makes pages lighter.")
+                        )
+                        .padding(.leading, 20)
+                    }
+                }
+                SettingsCheckbox(
+                    title: "Userscripts & Userstyles",
+                    isOn: componentEnabledBinding(.userScripts),
+                    note: Text("Runs your enabled userscripts and userstyles.")
+                )
+                SettingsCheckbox(
+                    title: "Element Zapper",
+                    isOn: componentEnabledBinding(.elementZapper),
+                    note: Text("Applies the rules you made by zapping page elements.")
+                )
+                if filterManager.pausedComponents != .all {
+                    SettingsCheckbox(
+                        title: "Block Autoplay",
+                        isOn: blockAutoplayBinding,
+                        note: Text("Blocks video and audio from starting automatically until you interact with the page. Off uses Safari's default behavior.")
+                    )
+                }
+            }
+            .disabled(filterManager.isReloadBusy)
+            SettingsRow(nil) {
+                SettingsNote("These defaults apply to every website. To make an exception for one site, open it in Safari and use the Safari+ button.")
+            }
         }
-        .buttonStyle(.plain)
     }
 
-    private func presentMacHelpAndSupportMenu() {
-        let menu = NSMenu()
-        for (title, symbol, url) in [
-            (String(localized: "Report an Issue"), "exclamationmark.triangle", Self.reportIssueURL),
-        ] {
-            let item = NSMenuItem(title: title, action: #selector(MacURLMenuTarget.open(_:)), keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-            item.representedObject = url
-            item.target = MacURLMenuTarget.shared
-            menu.addItem(item)
-        }
-        if let anchor = MacHelpMenuAnchor.shared.view, anchor.window != nil {
-            let origin = NSPoint(x: max(0, anchor.bounds.maxX - 180), y: anchor.isFlipped ? anchor.bounds.maxY : 0)
-            menu.popUp(positioning: nil, at: origin, in: anchor)
-        } else {
-            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    private var websitesPane: some View {
+        SettingsPaneLayout {
+            SettingsRow("Site Overrides") {
+                HStack(spacing: 8) {
+                    Button("Edit…") { router.showSiteOverrides(host: nil) }
+                    let count = siteOverrideCount
+                    if count > 0 {
+                        Text("\(count)")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+                SettingsNote("Review or undo per-site overrides and Element Zapper rules in Site Overrides.")
+            }
+            if ProtobufDataManager.safariSupportsRegexRedirects {
+                SettingsRow("Regex Redirects") {
+                    Button("Edit…") { showingRegexRedirects = true }
+                }
+            }
+            if !ProtobufDataManager.safariHasGlobalPrivacyControl {
+                SettingsDivider()
+                SettingsRow("Privacy") {
+                    SettingsCheckbox(
+                        title: "Global Privacy Control",
+                        isOn: globalPrivacyControlBinding,
+                        note: Text("Global Privacy Control asks websites not to sell or share personal data. Only some places require sites to honor it. It may make your browser easier to fingerprint.")
+                            + Text(" ") + Text(gpcLearnMore)
+                    )
+                }
+            }
         }
     }
 
-    @ViewBuilder
-    private var dangerZoneSection: some View {
-        Section {
-            CompatibleLabeledContent {
-                Button(isRestarting ? "Restarting…" : "Restart", role: .destructive) {
+    private var updatesPane: some View {
+        SettingsPaneLayout {
+            SettingsRow("Automatic Updates") {
+                SettingsCheckbox(title: "Filter Lists", isOn: autoUpdateFiltersToggleBinding)
+                SettingsCheckbox(title: "Userscripts", isOn: autoUpdateUserScriptsToggleBinding)
+                if let detail = autoUpdateMasterDetail {
+                    SettingsNote(detail)
+                }
+            }
+            SettingsRow("Update Interval") {
+                Picker("Update Interval", selection: autoUpdateIntervalBinding) {
+                    ForEach(Self.autoUpdateIntervalPresets, id: \.self) { hours in
+                        Text(intervalDescription(hours: hours)).tag(hours)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .disabled(!isAutoUpdateScheduleActive)
+                if isAutoUpdateScheduleActive {
+                    SettingsNote(nextScheduleSubtitle)
+                }
+            }
+            SettingsRow(nil) {
+                SettingsCheckbox(
+                    title: "Background Update Agent",
+                    isOn: backgroundAgentEnabledBinding,
+                    note: Text("Keeps filters updating while Safari+ is closed. Turn off to update only while Safari+ is open.")
+                )
+                .disabled(!isAutoUpdateScheduleActive)
+            }
+            SettingsDivider()
+            SettingsRow("Safari+") {
+                SettingsCheckbox(
+                    title: "Automatically Check for Updates",
+                    isOn: $appUpdater.automaticallyChecksForUpdates
+                )
+                HStack(spacing: 8) {
+                    Button("Check for Updates…") { appUpdater.checkForUpdates() }
+                        .disabled(!appUpdater.canCheckForUpdates)
+                    Text(appVersionLine)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var appVersionLine: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
+    }
+
+    private var backupPane: some View {
+        SettingsPaneLayout {
+            SettingsRow("Local Backup") {
+                HStack(spacing: 8) {
+                    Button("Export…") { exportBackup() }
+                    Button("Import…") { showingImportDialog = true }
+                }
+                SettingsNote("Saves filter lists, userscripts, site overrides, and settings to a file you can restore later.")
+            }
+        }
+    }
+
+    private var advancedPane: some View {
+        SettingsPaneLayout {
+            SettingsRow("Diagnostics") {
+                HStack(spacing: 8) {
+                    Button("View Logs") { showingLogs = true }
+                    Button("Background Diagnostics") { showingDiagnostics = true }
+                }
+            }
+            SettingsDivider()
+            SettingsRow("Reset") {
+                Button(isRestarting ? "Restarting…" : "Restart Onboarding", role: .destructive) {
                     showingRestartConfirmation = true
                 }
-                .buttonStyle(.bordered)
                 .disabled(isRestarting)
-                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] }
-            } label: {
-                rowLabel(
-                    "Restart Onboarding",
-                    detail: Text("This will remove all filters, userscripts, and preferences, then relaunch the onboarding flow.")
-                )
+                SettingsNote("This will remove all filters, userscripts, and preferences, then relaunch the onboarding flow.")
             }
-        } header: {
-            sectionHeader(.reset)
+            SettingsDivider()
+            SettingsRow("Help") {
+                HStack(spacing: 8) {
+                    Button("Source Code") { openURL(Self.sourceCodeURL) }
+                    Button("Report an Issue") { openURL(Self.reportIssueURL) }
+                }
+            }
         }
-    }
-
-    @ViewBuilder
-    private var settingsContent: some View {
-        CompatibleNavigationStack {
-            settingsRootContent
-        }
-    }
-
-    private var settingsRootContent: some View {
-        // Section headers carry ids, so the pills
-        // can scroll to them in a page that has grown long (#999).
-        ScrollViewReader { proxy in
-            settingsList
-                .swipeBackRootCompat()
-                .toolbar {
-                    PauseBlockingToolbarItem(filterManager: filterManager)
-                }
-                .onChangeCompat(of: scrollTarget) { _, target in
-                    guard let target else { return }
-                    withMotion(.layout, reduceMotion: reduceMotion) { proxy.scrollTo(target, anchor: Self.sectionScrollAnchor) }
-                    scrollTarget = nil
-                }
-                .onAppear {
-                    let isAdvanced = (appMode == .advanced)
-                    showAllListsSwitch = isAdvanced
-                    syncCosmeticFilteringState()
-                }
-                .onChangeCompat(of: dataManager.hasCompletedOnboarding) { _, completed in
-                    syncCosmeticFilteringState()
-                    if !completed {
-                        isCosmeticFilteringExpanded = false
-                    }
-                }
-                .onReceive(NotificationCenter.default.publisher(for: .safariPlusOpenSiteOverridesRequest)) { note in
-                    deepLinkedSiteOverridesHost = note.object as? String
-                    showingDeepLinkedSiteOverrides = true
-                }
-                .modifier(SiteOverridesDeepLinkModifier(
-                    isPresented: $showingDeepLinkedSiteOverrides,
-                    host: deepLinkedSiteOverridesHost,
-                    filterManager: filterManager
-                ))
-                .onChangeCompat(of: appMode) { _, newMode in
-                    let isAdvanced = (newMode == .advanced)
-                    if showAllListsSwitch != isAdvanced {
-                        showAllListsSwitch = isAdvanced
-                    }
-                }
-        }
-    }
-
-    @ViewBuilder
-    private var settingsList: some View {
-        // A grouped Form, as in System Settings (#1018), falling back to a scrollable inset List on macOS 12 (#1194).
-        CompatibleGroupedForm { settingsSections }
-        // The form lines a switch up with the label's first baseline, which sat
-        // it high on a two-line row; this style centers it (#1034).
-        .toggleStyle(MacTrailingSwitchToggleStyle())
-    }
-
-    /// An iOS List scrolls a section's first row to the top of its frame,
-    /// behind the translucent bar, so the target sits a header's height lower.
-    private static let sectionScrollAnchor = UnitPoint.top
-
-    /// The scroll target: the header in the Mac card list, which draws
-    /// headers as plain views, and the whole section in an iOS List, where a
-    /// header id scrolled to the wrong place.
-    private func sectionHeader(_ section: SettingsSection) -> some View {
-        Text(section.title).id(section)
-    }
-
-    @ViewBuilder
-    private var settingsSections: some View {
-        generalSection.settingsAnchor(.general)
-        protectionSection
-        websitesSection.settingsAnchor(.websites)
-        autoUpdateSection.settingsAnchor(.autoUpdate)
-        backupSection.settingsAnchor(.backup)
-        advancedSection.settingsAnchor(.advanced)
-        aboutSection.settingsAnchor(.about)
-        dangerZoneSection.settingsAnchor(.reset)
     }
 
     private func handleAutoUpdateConfigChange() async {
@@ -1489,80 +1231,3 @@ struct PauseBlockingButton: View {
         .disabled(filterManager.isReloadBusy)
     }
 }
-
-/// Pushes SiteOverridesView when deep-linked from the Safari extension popover.
-private struct SiteOverridesDeepLinkModifier: ViewModifier {
-    @Binding var isPresented: Bool
-    let host: String?
-    let filterManager: AppFilterManager
-
-    func body(content: Content) -> some View {
-        if #available(iOS 16.0, macOS 13.0, *) {
-            content.navigationDestination(isPresented: $isPresented) {
-                SiteOverridesView(filterManager: filterManager, initialHost: host)
-                    .swipeBackNavigationCompat()
-            }
-        } else {
-            content.sheet(isPresented: $isPresented) {
-                CompatibleNavigationStack {
-                    SiteOverridesView(filterManager: filterManager, initialHost: host)
-                }
-            }
-        }
-    }
-}
-
-/// Settings' sections in page order, for the pills.
-enum SettingsSection: Hashable {
-    case general, protection, websites, autoUpdate, backup, advanced, about, reset
-
-    var title: LocalizedStringKey {
-        switch self {
-        case .general: return "General"
-        case .protection: return "Protection"
-        case .websites: return "Advanced"
-        case .autoUpdate: return "Auto-Update"
-        case .backup: return "Backup"
-        case .advanced: return "Diagnostics"
-        case .about: return "About"
-        case .reset: return "Reset"
-        }
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func settingsAnchor(_ section: SettingsSection) -> some View {
-        self
-    }
-}
-
-
-@MainActor
-private final class MacHelpMenuAnchor {
-    static let shared = MacHelpMenuAnchor()
-    weak var view: NSView?
-}
-
-private struct MacHelpMenuAnchorView: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        MacHelpMenuAnchor.shared.view = view
-        return view
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        MacHelpMenuAnchor.shared.view = nsView
-    }
-}
-
-private final class MacURLMenuTarget: NSObject {
-    static let shared = MacURLMenuTarget()
-
-    @objc func open(_ sender: NSMenuItem) {
-        guard let url = sender.representedObject as? URL else { return }
-        NSWorkspace.shared.open(url)
-    }
-}
-
-

@@ -108,7 +108,7 @@ public enum FilterArtifactStorage {
         }
         let listing = (try? manager.contentsOfDirectory(atPath: container.path)) ?? []
         // The converter before Safari+ Blocker 4 wrote its inputs here; nothing does now.
-        let inputs = listing.filter { $0.hasPrefix("temp_skula.Safari+.Safari+-") && $0.hasSuffix(".txt") }
+        let inputs = listing.filter { $0.hasPrefix("temp_com.rtmo0.SafariPlus.Blocker-") && $0.hasSuffix(".txt") }
         // Written by 3.2.3 and the engine before 4.0; no current code reads or writes them.
         let obsolete = ["combined-rules.sha256", ".webext"]
             + listing.filter { $0.hasPrefix("engine-rebuild-") || $0.hasSuffix(".base.json.sha256") }

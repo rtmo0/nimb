@@ -5,7 +5,7 @@ actor UserScriptStorageManager {
     static let shared = UserScriptStorageManager()
 
     private let fileManager = FileManager.default
-    private let logger = Logger(subsystem: "com.skula.Safari+", category: "UserScriptStorage")
+    private let logger = Logger(subsystem: "com.rtmo0.SafariPlus", category: "UserScriptStorage")
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -215,7 +215,7 @@ actor UserScriptStorageManager {
             return didChange
         } catch {
             #if DEBUG
-            Logger(subsystem: "com.skula.Safari+", category: "UserScriptStorage").error("Failed to refresh userscript storage from disk: \(error.localizedDescription)")
+            Logger(subsystem: "com.rtmo0.SafariPlus", category: "UserScriptStorage").error("Failed to refresh userscript storage from disk: \(error.localizedDescription)")
             #endif
             return false
         }

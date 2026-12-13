@@ -102,12 +102,6 @@ struct safariPlusApp: App {
         .handlesExternalEvents(matching: Set(["open", "site-overrides", "subscribe", "abp:", "ubo:"]))
         // The macOS and iPadOS menu bars, and hardware-keyboard shortcuts.
         .commands {
-            // The Settings tab is Safari+'s settings window; ⌘, goes there
-            // rather than opening a second copy of it (#999).
-            CommandGroup(replacing: .appSettings) {
-                Button("Settings…") { post(.safariPlusSelectTabRequest, 2) }
-                    .keyboardShortcut(",", modifiers: .command)
-            }
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") {
                     AppUpdater.shared.checkForUpdates()
@@ -142,8 +136,6 @@ struct safariPlusApp: App {
                     .keyboardShortcut("1", modifiers: .command)
                 Button(appMode == .basic ? "Extras" : "Userscripts") { post(.safariPlusSelectTabRequest, 1) }
                     .keyboardShortcut("2", modifiers: .command)
-                Button("Settings") { post(.safariPlusSelectTabRequest, 2) }
-                    .keyboardShortcut("3", modifiers: .command)
                 Divider()
                 Toggle("Show All Lists", isOn: Binding(
                     get: { appMode == .advanced },
@@ -188,6 +180,12 @@ struct safariPlusApp: App {
                 }
                 .disabled(filterManager.isReloadBusy)
             }
+        }
+
+        // Safari-style settings: a separate window with a toolbar of panes (⌘,).
+        Settings {
+            SettingsView(filterManager: filterManager)
+                .modifier(AppAppearanceModifier(appearance: appearance))
         }
     }
 

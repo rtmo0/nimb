@@ -194,7 +194,7 @@ public class UserScriptManager: ObservableObject {
 
     private let sharedContainerIdentifier = GroupIdentifier.shared.value
     private let dataManager: ProtobufDataManager
-    private let logger = Logger(subsystem: "com.skula.Safari+", category: "UserScriptManager")
+    private let logger = Logger(subsystem: "com.rtmo0.SafariPlus", category: "UserScriptManager")
     private var cancellables = Set<AnyCancellable>()
     private var initialLoadTask: Task<Void, Never>?
     private var userScriptIndexByID: [UUID: Int] = [:]

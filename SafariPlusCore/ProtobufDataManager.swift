@@ -492,7 +492,7 @@ private func mergePersistedChanges(
 /// An actor is used so reads/writes are serialized.
 private actor ProtobufDiskStore {
     private let fileManager = FileManager.default
-    private let logger = Logger(subsystem: "com.skula.Safari+", category: "ProtobufDiskStore")
+    private let logger = Logger(subsystem: "com.rtmo0.SafariPlus", category: "ProtobufDiskStore")
 
     func fileExists(at url: URL) -> Bool {
         fileManager.fileExists(atPath: url.path)
@@ -1657,7 +1657,7 @@ public class ProtobufDataManager: ObservableObject {
     private let didSaveDataSubject = PassthroughSubject<Void, Never>()
     
     // MARK: - Private Properties
-    private let logger = Logger(subsystem: "com.skula.Safari+", category: "ProtobufDataManager")
+    private let logger = Logger(subsystem: "com.rtmo0.SafariPlus", category: "ProtobufDataManager")
     private let fileManager = FileManager.default
     private let diskStore = ProtobufDiskStore()
     private let resolvedDataDirectoryURL: URL

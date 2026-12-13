@@ -221,7 +221,7 @@ struct FilterDownloadsAndValidationSuite {
         let custom = try make("custom-\(UUID()).txt", old: true), settings = try make("ProtobufData", folder: true), unknown = try make("temp_notes.txt", old: true)
         let scratch = root.appendingPathComponent("Library/Caches/FilterCompilation")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
-        func tempName() -> String { "temp_skula.Safari+.Safari+-Ads_\(UUID().uuidString).txt" }
+        func tempName() -> String { "temp_com.rtmo0.SafariPlus.Blocker-Ads_\(UUID().uuidString).txt" }
         let input = try make(tempName()), scratchInput = try make(tempName(), in: scratch)
         let outside = try make("outside", folder: true), outsideInput = try make(tempName(), in: outside)
         let symlink = root.appendingPathComponent(tempName()); try fm.createSymbolicLink(at: symlink, withDestinationURL: outsideInput)

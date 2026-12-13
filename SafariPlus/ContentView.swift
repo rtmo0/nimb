@@ -75,6 +75,7 @@ struct ContentView: View {
     // and sorting the catalog there stalled older iPads until the watchdog fired (#860).
     @State private var filterPresentation = FilterListPresentation()
     @Environment(\.locale) private var locale
+    @Environment(\.openSettings) private var openSettings
 
     private var filterPresentationInput: FilterListPresentation.Input {
         .init(filters: filterManager.filterLists, order: filterDisplayOrder,
@@ -314,8 +315,9 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: .safariPlusShowLogsRequest)) { _ in
                 showingLogs = true
             }
-            .onReceive(NotificationCenter.default.publisher(for: .safariPlusOpenSiteOverridesRequest)) { _ in
-                selectedTab = 2
+            .onReceive(NotificationCenter.default.publisher(for: .safariPlusOpenSiteOverridesRequest)) { note in
+                SettingsRouter.shared.showSiteOverrides(host: note.object as? String)
+                openSettings()
             }
             .onReceive(dataManager.isForeignFiltersExpandedChanges) { newValue in
                 guard isForeignFiltersExpanded != newValue else { return }
@@ -347,7 +349,6 @@ struct ContentView: View {
             selection: tabSelection,
             filters: filtersView,
             userscripts: userscriptsView,
-            settings: settingsView,
             secondTabTitle: appMode == .basic ? "Extras" : "Userscripts",
             tabBarIdentity: appMode.rawValue,
             isBottomAccessoryEnabled: showBottomAccessory
@@ -675,13 +676,6 @@ struct ContentView: View {
                 .modifier(topBanners)
             }
         }
-    }
-
-    private var settingsView: some View {
-        SettingsView(
-            filterManager: filterManager,
-            onSwitchAppMode: { switchAppMode(to: $0, fromToggle: true) }
-        )
     }
 
     private var topBanners: some ViewModifier {

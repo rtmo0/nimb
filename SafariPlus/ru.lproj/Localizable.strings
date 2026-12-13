@@ -1333,3 +1333,11 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Applies To" = "Применяется к";
 "Same Match Pattern" = "Одинаковый шаблон";
 "These redirects use the same match pattern. Only one can redirect a matching URL." = "Эти перенаправления используют один и тот же шаблон. Для подходящего URL может сработать только одно из них.";
+
+/* Safari+ settings window */
+"Toolbar Button" = "Кнопка в панели";
+"Components" = "Компоненты";
+"Help" = "Справка";
+"Check for Updates…" = "Проверить обновления…";
+"Automatically Check for Updates" = "Автоматически проверять обновления";
+"Saves filter lists, userscripts, site overrides, and settings to a file you can restore later." = "Сохраняет списки фильтров, пользовательские скрипты, исключения сайтов и настройки в файл, из которого их можно восстановить.";

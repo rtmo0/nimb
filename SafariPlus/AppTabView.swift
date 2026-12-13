@@ -6,11 +6,10 @@ final class AppTabSelection: ObservableObject {
 }
 
 /// Owns selection invalidation while keeping the supplied page values unchanged.
-struct AppTabView<Filters: View, Userscripts: View, Settings: View, Accessory: View>: View {
+struct AppTabView<Filters: View, Userscripts: View, Accessory: View>: View {
     @ObservedObject var selection: AppTabSelection
     let filters: Filters
     let userscripts: Userscripts
-    let settings: Settings
     var secondTabTitle: LocalizedStringKey = "Userscripts"
     var tabBarIdentity: String = "advanced"
     var isBottomAccessoryEnabled: Bool = false
@@ -20,7 +19,6 @@ struct AppTabView<Filters: View, Userscripts: View, Settings: View, Accessory: V
         selection: AppTabSelection,
         filters: Filters,
         userscripts: Userscripts,
-        settings: Settings,
         secondTabTitle: LocalizedStringKey = "Userscripts",
         tabBarIdentity: String = "advanced",
         isBottomAccessoryEnabled: Bool = false,
@@ -29,7 +27,6 @@ struct AppTabView<Filters: View, Userscripts: View, Settings: View, Accessory: V
         self.selection = selection
         self.filters = filters
         self.userscripts = userscripts
-        self.settings = settings
         self.secondTabTitle = secondTabTitle
         self.tabBarIdentity = tabBarIdentity
         self.isBottomAccessoryEnabled = isBottomAccessoryEnabled
@@ -63,9 +60,6 @@ struct AppTabView<Filters: View, Userscripts: View, Settings: View, Accessory: V
             userscripts
                 .tag(1)
                 .tabItem { Label(secondTabTitle, systemImage: "puzzlepiece.extension") }
-            settings
-                .tag(2)
-                .tabItem { Label("Settings", systemImage: "gear") }
         }
         .id(tabBarIdentity)
         .frame(minWidth: MacTabWindow.minimumWidth, idealWidth: max(540, MacTabWindow.minimumWidth), minHeight: 550, idealHeight: 720)
@@ -76,8 +70,6 @@ struct AppTabView<Filters: View, Userscripts: View, Settings: View, Accessory: V
             switch selection.value {
             case 1:
                 userscripts
-            case 2:
-                settings
             default:
                 filters
             }
@@ -88,7 +80,6 @@ struct AppTabView<Filters: View, Userscripts: View, Settings: View, Accessory: V
                 Picker("Safari+", selection: $selection.value) {
                     Text("Filters").tag(0)
                     Text(secondTabTitle).tag(1)
-                    Text("Settings").tag(2)
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
@@ -103,14 +94,12 @@ extension AppTabView where Accessory == EmptyView {
         selection: AppTabSelection,
         filters: Filters,
         userscripts: Userscripts,
-        settings: Settings,
         secondTabTitle: LocalizedStringKey = "Userscripts"
     ) {
         self.init(
             selection: selection,
             filters: filters,
             userscripts: userscripts,
-            settings: settings,
             secondTabTitle: secondTabTitle,
             isBottomAccessoryEnabled: false,
             bottomAccessory: { EmptyView() }

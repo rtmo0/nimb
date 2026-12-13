@@ -15,7 +15,7 @@ enum AutoUpdateStateStore {
     static let lockFilename = "auto-update-state.pb.lock"
 
     private static let lockTimeout: TimeInterval = 5
-    private static let logger = Logger(subsystem: "com.skula.Safari+", category: "AutoUpdateStateStore")
+    private static let logger = Logger(subsystem: "com.rtmo0.SafariPlus", category: "AutoUpdateStateStore")
 
     typealias Stamp = FileStamp
 
