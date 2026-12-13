@@ -1557,3 +1557,17 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Reading the video's captions…" = "Читаю субтитры видео…";
 "No captions for this video: %@. The assistant reads the page instead." = "У видео нет субтитров: %@. Помощник читает страницу.";
 "Summarize this video: first the main idea in one or two sentences, then the key moments as a list with their times." = "Перескажи это видео: сначала главную мысль в одном-двух предложениях, затем ключевые моменты списком с их временем.";
+
+/* Updates menu */
+"Update Filters and Userscripts" = "Обновить фильтры и скрипты";
+"Apply Changes and Update" = "Применить изменения и обновить";
+"Updating…" = "Идёт обновление…";
+"Check Filters Only" = "Проверить только фильтры";
+"Check Userscripts Only" = "Проверить только скрипты";
+"Filters have not been updated yet" = "Фильтры ещё не обновлялись";
+"just now" = "только что";
+"Filters updated %@" = "Фильтры обновлены %@";
+"Automatic updates are off" = "Автообновление выключено";
+"Automatic updates every %@" = "Автообновление: каждые %@";
+"Update Settings…" = "Настройки обновлений…";
+"Check for a New Version of Safari+…" = "Проверить новую версию Safari+…";

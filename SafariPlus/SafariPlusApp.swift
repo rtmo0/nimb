@@ -170,23 +170,7 @@ struct safariPlusApp: App {
                 Link("Source Code", destination: SettingsView.sourceCodeURL)
             }
             CommandMenu("Updates") {
-                Button("Update") { post(.safariPlusUpdateRequest) }
-                    .keyboardShortcut("r", modifiers: .command)
-                Button("Check for Filter Updates") {
-                    NotificationCenter.default.post(name: .safariPlusCheckFilterUpdatesRequest, object: nil)
-                }
-                .keyboardShortcut("r", modifiers: [.command, .option])
-                Button("Check for Userscript Updates") {
-                    NotificationCenter.default.post(name: .safariPlusCheckScriptUpdatesRequest, object: nil)
-                }
-                .keyboardShortcut("r", modifiers: [.command, .option, .shift])
-                Divider()
-                Button("Apply Without Checking for Updates") { filterManager.forceApplyChanges() }
-                Divider()
-                Button(filterManager.isBlockingPaused ? "Resume Blocking" : "Pause Blocking") {
-                    Task { await filterManager.setBlockingPaused(!filterManager.isBlockingPaused) }
-                }
-                .disabled(filterManager.isReloadBusy)
+                UpdatesMenuContent(filterManager: filterManager)
             }
         }
 
