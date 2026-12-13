@@ -662,5 +662,11 @@
         "content": "$1"
       }
     }
+  },
+  "popup_tabs_playing": {
+    "message": "Сейчас играет"
+  },
+  "popup_tabs_pause": {
+    "message": "Пауза"
   }
 }

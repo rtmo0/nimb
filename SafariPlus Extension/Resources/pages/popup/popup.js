@@ -2359,8 +2359,47 @@ async function setupTabsSection() {
         renderSessions();
     });
 
+    const playingList = document.getElementById('tabs-playing');
+    const playingLabel = document.getElementById('tabs-playing-label');
+    const renderPlaying = async () => {
+        const response = await browser.runtime.sendMessage({ action: 'safariplus:getPlayingTabs' }).catch(() => null);
+        const ids = new Set(Array.isArray(response?.tabIds) ? response.tabIds : []);
+        const tabs = ids.size ? (await allTabs()).filter((tab) => ids.has(tab.id)) : [];
+        playingList.textContent = '';
+        playingList.hidden = tabs.length === 0;
+        playingLabel.hidden = tabs.length === 0;
+        if (tabs.length) section.open = true;
+        for (const tab of tabs) {
+            const item = document.createElement('li');
+            item.className = 'tabs-session';
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.className = 'tabs-result';
+            const title = document.createElement('span');
+            title.className = 'tabs-result-title';
+            title.textContent = `♪ ${tab.title || tab.url || ''}`;
+            const host = document.createElement('span');
+            host.className = 'tabs-result-host';
+            host.textContent = tabHost(tab);
+            open.append(title, host);
+            open.addEventListener('click', () => { switchTo(tab); });
+            const pause = document.createElement('button');
+            pause.type = 'button';
+            pause.className = 'icon-button tabs-session-remove';
+            pause.setAttribute('aria-label', t('popup_tabs_pause', undefined, 'Pause'));
+            pause.textContent = '❚❚';
+            pause.addEventListener('click', async () => {
+                await browser.tabs.sendMessage(tab.id, { type: 'safariplus:media:pauseAll' }).catch(() => {});
+                setTimeout(renderPlaying, 500);
+            });
+            item.append(open, pause);
+            playingList.append(item);
+        }
+    };
+
     refreshCount();
     renderSessions();
+    renderPlaying();
 }
 
 // MARK: Save — read-later list and the web clipper (Markdown, Notes, Obsidian).

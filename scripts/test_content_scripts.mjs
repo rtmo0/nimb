@@ -81,8 +81,9 @@ const backgroundSource = readRepo("SafariPlus Extension", "Resources", "backgrou
 
 // 3. Lifecycle event fidelity across document states & Cloudflare skip
 {
-  // keydown and play belong to the media controls (speed shortcuts, keeping the chosen speed).
-  const mediaOk = (n) => n === "keydown" || n === "play";
+  // keydown and the media events belong to the media controls (speed shortcuts,
+  // keeping the chosen speed, reporting playing tabs for the popup).
+  const mediaOk = (n) => ["keydown", "play", "pause", "ended", "volumechange"].includes(n);
   const httpDocOk = (n) => n === "contextmenu" || n === "click" || mediaOk(n);
   const blankDocOk = (n) => n === "contextmenu" || mediaOk(n);
   const topWinOk = (n) => n === "pageshow" || n === "pagehide";

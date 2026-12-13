@@ -1948,6 +1948,19 @@
       }
       message = {...message, url:sender.url, pageURL:sender.url, isTopFrame:sender.frameId === 0};
     }
+    if (message?.action === 'safariplus:mediaPlaying') {
+      if (!sender?.tab || typeof sender.tab.id !== 'number') return;
+      await updatePlayingFrames((frames) => {
+        const key = `${sender.tab.id}:${sender.frameId || 0}`;
+        if (message.playing === true) frames[key] = Date.now(); else delete frames[key];
+      });
+      return { ok: true };
+    }
+    if (message?.action === 'safariplus:getPlayingTabs') {
+      const frames = await loadPlayingFrames();
+      const ids = [...new Set(Object.keys(frames).map((key) => Number(key.split(':')[0])))];
+      return { ok: true, tabIds: ids };
+    }
     if (message?.action === 'safariplus:translateCaptions') {
       // Captions go to Apple's Translation on this Mac, through the native handler.
       if (!sender?.tab || !Array.isArray(message.texts)) return;
@@ -3235,6 +3248,30 @@
     }
     return { matched: true, target: config.engine ? fillSearchTemplate(config.engine, query) : null };
   };
+  // Frames playing sound, "tabId:frameId" -> since. Kept in session storage
+  // so a suspended background page does not forget them.
+  const PLAYING_KEY = "safariplusPlayingFramesV1";
+  let playingFrames = null;
+  const loadPlayingFrames = async () => {
+    if (playingFrames) return playingFrames;
+    const area = browser.storage?.session;
+    const stored = area ? await area.get(PLAYING_KEY).catch(() => ({})) : {};
+    playingFrames = stored && stored[PLAYING_KEY] && typeof stored[PLAYING_KEY] === "object" ? stored[PLAYING_KEY] : {};
+    return playingFrames;
+  };
+  const updatePlayingFrames = async (change) => {
+    const frames = await loadPlayingFrames();
+    change(frames);
+    if (browser.storage?.session) await browser.storage.session.set({ [PLAYING_KEY]: frames }).catch(() => {});
+  };
+  const forgetPlayingTab = (tabId) => {
+    if (!playingFrames || !Object.keys(playingFrames).some((key) => key.startsWith(`${tabId}:`))) return;
+    void updatePlayingFrames((frames) => {
+      for (const key of Object.keys(frames)) if (key.startsWith(`${tabId}:`)) delete frames[key];
+    });
+  };
+  if (browser.tabs?.onRemoved?.addListener) browser.tabs.onRemoved.addListener((tabId) => forgetPlayingTab(tabId));
+
   // Focus mode: until the chosen time, distracting sites open a calm page instead.
   const FOCUS_STORAGE_KEY = "safariplusFocusV1";
   let focusState = null;
@@ -3320,6 +3357,7 @@
           if (/^https?:\/\//i.test(changeInfo.url)) {
             void maybeRedirectSearchTab(tabId, changeInfo.url);
           }
+          forgetPlayingTab(tabId);
           void checkPopup(tabId, changeInfo.url);
           if (/^https?:\/\//i.test(changeInfo.url)) {
             realPageNativeRequestStarted = true;

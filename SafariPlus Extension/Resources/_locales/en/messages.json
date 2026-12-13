@@ -677,5 +677,11 @@
         "content": "$1"
       }
     }
+  },
+  "popup_tabs_playing": {
+    "message": "Playing now"
+  },
+  "popup_tabs_pause": {
+    "message": "Pause"
   }
 }

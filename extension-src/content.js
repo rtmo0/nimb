@@ -605,6 +605,31 @@
     setRate(next);
   }, true);
 
+  // Tell the background whether this frame is making sound, for the popup's
+  // "Playing" list (Safari does not report tab.audible).
+  // Every change is reported (debounced): the background forgets a tab when
+  // its address changes, and a single-page site keeps playing after that.
+  let reportedPlaying = false;
+  let reportTimer = null;
+  const reportPlaying = () => {
+    clearTimeout(reportTimer);
+    reportTimer = setTimeout(() => {
+      reportedPlaying = mediaElements().some((el) => !el.paused && !el.ended && !el.muted && el.volume > 0);
+      api.runtime.sendMessage({ action: "safariplus:mediaPlaying", playing: reportedPlaying }).catch(() => {});
+    }, 300);
+  };
+  for (const type of ["play", "pause", "ended", "volumechange"]) {
+    document.addEventListener(type, (event) => {
+      if (event.target instanceof HTMLMediaElement) reportPlaying();
+    }, true);
+  }
+  if (window === window.top) {
+    window.addEventListener("pagehide", () => {
+      if (reportedPlaying) api.runtime.sendMessage({ action: "safariplus:mediaPlaying", playing: false }).catch(() => {});
+      reportedPlaying = false;
+    });
+  }
+
   // Players reset the rate on a new video; keep the one the user picked.
   document.addEventListener("play", (event) => {
     const el = event.target;
@@ -627,6 +652,9 @@
         const result = setBoost(message.boost);
         return Promise.resolve({ ...state(), ...result });
       }
+      case "safariplus:media:pauseAll":
+        for (const el of mediaElements()) el.pause();
+        return Promise.resolve(state());
       default:
         return undefined;
     }
