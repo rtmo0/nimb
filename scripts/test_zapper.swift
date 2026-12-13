@@ -136,12 +136,12 @@ struct ZapperTests {
         try withTempDirSync("zapper-plan") { container in
             let group = "group.safariplus.test.zapper-plan.\(UUID().uuidString.prefix(8))"
             let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS)
-            guard let zapperIndex = targets.firstIndex(where: { $0.slot == 5 }) else {
-                check(false, "expected a fifth blocker for zapper rules"); return
+            guard let zapperIndex = targets.firstIndex(where: { $0.slot == 1 }) else {
+                check(false, "expected a blocker for zapper rules"); return
             }
             let zapperTarget = targets[zapperIndex]
             let zapperRules = ZapperContentBlockerRuleGenerator.generatedRules(forHost: "zapped.example", selectors: [".zapped-banner"]).joined(separator: "\n")
-            func ownRules(_ target: ContentBlockerTargetInfo, zapper: String? = zapperRules) -> String? { target.slot == 5 ? zapper : nil }
+            func ownRules(_ target: ContentBlockerTargetInfo, zapper: String? = zapperRules) -> String? { target.slot == 1 ? zapper : nil }
 
             func list(_ name: String, _ text: String) throws -> FilterList {
                 var filter = FilterList(name: name, url: URL(string: "https://example.com/\(name).txt")!, category: .ads, isSelected: true)
@@ -186,12 +186,12 @@ struct ZapperTests {
             check(Set(inputs.map { ObjectIdentifier($0.plan) }).count == 1, "all targets must share one memoized WBEngine.Plan")
             check(inputs.allSatisfy { $0.fingerprints == inputs[0].fingerprints }, "blockers must read same lists")
             for (target, input) in zip(targets, inputs) {
-                let isZapper = target.slot == 5
+                let isZapper = target.slot == 1
                 check(input.extrasJSON.contains(".zapped-banner") == isZapper && (input.planExtrasJSON != nil) == isZapper
                       && !input.requestJSON.contains(".zapped-banner"), "zapper rules belong only to slot-5 extras")
             }
 
-            // Interleaved sequential compiles keep one plan entry and distinct packFingerprint only on slot 5.
+            // Interleaved sequential compiles keep one plan entry and distinct packFingerprint only on slot 1.
             let compileScope = CompilationScope()
             var planIDs: [ObjectIdentifier] = [], requests: [String] = [], outputs: [String] = []
             try CompilationScope.$current.withValue(compileScope) {
@@ -205,10 +205,10 @@ struct ZapperTests {
             check(compileScope.entryCount == 1 && Set(planIDs).count == 1 && Set(requests).count == 1,
                   "mid-apply disk writes must keep one shared plan")
             for (target, output) in zip(targets, outputs) {
-                check(output.contains(".zapped-banner") == (target.slot == 5), "zapper output only in slot 5")
+                check(output.contains(".zapped-banner") == (target.slot == 1), "zapper output only in slot 1")
                 let saved = ContentBlockerService.savedTargetBase(rulesFilename: target.rulesFilename, containerURL: container)
-                check(saved != nil && (saved!.packFingerprint != saved!.fingerprint) == (target.slot == 5),
-                      "pack fingerprint differs only for slot 5")
+                check(saved != nil && (saved!.packFingerprint != saved!.fingerprint) == (target.slot == 1),
+                      "pack fingerprint differs only for slot 1")
             }
 
             // Incremental rebuild after modifying one list shares one plan and reuses clean slots.
@@ -216,7 +216,7 @@ struct ZapperTests {
             try "||ads.example^\n||ads-updated.example^\nexample.com##.ad\n".write(
                 to: container.appendingPathComponent(ContentBlockerIncrementalCache.localFilename(for: adsFilter)), atomically: true, encoding: .utf8)
             let dirtySet = Set(try scan().dirtyIndices)
-            check(!dirtySet.isEmpty && dirtySet.count < targets.count, "expected partial incremental rebuild")
+            check(!dirtySet.isEmpty && dirtySet.count <= targets.count, "expected an incremental rebuild")
             let incScope = CompilationScope()
             var incPlanIDs: [ObjectIdentifier] = [], incOutcomes: [ContentBlockerService.ContentBlockerTargetOutcome] = []
             try CompilationScope.$current.withValue(incScope) {
@@ -230,17 +230,17 @@ struct ZapperTests {
                 check(outcome.reusedCachedBase == !dirtySet.contains(i), "reusedCachedBase mismatch at slot \(i)")
             }
 
-            // Clean scan has no dirty slots; editing zapper dirties and recompiles only slot 5.
+            // Clean scan has no dirty slots; editing zapper dirties and recompiles only slot 1.
             let clean = try scan()
             check(clean.dirtyIndices.isEmpty && clean.fitsLimits, "clean scan with zapper must mark nothing dirty")
             let updatedZapper = ZapperContentBlockerRuleGenerator.generatedRules(
                 forHost: "zapped.example", selectors: [".zapped-banner", ".zapped-modal"]).joined(separator: "\n")
-            check(try scan(zapper: updatedZapper).dirtyIndices == [zapperIndex], "zapper edit must dirty only slot 5")
+            check(try scan(zapper: updatedZapper).dirtyIndices == [zapperIndex], "zapper edit must dirty only slot 1")
             let editOutcomes = try CompilationScope.$current.withValue(CompilationScope()) {
                 try targets.map { try compile($0, zapper: updatedZapper).outcome }
             }
             for (target, outcome) in zip(targets, editOutcomes) {
-                check(outcome.reusedCachedBase == (target.slot != 5), "zapper edit must reuse non-zapper slots")
+                check(outcome.reusedCachedBase == (target.slot != 1), "zapper edit must reuse non-zapper slots")
             }
 
             // Fingerprint reuse backfills a missing pack fingerprint; clearing zapper drops it.

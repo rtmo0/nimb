@@ -177,16 +177,12 @@ struct ContentBlockerPipelineTests {
 
         // #1199: AppliedRuleCounts records exact JSON byte sizes and element-hiding counts per blocker.
         try withTempContainer("applied-counts") { dir, _ in
-            let targets = Array(ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS).prefix(2))
+            let targets = Array(ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS).prefix(1))
             let p0 = Data(#"[{"trigger":{"url-filter":".*"},"action":{"type":"css-display-none","selector":".ad"}}]"#.utf8)
-            let p1 = Data(#"[{"trigger":{"url-filter":"ads"},"action":{"type":"block"}}]"#.utf8)
             try p0.write(to: dir.appendingPathComponent(targets[0].rulesFilename))
-            try p1.write(to: dir.appendingPathComponent(targets[1].rulesFilename))
             let loaded = AppliedRuleCounts.load(targets: targets, groupIdentifier: "test.group", containerURL: dir)
             check(loaded.jsonBytesByTarget[targets[0].bundleIdentifier] == p0.count
-                  && loaded.jsonBytesByTarget[targets[1].bundleIdentifier] == p1.count
-                  && loaded.elementHidingByTarget[targets[0].bundleIdentifier] == 1
-                  && loaded.elementHidingByTarget[targets[1].bundleIdentifier] == 0, "AppliedRuleCounts bytes & hiding counts")
+                  && loaded.elementHidingByTarget[targets[0].bundleIdentifier] == 1, "AppliedRuleCounts bytes & hiding counts")
         }
     }
 
@@ -265,7 +261,7 @@ struct ContentBlockerPipelineTests {
         let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS)
         let mapping = ContentBlockerMappingService.distribute(selectedFilters: refreshed, across: targets)
         let loads = targets.map { (mapping[$0] ?? []).reduce(0) { $0 + ($1.sourceRuleCount ?? 0) } }
-        checkEqual(loads, [100_000, 90_000, 80_000, 70_000, 110_000], "metadata refresh balances counts")
+        checkEqual(loads, [counts.reduce(0, +)], "metadata refresh carries counts")
         checkEqual(refreshed.map(\.isSelected), stale.map(\.isSelected), "metadata refresh preserves selection")
     }
 
@@ -422,6 +418,8 @@ struct ContentBlockerPipelineTests {
     // MARK: - Cross-Target Exceptions (#836)
 
     private static func testCrossTargetExceptions() throws {
+        // Exceptions crossing blockers need more than one blocker.
+        guard ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS).count > 1 else { return }
         try withTempContainer("issue836") { container, group in
             let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS)
             var blocker = FilterList(name: "Blocker", url: URL(string: "https://example.com/blocker.txt")!, category: .privacy, isSelected: true)
@@ -610,13 +608,15 @@ struct ContentBlockerPipelineTests {
                 var f = FilterList(name: "upgrade-\(i)", url: URL(string: "https://example.com/\(i)")!, category: .ads, isSelected: true)
                 f.sourceRuleCount = count; return f
             }
+            if targets.count > 1 {
             let packed = ContentBlockerMappingService.plan(selectedFilters: upgrade, across: targets)
-            for t in targets {
-                let est = (packed.filtersByTarget[t] ?? []).reduce(0) { total, f in
-                    let parts = packed.shardsByTarget[t]?[f.id]?.count ?? 1
-                    return total + ((f.sourceRuleCount ?? 0) + parts - 1) / parts
+                for t in targets {
+                    let est = (packed.filtersByTarget[t] ?? []).reduce(0) { total, f in
+                        let parts = packed.shardsByTarget[t]?[f.id]?.count ?? 1
+                        return total + ((f.sourceRuleCount ?? 0) + parts - 1) / parts
+                    }
+                    check(est < ContentBlockerService.safariContentBlockerRuleLimit, "upgrade plan strands capacity: \(est)")
                 }
-                check(est < ContentBlockerService.safariContentBlockerRuleLimit, "upgrade plan strands capacity: \(est)")
             }
 
             func makeList(_ name: String, _ count: Int, _ extra: String = "") throws -> FilterList {
@@ -632,26 +632,31 @@ struct ContentBlockerPipelineTests {
                     targetInfo: slot, allTargets: among, disabledSites: [], extraRulesText: nil, groupIdentifier: group, containerURL: container)
             }
 
-            let big = try makeList("big", 170_000, "@@||big-7.example^")
-            let selection = [big, try makeList("small", 1_000)]
-            let mapping = ContentBlockerMappingService.distribute(selectedFilters: selection, across: targets)
-            checkEqual(targets.filter { mapping[$0]?.contains { $0.id == big.id } == true }.count, 2, "170k list splits across 2 blockers")
-            var compiled = 0, blockers: [[[String: Any]]] = []
-            for slot in targets {
-                let out = try compile(mapping[slot] ?? [], selection, slot)
-                check(out.truncatedRuleCount == 0, "\(slot.displayName) overflowed")
-                blockers.append(try readRules(slot.rulesFilename, in: container))
-                compiled += out.safariRulesCount
+            // Splitting a list needs more than one blocker.
+            if targets.count > 1 {
+                let big = try makeList("big", 170_000, "@@||big-7.example^")
+                let selection = [big, try makeList("small", 1_000)]
+                let mapping = ContentBlockerMappingService.distribute(selectedFilters: selection, across: targets)
+                checkEqual(targets.filter { mapping[$0]?.contains { $0.id == big.id } == true }.count, 2, "170k list splits across 2 blockers")
+                var compiled = 0, blockers: [[[String: Any]]] = []
+                for slot in targets {
+                    let out = try compile(mapping[slot] ?? [], selection, slot)
+                    check(out.truncatedRuleCount == 0, "\(slot.displayName) overflowed")
+                    blockers.append(try readRules(slot.rulesFilename, in: container))
+                    compiled += out.safariRulesCount
+                }
+                check(compiled >= 170_000, "split list keeps rules: \(compiled)")
+                check(["big-0", "big-169999", "small-0"].allSatisfy { safariBlocks("https://\($0).example/x.js", on: "page.example", in: blockers) }
+                      && !safariBlocks("https://big-7.example/x.js", on: "page.example", in: blockers), "split list blocks and keeps exceptions")
             }
-            check(compiled >= 170_000, "split list keeps rules: \(compiled)")
-            check(["big-0", "big-169999", "small-0"].allSatisfy { safariBlocks("https://\($0).example/x.js", on: "page.example", in: blockers) }
-                  && !safariBlocks("https://big-7.example/x.js", on: "page.example", in: blockers), "split list blocks and keeps exceptions")
 
             // Underestimated 170k list forced into 1 blocker is rejected and preserves prior saved output.
             var hidden = try makeList("hidden", 170_000)
             hidden.sourceRuleCount = 50_000
             let slot = targets[0]
-            let saved = try Data(contentsOf: container.appendingPathComponent(slot.rulesFilename))
+            let savedURL = container.appendingPathComponent(slot.rulesFilename)
+            if !FileManager.default.fileExists(atPath: savedURL.path) { try Data("[]".utf8).write(to: savedURL) }
+            let saved = try Data(contentsOf: savedURL)
             for attempt in 1...2 {
                 var rejected = false
                 do { _ = try compile([hidden], [hidden], slot, among: [slot]) }
@@ -923,8 +928,8 @@ struct ContentBlockerPipelineTests {
             try writeFilter(scriptsOnly, "example.com##+js(set-constant, a, 1)\n! nothing native\n", in: container)
             _ = try ContentBlockerService.compileTargetRules(
                 filters: [scriptsOnly], orderedSelectedFilters: ContentBlockerMappingService.orderedForCompilation([scriptsOnly]),
-                targetInfo: targets[1], allTargets: [targets[1]], disabledSites: [], extraRulesText: nil, groupIdentifier: group, containerURL: container)
-            let emptyOut = try Data(contentsOf: container.appendingPathComponent(targets[1].rulesFilename))
+                targetInfo: targets[0], allTargets: [targets[0]], disabledSites: [], extraRulesText: nil, groupIdentifier: group, containerURL: container)
+            let emptyOut = try Data(contentsOf: container.appendingPathComponent(targets[0].rulesFilename))
             check(await ContentBlockerRuleRepair.repaired(emptyOut) == nil && String(decoding: emptyOut, as: UTF8.self) != "[]", "scripts-only blocker still loads")
 
             let badRules = #"[{"trigger":{"url-filter":"a"},"action":{"type":"block"}},{"trigger":{"url-filter":""},"action":{"type":"block"}},{"trigger":{"url-filter":"b"},"action":{"type":"block"}}]"#

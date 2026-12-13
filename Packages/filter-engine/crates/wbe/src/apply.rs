@@ -1055,7 +1055,8 @@ impl Plan {
     /// types, the blocker the plan's blocks go to, or else its shard.
     fn holds(&self, target: usize, list: usize, p: &Parsed) -> bool {
         if let (true, Some(mask)) = (self.parsed[list].has_affinity, p.affinity) {
-            return mask & slot_types(self.targets[target].slot) != 0;
+            // A lone blocker takes every type.
+            return self.targets.len() == 1 || mask & slot_types(self.targets[target].slot) != 0;
         }
         // A block goes where the plan's blocks go, whatever its list's blockers.
         if let Some(wide) = self.wide.as_ref() {

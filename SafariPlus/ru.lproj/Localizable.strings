@@ -1571,3 +1571,5 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Automatic updates every %@" = "Автообновление: каждые %@";
 "Update Settings…" = "Настройки обновлений…";
 "Check for a New Version of Safari+…" = "Проверить новую версию Safari+…";
+
+"Turn on Safari+ and Safari+ Blocker" = "Включите Safari+ и Safari+ Blocker";

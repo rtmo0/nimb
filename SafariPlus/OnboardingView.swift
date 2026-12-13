@@ -825,7 +825,7 @@ struct OnboardingView: View {
                             Text("Safari → Settings → Extensions")
                                 .font(.subheadline)
                                 .fontWeight(.medium)
-                            Text("Enable all 5 Content Blocker extensions")
+                            Text("Turn on Safari+ and Safari+ Blocker")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -925,7 +925,7 @@ struct OnboardingView: View {
         )
     }
 
-    /// Checking the box re-reads Safari's state; it only sticks when all five
+    /// Checking the box re-reads Safari's state; it only sticks when every
     /// blockers are on, or when Safari can't report their state (#959).
     private var contentBlockerSetupBinding: Binding<Bool> {
         Binding(

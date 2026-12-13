@@ -2592,7 +2592,7 @@ public actor SharedAutoUpdateManager {
         let scan = try? CompilationScope.$current.withValue(scope) {
             try ContentBlockerService.targetRebuildScan(
                 orderedSelectedFilters: selectedFilters, allTargets: targets, disabledSites: disabledSites,
-                extraRulesText: { $0.slot == 5 ? zapper : nil },
+                extraRulesText: { $0.slot == 1 ? zapper : nil },
                 groupIdentifier: GroupIdentifier.shared.value, containerURL: containerURL
             )
         }
@@ -2629,7 +2629,7 @@ public actor SharedAutoUpdateManager {
             try ContentBlockerService.compileTargetRules(
                 filters: distribution.filtersByTarget[target] ?? [],
                 orderedSelectedFilters: ordered, targetInfo: target, allTargets: targets,
-                disabledSites: disabledSites, extraRulesText: target.slot == 5 ? zapper : nil,
+                disabledSites: disabledSites, extraRulesText: target.slot == 1 ? zapper : nil,
                 groupIdentifier: GroupIdentifier.shared.value,
                 isCancelled: { Task.isCancelled }
             )
@@ -2727,7 +2727,7 @@ public actor SharedAutoUpdateManager {
                 allTargets: targets,
                 disabledSites: disabledSites,
                 orderedFilters: ordered,
-                extraRulesText: target.slot == 5 ? zapper : nil,
+                extraRulesText: target.slot == 1 ? zapper : nil,
                 deadline: policy.isBackground ? policy.deadline : nil,
                 minimumTime: policy.minimumTimeForConversionTarget,
                 isCancelled: { Task.isCancelled }

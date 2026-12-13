@@ -10,6 +10,6 @@
 		<string>$(PRODUCT_MODULE_NAME).ContentBlockerRequestHandler</string>
 	</dict>
 	<key>NSHumanReadableDescription</key>
-	<string>Part of Safari+&apos;s content blocker set. Enable all Safari+ blockers for maximum coverage.</string>
+	<string>Safari+ content blocker. Turn it on together with the Safari+ extension.</string>
 </dict>
 </plist>

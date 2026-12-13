@@ -164,7 +164,7 @@ extension AppFilterManager {
                     await MainActor.run { model.orderLimitFixes(ordered.map(\.id)) }
                     ContentBlockerService.previewListRemovals(
                         candidates: ordered, selectedFilters: selected, targets: targets, disabledSites: disabledSites,
-                        extraRulesText: { $0.slot == 5 ? zapperRulesText : nil },
+                        extraRulesText: { $0.slot == 1 ? zapperRulesText : nil },
                         groupIdentifier: group, isCancelled: cancelled
                     ) { preview in
                         let value = amount(preview.largestBytes, preview.largestRules)
@@ -749,7 +749,7 @@ extension AppFilterManager {
                 allTargets: platformTargets,
                 disabledSites: disabledSites,
                 orderedFilters: orderedSelectedFilters,
-                extraRulesText: targetInfo.slot == 5 ? generatedZapperRulesText : nil,
+                extraRulesText: targetInfo.slot == 1 ? generatedZapperRulesText : nil,
                 deadline: nil,
                 minimumTime: 0,
                 isCancelled: isConversionCancelled

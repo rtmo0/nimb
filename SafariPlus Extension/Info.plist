@@ -15,10 +15,6 @@
 		<key>SFSafariAssociatedContentBlockers</key>
 		<array>
 			<string>com.rtmo0.SafariPlus.Blocker-Ads</string>
-			<string>com.rtmo0.SafariPlus.Blocker-Privacy</string>
-			<string>com.rtmo0.SafariPlus.Blocker-Security</string>
-			<string>com.rtmo0.SafariPlus.Blocker-Custom</string>
-			<string>com.rtmo0.SafariPlus.Blocker-Foreign</string>
 		</array>
 	</dict>
 	<key>NSHumanReadableDescription</key>

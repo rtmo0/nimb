@@ -43,13 +43,10 @@ public class ContentBlockerTargetManager {
     public let targets: [ContentBlockerTargetInfo]
 
     private init() {
+        // One content blocker; lists past its limit go to the Safari+
+        // extension's declarativeNetRequest rulesets.
         targets = [
-            // 5 content blockers
-            ContentBlockerTargetInfo(slot: 1, platform: .macOS, bundleIdentifier: "com.rtmo0.SafariPlus.Blocker-Ads", rulesFilename: "rules_ads_macos.json", displayName: "Safari+ Blocker 1"),
-            ContentBlockerTargetInfo(slot: 2, platform: .macOS, bundleIdentifier: "com.rtmo0.SafariPlus.Blocker-Privacy", rulesFilename: "rules_privacy_macos.json", displayName: "Safari+ Blocker 2"),
-            ContentBlockerTargetInfo(slot: 3, platform: .macOS, bundleIdentifier: "com.rtmo0.SafariPlus.Blocker-Security", rulesFilename: "rules_security_annoyances_macos.json", displayName: "Safari+ Blocker 3"),
-            ContentBlockerTargetInfo(slot: 4, platform: .macOS, bundleIdentifier: "com.rtmo0.SafariPlus.Blocker-Foreign", rulesFilename: "rules_foreign_experimental_macos.json", displayName: "Safari+ Blocker 4"),
-            ContentBlockerTargetInfo(slot: 5, platform: .macOS, bundleIdentifier: "com.rtmo0.SafariPlus.Blocker-Custom", rulesFilename: "rules_custom_macos.json", displayName: "Safari+ Blocker 5")
+            ContentBlockerTargetInfo(slot: 1, platform: .macOS, bundleIdentifier: "com.rtmo0.SafariPlus.Blocker-Ads", rulesFilename: "rules_ads_macos.json", displayName: "Safari+ Blocker")
         ]
     }
     
