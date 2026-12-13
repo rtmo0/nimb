@@ -242,7 +242,7 @@ function check(name, cond, detail = '') {
   );
 }
 
-// 5. CodeMirror & ZapperViewController polish
+// 5. CodeMirror polish
 {
   const cm = read('SafariPlus/Resources/CodeMirror/codemirror.html');
   check(
@@ -257,15 +257,6 @@ function check(name, cond, detail = '') {
     'CodeMirror uses non-sticky gutters so transparent line numbers do not overlap scrolled text',
     cmSource.includes('gutters({ fixed: false })') && cmBundle.includes('fixed:!1'),
     'Keep gutters({ fixed: false }) in scripts/codemirror-build/editor.js and rebuild codemirror.bundle.js',
-  );
-
-  const zapperVC = read('Safari+ Zapper (iOS)/ZapperViewController.swift');
-  check(
-    'ZapperViewController guards duplicate alerts and avoids dark-mode white flash',
-    zapperVC.includes('presentedViewController == nil')
-      && zapperVC.includes('isOpaque = false')
-      && zapperVC.includes('estimatedProgress'),
-    'Guard showUnavailable, set webView.isOpaque = false, and show loading progress in ZapperViewController.swift',
   );
 }
 
@@ -287,11 +278,6 @@ function check(name, cond, detail = '') {
 
   const basicFilters = read('SafariPlus/BasicFiltersView.swift');
   const basicExtras = read('SafariPlus/BasicExtrasView.swift');
-  check(
-    'BasicFiltersView syncs offscreen List row height for hero transitions',
-    basicFilters.includes('ListRowHeightSync(invalidationKey: heroRowLayoutKey, isVisible: isHeroVisible)'),
-    'Attach ListRowHeightSync to the iOS Hero List row so scrolling back up after an offscreen status change never clips the medallion',
-  );
   check(
     'Basic Filters and Extras use "Other" instead of "Also on"',
     !basicFilters.includes('Text("Also on")')
@@ -398,11 +384,6 @@ function check(name, cond, detail = '') {
   const macList = read('SafariPlus/MacReorderableList.swift');
   const contentView = read('SafariPlus/ContentView.swift');
   const userScripts = read('SafariPlus/UserScriptManagerView.swift');
-  check(
-    'RuleCapacityPopoverView spans full sheet width on iOS so X stays in the top-right corner in landscape',
-    contentView.includes('.frame(idealWidth: 560, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)'),
-    'Keep capacitySheetContent full-width so capacityColumn overlay puts SheetDoneButton in the sheet corner in landscape',
-  );
   check(
     'Filters and Userscripts context menus use the same Fallbacks icon',
     contentView.includes('Label("Fallbacks", systemImage: "point.topleft.down.curvedto.point.bottomright.up")')

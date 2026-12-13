@@ -57,11 +57,6 @@ actor ConcurrentLogManager {
     static let shared = ConcurrentLogManager()
     func operation(_ event: String, fields: [String: String]) {}
 }
-@MainActor final class CloudSyncManager {
-    static let shared = CloudSyncManager()
-    var clearedURLs: [String] = []
-    func clearDeletedCustomListURL(_ url: String) { clearedURLs.append(url) }
-}
 @MainActor final class ProtobufDataManager {
     static let shared = ProtobufDataManager()
     var lastError: Error?
@@ -330,7 +325,6 @@ enum AppAppearance: String {
             precondition(manager.filterLists.count == (content == nil ? 0 : 1))
             if let filter = manager.filterLists.first {
                 precondition(filter.url.absoluteString == url && !filter.isSelected)
-                precondition(CloudSyncManager.shared.clearedURLs.contains(url))
                 precondition(try! String(contentsOf: FilterListLoader().localFileURL(for: filter)!, encoding: .utf8) == content)
             }
         }
@@ -374,14 +368,13 @@ enum AppAppearance: String {
         precondition(ProtobufDataManager.shared.zapperDisabled["disabled-only.example"] == true)
 
         // Caller-level persistence failure must roll back transaction-owned inline
-        // bytes, restore unchanged in-memory metadata, and leave Cloud tombstones alone.
+        // bytes and restore unchanged in-memory metadata.
         let persistenceFailureManager = AppFilterManager()
         persistenceFailureManager.filterLists = [original]
         try "||persist-original.example^".write(to: file, atomically: true, encoding: .utf8)
         persistenceFailureManager.saveFilterListsResult = false
         let persistenceError = NSError(domain: "BackupPersistenceTest", code: 77)
         persistenceFailureManager.dataManager.lastError = persistenceError
-        CloudSyncManager.shared.clearedURLs.removeAll()
         do {
             try await BackupManager.restoreBackup(decoded, filterManager: persistenceFailureManager)
             fatalError("metadata persistence failure must abort backup restore")
@@ -393,8 +386,6 @@ enum AppAppearance: String {
         let contentAfterPersistenceFailure = try String(contentsOf: file, encoding: .utf8)
         precondition(contentAfterPersistenceFailure == "||persist-original.example^")
         precondition(persistenceFailureManager.filterLists == [original])
-        precondition(CloudSyncManager.shared.clearedURLs.isEmpty,
-                     "failed metadata persistence must not clear deletion tombstones")
 
         // If another MainActor edit lands while persistence is awaited, failure must
         // not replace that newer in-memory state with the pre-restore snapshot.
@@ -416,17 +407,14 @@ enum AppAppearance: String {
         persistenceFailureManager.saveFilterListsResult = true
 
         // Successful persistence must still respect a newer in-memory deletion that
-        // lands while the save is awaited; do not clear that filter's deletion marker.
+        // lands while the save is awaited.
         let successfulConcurrentDeleteManager = AppFilterManager()
         successfulConcurrentDeleteManager.filterLists = [original]
         successfulConcurrentDeleteManager.saveFilterListsHook = {
             successfulConcurrentDeleteManager.filterLists = []
         }
-        CloudSyncManager.shared.clearedURLs.removeAll()
         try await BackupManager.restoreBackup(decoded, filterManager: successfulConcurrentDeleteManager)
         precondition(successfulConcurrentDeleteManager.filterLists.isEmpty)
-        precondition(CloudSyncManager.shared.clearedURLs.isEmpty,
-                     "post-save tombstone clearing must use current membership after concurrent deletion")
 
         let fresh = AppFilterManager()
         try await BackupManager.restoreBackup(decoded, filterManager: fresh)

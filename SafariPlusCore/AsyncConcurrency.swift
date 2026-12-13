@@ -1,33 +1,5 @@
 import Foundation
 
-public enum CloudSyncUploadAction: Equatable {
-    case startNow(String)
-    case deferUntilIdle
-}
-
-public struct CloudSyncUploadCoordinator {
-    private var deferredTrigger: String?
-
-    public init() {}
-
-    public mutating func actionForUploadRequest(
-        trigger: String,
-        isSyncing: Bool
-    ) -> CloudSyncUploadAction {
-        guard isSyncing else {
-            return .startNow(trigger)
-        }
-
-        deferredTrigger = trigger
-        return .deferUntilIdle
-    }
-
-    public mutating func takeDeferredTrigger() -> String? {
-        defer { deferredTrigger = nil }
-        return deferredTrigger
-    }
-}
-
 /// Runs an async operation on each item with bounded concurrency, calling `onResult`
 /// for each completed result in completion order. Platform-aware default concurrency.
 public func boundedConcurrentForEach<Item: Sendable, Result: Sendable>(

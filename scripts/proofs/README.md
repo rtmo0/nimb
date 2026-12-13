@@ -23,10 +23,10 @@ temporary directories. Failures print the complete input trace. No fixture can
 substitute a Swift policy.
 
 The covered policies are menu action access, refresh scheduling, filter selection
-rebasing, cloud tombstone reconciliation, local script identity decisions, remote filter
-metadata, import metadata review, and user script frame authorization.
-Stateful laws cover deferred uploads and per-key revision acknowledgment, along
-with the apply phase rail under out-of-order reports and failure/completion events.
+rebasing, remote filter metadata, import metadata review, and user script frame
+authorization.
+Stateful laws cover per-key revision acknowledgment, along with the apply phase
+rail under out-of-order reports and failure/completion events.
 The info popover state machine covers click, selection, and dismissal sequences, with
 each token's anchor visibility as an input.
 The swipe-back gesture state machine covers macOS scroll-axis locking, momentum

@@ -33,23 +33,7 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
     let results = requests.enumerated().map { index, request -> Any in
       let suite = request["suite"] as! String
       let values = request["values"] as? [Values] ?? []
-      let url = "https://example.com/item"
-      func urls(_ e: Values, _ key: String) -> Set<String> { e.b(key) ? [url] : [] }
       switch suite {
-      case "cloudSyncSchema":
-        return values.map { e -> Values in
-          let result = CloudSyncSchemaPolicy.evaluate(
-            remoteSchemaVersion: e.b("hasSchema") ? e.n("remoteSchema") : nil,
-            remoteMinReaderSchema: e.b("hasMinReader") ? e.n("remoteMinReader") : nil,
-            maxSupported: e.n("maxSupported")
-          )
-          switch result {
-          case .compatible:
-            return ["requiresUpdate": false, "blockingVersion": 0]
-          case .requiresAppUpdate(let version):
-            return ["requiresUpdate": true, "blockingVersion": version]
-          }
-        }
       case "duplicateOverlap":
         return values.map { e -> Values in
           ["matches": FilterListDuplicates.overlaps(shared: e.n("shared"), union: e.n("union"))]
@@ -124,69 +108,6 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
             "optIn": filter.autoUpdateOptIn,
             "effective": filter.effectivelyUpdatesAutomatically(categoryEnabled: categoryEnabled),
           ]
-        }
-      case "twoSyncs":
-        // One built-in list at `current`; `old` is a moved list's address only 3.x uses, which this device leaves out.
-        let current = "https://example.com/current", old = "https://example.com/old"
-        let canonicalize = { (u: String) in u == old ? current : u }
-        let reconcile = { (_: String) in false }
-        func payload(_ named: Bool, _ selected: Bool) -> (selected: [String], known: [String]?) {
-          let address = named ? current : old
-          return (selected ? [address] : [], [address])
-        }
-        return values.map { e -> Values in
-          // A previous baseline that did not name `current` omits it (e.g. a new 4.0 list),
-          // whereas `first` / `second` remote payloads from 3.x name moved lists via `old`.
-          let previous: (selected: [String], known: [String]?) = e.b("prevNamed")
-            ? (e.b("prevSel") ? [current] : [], [current])
-            : ([], [])
-          let first = payload(e.b("named1"), e.b("sel1"))
-          let second = payload(e.b("named2"), e.b("sel2"))
-          let localStart = e.b("localStart") ? [current] : []
-          let customs1: Set<String> = e.b("custom1") ? [current] : []
-          func apply(_ local: [String], _ baseline: [String], _ remote: (selected: [String], known: [String]?),
-                     _ customs: Set<String> = []) -> Bool {
-            let (selected, known) = CloudSyncCustomFilterReconciler.remoteBuiltInSelection(
-              local: local, baseline: baseline, remote: remote.selected, remoteKnown: remote.known,
-              remoteCustomURLs: customs, canonicalize: canonicalize, olderVersionsReconcile: reconcile)
-            // As CloudSyncManager.applyRemoteFilters applies it to the list.
-            return known.contains(current) ? selected.contains(current) : local.contains(current)
-          }
-          let after1 = apply(localStart, previous.selected, first, customs1)
-          // As CloudSyncManager.applyRemotePayload saves the baseline after the first apply.
-          let base1 = CloudSyncCustomFilterReconciler.baselineSelection(
-            remote: first, previous: previous, local: (localStart, [current]), remoteCustomURLs: customs1,
-            canonicalize: canonicalize, olderVersionsReconcile: reconcile)
-          let local2 = after1 != e.b("toggled")
-          return ["result": apply(local2 ? [current] : [], base1.selected, second)]
-        }
-      case "selection", "customImport":
-        // One built-in list at `current`; `old` is an address only a 3.x device uses for it.
-        let current = "https://example.com/current", old = "https://example.com/old"
-        // Like FilterListLoader.migratedURL, which matches old addresses by list identity.
-        let oldKey = FilterListURLSupport.identityKey(for: URL(string: old)!)
-        let canonicalize = { (u: String) in URL(string: u).map(FilterListURLSupport.identityKey) == oldKey ? current : u }
-        func list(_ e: Values, _ cur: String, _ legacy: String) -> [String] {
-          (e.b(cur) ? [current] : []) + (e.b(legacy) ? [old] : [])
-        }
-        return values.map { e -> Values in
-          if suite == "customImport" {
-            // A kept copy of a purged list (PurgedFilterLists), at an address that is not a built-in's.
-            let purged = "https://example.com/malware-filter/urlhaus-filter-vivaldi-online.txt"
-            let url = e.b("builtInCurrent") ? current : e.b("builtInLegacy") ? old : e.b("purged") ? purged : "https://example.com/other"
-            // The same list under another spelling of its address.
-            let spelled = e.b("variant") ? url.replacingOccurrences(of: "example.com", with: "EXAMPLE.com").replacingOccurrences(of: "/o", with: "/%6F").replacingOccurrences(of: "/c", with: "/%63") + "/#copy" : url
-            return ["import": CloudSyncCustomFilterReconciler.isImportable(
-              spelled, builtInURLs: [current], canonicalize: canonicalize)]
-          }
-          let (selected, known) = CloudSyncCustomFilterReconciler.remoteBuiltInSelection(
-            local: e.b("local") ? [current] : [], baseline: list(e, "base", "baseLegacy"),
-            remote: list(e, "remote", "remoteLegacy"),
-            remoteKnown: e.b("knownNil") ? nil : list(e, "knownCur", "knownLegacy"),
-            remoteCustomURLs: e.b("custom") ? [current] : [], canonicalize: canonicalize,
-            olderVersionsReconcile: { $0 == current && e.b("reconciled") })
-          // As CloudSyncManager.applyRemoteFilters applies it to the list.
-          return ["selected": known.contains(current) ? selected.contains(current) : e.b("local")]
         }
       case "frame":
         return values.map { e -> Values in
@@ -301,51 +222,6 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
             "fullApply": targetOn && CosmeticFilteringPreference.requiresFullApply(enablingHost: host, compiledSites: compiled),
           ]
         }
-      case "custom", "remote":
-        return values.map { e -> Values in
-          if suite == "custom" {
-            return [
-              "upload": CloudSyncCustomFilterReconciler.deletedURLsToMergeDuringUploadReconciliation(
-                remoteDeletedURLs: urls(e, "tomb"), localCustomURLs: urls(e, "local")
-              ).contains(url),
-              "apply": CloudSyncCustomFilterReconciler.deletedURLsToMergeDuringRemoteApply(
-                remoteDeletedURLs: urls(e, "tomb"), remoteCustomURLs: urls(e, "remote"),
-                localCustomURLs: urls(e, "local")
-              ).contains(url),
-              "remove": CloudSyncCustomFilterReconciler.tombstonedURLsToDelete(
-                tombstonedURLs: urls(e, "tomb"), snapshotCustomURLs: urls(e, "existed"),
-                liveCustomURLs: urls(e, "local")
-              ).contains(url),
-              "clear": CloudSyncCustomFilterReconciler.deletedURLsToClearDuringReconciliation(
-                existingDeletedURLMarkers: e.b("tomb") ? [url: Double(e.n("deletedAt"))] : [:],
-                remoteCustomURLs: urls(e, "remote"), localCustomURLs: urls(e, "local"),
-                remoteUpdatedAt: Double(e.n("remoteAt"))
-              ).contains(url),
-            ]
-          }
-          return [
-            "upload": CloudSyncRemoteUserScriptReconciler.deletedURLsToMergeDuringUploadReconciliation(
-              remoteDeletedURLs: urls(e, "tomb"), localRemoteScriptURLs: urls(e, "local"),
-              locallyAddedURLs: urls(e, "added")
-            ).contains(url),
-            "apply": CloudSyncRemoteUserScriptReconciler.deletedURLsToMergeDuringRemoteApply(
-              remoteDeletedURLs: urls(e, "tomb"), remoteRemoteScriptURLs: urls(e, "remote"),
-              localRemoteScriptURLs: urls(e, "local"), locallyAddedURLs: urls(e, "added")
-            ).contains(url),
-            "clearUpload": CloudSyncRemoteUserScriptReconciler.deletedURLsToClearDuringUploadReconciliation(
-              existingDeletedURLs: urls(e, "tomb"), localRemoteScriptURLs: urls(e, "local"),
-              locallyAddedURLs: urls(e, "added")
-            ).contains(url),
-            "clearApply": CloudSyncRemoteUserScriptReconciler.deletedURLsToClearDuringReconciliation(
-              existingDeletedURLs: urls(e, "tomb"), remoteRemoteScriptURLs: urls(e, "remote"),
-              localRemoteScriptURLs: urls(e, "local"), locallyAddedURLs: urls(e, "added")
-            ).contains(url),
-            "keepAdd": !CloudSyncRemoteUserScriptReconciler.additionsAfterAcknowledging(
-              current: [url: String(e.n("generation"))], snapshot: [url: String(e.n("snapshot"))],
-              syncedURLs: urls(e, "synced")
-            ).isEmpty,
-          ]
-        }
       case "rebase":
         let snapshots = values.enumerated().map { i, e -> FilterList in
           var f = FilterList(
@@ -383,71 +259,6 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
             "version": f.version, "url": f.url.absoluteString,
           ]
         }
-      case "local":
-        return values.map { e -> Values in
-          let local = CloudSyncLocalUserScript(
-            name: e.b("validName") ? "Item" : "  ", content: "local", isEnabled: true,
-            localImportIdentity: e.b("identity") ? "id" : nil)
-          let remote = CloudSyncLocalUserScript(
-            name: e.b("sameName") ? local.name : "different", content: "remote", isEnabled: false,
-            localImportIdentity: e.b("remoteIdentity") ? (e.b("sameIdentity") ? "id" : "other") : nil)
-          let remoteScripts = e.b("remotePresent") ? [remote] : []
-          func names(_ k: String) -> Set<String> { e.b(k) ? ["item"] : [] }
-          func identities(_ k: String) -> Set<String> { e.b(k) ? ["id"] : [] }
-          return [
-            "matches": e.b("remotePresent")
-              && CloudSyncLocalUserScriptReconciler.matches(existing: local, remote: remote),
-            "remove": !CloudSyncLocalUserScriptReconciler.localScriptsToDeleteDuringRemoteApply(
-              localScripts: [local], remoteScripts: remoteScripts, deletedNames: names("tombName"),
-              lastSyncedNames: names("syncedName"), deletedIdentities: identities("tombIdentity"),
-              lastSyncedIdentities: identities("syncedIdentity")
-            ).isEmpty,
-            "upload": !CloudSyncLocalUserScriptReconciler.localScriptsNeverSyncedToUpload(
-              localScripts: [local], remoteScripts: remoteScripts, deletedNames: names("tombName"),
-              deletedIdentities: identities("tombIdentity"), lastSyncedNames: names("syncedName"),
-              lastSyncedIdentities: identities("syncedIdentity")
-            ).isEmpty,
-          ]
-        }
-      case "localSets":
-        return values.map { e -> [Values] in
-          let script = CloudSyncLocalUserScript(name: "Item", content: "", isEnabled: true, localImportIdentity: "item")
-          func names(_ k: String) -> Set<String> { e.b(k) ? ["item"] : [] }
-          let locals = e.b("local") ? [script] : []
-          let remotes = e.b("remote") ? [script] : []
-          return [
-            [
-              "clearUpload": CloudSyncLocalUserScriptReconciler.deletedNamesToClearDuringUploadReconciliation(
-                existingDeletedNames: names("tomb"), localNames: locals.map(\.name)
-              ).contains("item"),
-              "mergeUpload": CloudSyncLocalUserScriptReconciler.deletedNamesToMergeDuringUploadReconciliation(
-                remoteDeletedNames: names("tomb"), localNames: locals.map(\.name)
-              ).contains("item"),
-              "mergeApply": CloudSyncLocalUserScriptReconciler.deletedNamesToMergeDuringRemoteApply(
-                remoteDeletedNames: names("tomb"), remoteLocalScripts: remotes, localNames: locals.map(\.name)
-              ).contains("item"),
-              "clearApply": CloudSyncLocalUserScriptReconciler.deletedNamesToClearDuringReconciliation(
-                existingDeletedNames: names("tomb"), remoteLocalScripts: remotes, localNames: locals.map(\.name),
-                remoteDeletedNames: names("remoteTomb")
-              ).contains("item"),
-            ],
-            [
-              "clearUpload": CloudSyncLocalUserScriptReconciler.deletedIdentitiesToClearDuringUploadReconciliation(
-                existingDeletedIdentities: names("tomb"), localScripts: locals
-              ).contains("item"),
-              "mergeUpload": CloudSyncLocalUserScriptReconciler.deletedIdentitiesToMergeDuringUploadReconciliation(
-                remoteDeletedIdentities: names("tomb"), localScripts: locals
-              ).contains("item"),
-              "mergeApply": CloudSyncLocalUserScriptReconciler.deletedIdentitiesToMergeDuringRemoteApply(
-                remoteDeletedIdentities: names("tomb"), remoteLocalScripts: remotes, localScripts: locals
-              ).contains("item"),
-              "clearApply": CloudSyncLocalUserScriptReconciler.deletedIdentitiesToClearDuringReconciliation(
-                existingDeletedIdentities: names("tomb"), remoteLocalScripts: remotes, localScripts: locals,
-                remoteDeletedIdentities: names("remoteTomb")
-              ).contains("item"),
-            ],
-          ]
-        }
       case "startupPendingAction":
         let startupOrder: [UpgradeStateStore.StartupPendingAction] = [.none, .rebuild, .keepPending, .scheduleBasicAutoApply]
         return values.map { e -> Values in
@@ -481,16 +292,6 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
           }
           let cur = UpgradeStateStore.unappliedFilterChangesToken(storeURL: storeURL).flatMap(Int.init) ?? 0
           return [cur, snap.flatMap(Int.init) ?? 0]
-        }
-      case "upload":
-        var coordinator = CloudSyncUploadCoordinator()
-        return values.map { e -> [Int] in
-          if e.b("take") { return [2, coordinator.takeDeferredTrigger().flatMap(Int.init).map { $0 + 1 } ?? 0] }
-          switch coordinator.actionForUploadRequest(trigger: String(e.n("trigger")), isSyncing: e.b("syncing")) {
-          case .deferUntilIdle: return [1, 0]
-          case .startNow(let trigger): return [0, Int(trigger)! + 1]
-          @unknown default: preconditionFailure("unknown upload action")
-          }
         }
       case "revisions":
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -763,7 +564,6 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
           case .regional: return "regional"
           case .annoyances: return "annoyances"
           case .userscripts: return "userscripts"
-          case .sync: return "sync"
           case .setup: return "setup"
           }
         }
@@ -776,7 +576,7 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
           case "retreat": event = .retreat
           case "setAdvancedSelection": event = .setAdvancedOnlySelections(e.b("advSelectionIn"))
           case "updateCapabilities":
-            event = .updateCapabilities(extrasAvailable: e.b("extrasIn"), cloudKitAvailable: e.b("cloudKitIn"))
+            event = .updateCapabilities(extrasAvailable: e.b("extrasIn"))
           default:
             preconditionFailure("unknown onboardingFlow op \(op)")
           }
@@ -786,100 +586,7 @@ final class ResumeCount: @unchecked Sendable { var count = 0 }
             stepName(state.step),
             state.hasAdvancedOnlySelections ? 1 : 0,
             state.extrasAvailable ? 1 : 0,
-            state.cloudKitAvailable ? 1 : 0,
           ]
-        }
-      case "cloudSyncStatus":
-        var state = CloudSyncStatusState()
-        func parsePhase(_ s: String) -> CloudSyncStatus {
-          switch s {
-          case "working": return .working
-          case "downloading": return .downloading
-          case "uploading": return .uploading
-          case "checking": return .checking
-          default: preconditionFailure("unknown cloudSyncStatus phase \(s)")
-          }
-        }
-        func statusName(_ s: CloudSyncStatus) -> String {
-          switch s {
-          case .off: return "off"
-          case .on: return "on"
-          case .working: return "working"
-          case .downloading: return "downloading"
-          case .error: return "error"
-          case .uploading: return "uploading"
-          case .upToDate: return "upToDate"
-          case .checking: return "checking"
-          }
-        }
-        return values.map { e -> [Any] in
-          let op = e["op"] as! String
-          switch op {
-          case "begin":
-            _ = state.beginSync(phase: parsePhase(e["phase"] as! String))
-          case "phase":
-            state.setPhase(parsePhase(e["phase"] as! String))
-          case "upToDate":
-            state.markUpToDate()
-          case "error":
-            state.markError()
-          case "refresh":
-            state.refreshFromDefaults(isCloudKitAvailable: e.b("availIn"), isEnabled: e.b("enabledIn"))
-          case "finish":
-            state.finishSyncCycle()
-          default:
-            preconditionFailure("unknown cloudSyncStatus op \(op)")
-          }
-          return [
-            state.isCloudKitAvailable ? 1 : 0,
-            state.isEnabled ? 1 : 0,
-            state.isSyncing ? 1 : 0,
-            statusName(state.status),
-          ]
-        }
-      case "privacySync":
-        let rule = RegexRedirectPreference.presets[0].rule
-        return values.map { e -> [String: Bool] in
-          let local = e.b("local")
-          let base = e.b("hasBase") ? e.b("base") : nil
-          let remote = e.b("hasRemote") ? e.b("remote") : nil
-          let keep = CloudSyncPrivacyPolicy.mergeGPC(local: local, baseline: base, remote: remote)
-          let rules = CloudSyncRegexRedirectReconciler.merge(
-            local: local ? [rule] : [], baseline: base.map { $0 ? [rule] : [] },
-            remote: remote.map { $0 ? [rule] : [] })
-          precondition(rules == (keep ? [rule] : []))
-          return ["keep": keep]
-        }
-      case "regexRedirectMerge":
-        let targetID = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
-        let peerID = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
-        func ruleFor(_ ver: String, id: UUID) -> RegexRedirectPreference.Rule? {
-          switch ver {
-          case "absent": return nil
-          case "v1": return RegexRedirectPreference.Rule(id: id, pattern: "^https://v1\\.test/(.*)$", replacement: "https://dst1.test/$1")
-          case "v2": return RegexRedirectPreference.Rule(id: id, pattern: "^https://v2\\.test/(.*)$", replacement: "https://dst2.test/$1")
-          case "v3": return RegexRedirectPreference.Rule(id: id, pattern: "^https://v3\\.test/(.*)$", replacement: "https://dst3.test/$1")
-          default: preconditionFailure("unknown redirect ver \(ver)")
-          }
-        }
-        func verOf(_ rule: RegexRedirectPreference.Rule?) -> String {
-          guard let rule else { return "absent" }
-          if rule.pattern.contains("v1") { return "v1" }
-          if rule.pattern.contains("v2") { return "v2" }
-          if rule.pattern.contains("v3") { return "v3" }
-          preconditionFailure("unexpected rule pattern \(rule.pattern)")
-        }
-        return values.map { e -> [String: String] in
-          let localVer = e["local"] as! String
-          let local = ruleFor(localVer, id: targetID).map { [$0] } ?? []
-          let baseline = ruleFor(e["baseline"] as! String, id: targetID).map { [$0] } ?? []
-          var remote = ruleFor(e["remote"] as! String, id: targetID).map { [$0] } ?? []
-          if e.b("remoteHasSameDef"), let dup = ruleFor(localVer, id: peerID) {
-            remote.append(dup)
-          }
-          let merged = CloudSyncRegexRedirectReconciler.merge(local: local, baseline: baseline, remote: remote)
-          let outRule = merged.first { $0.id == targetID }
-          return ["out": verOf(outRule)]
         }
       default: preconditionFailure("unknown policy suite \(suite)")
       }

@@ -237,7 +237,7 @@ struct UserStyleCompilerSuite {
         @name Less compilation
         @preprocessor less
         @var color accent "Accent" #e91e63
-        @var text label "Label" "Safari+"
+        @var text label "Label" "SafariPlus"
         ==/UserStyle== */
         @outside: red;
         .outside-mixin() { border: 1px solid blue; }
@@ -248,7 +248,7 @@ struct UserStyleCompilerSuite {
         guard let parsed = UserStyleSupport.parsed(from: less), parsed.isCompiled else { fail("Less compile") }
         expect(!parsed.serializedConditions.contains("global"), "Less decls not global")
         let css = UserStyleSupport.effectiveCSS(forContent: less, url: "https://example.com/page") ?? ""
-        expect(css.contains("color: #e91e63") && css.contains("Safari+") && css.contains("border: 1px solid blue") && css.contains(".card .child"), "Less output")
+        expect(css.contains("color: #e91e63") && css.contains("SafariPlus") && css.contains("border: 1px solid blue") && css.contains(".card .child"), "Less output")
         expect(UserStyleSupport.effectiveCSS(forContent: less, url: "https://unrelated.invalid/") == nil, "scoped Less")
 
         let importedCSS = try! UserStyleCompiler.compile("@import url(\"https://example.com/theme.css\"); body { color: red; }", variables: [])

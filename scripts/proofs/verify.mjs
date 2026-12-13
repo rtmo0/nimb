@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync, existsSy
 import { tmpdir, homedir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { decisions, uploadRule, revisionRule, railRule, gateRule, infoRule, headlessGateRule, headlessOps, pauseRule, popupRule, swipeRule, sidecarRule, appModeSwitchRule, onboardingFlowRule, cloudSyncStatusRule, unappliedChangesTokenRule, verifyProofs } from "./policies.mjs";
+import { decisions, revisionRule, railRule, gateRule, infoRule, headlessGateRule, headlessOps, pauseRule, popupRule, swipeRule, sidecarRule, appModeSwitchRule, onboardingFlowRule, unappliedChangesTokenRule, verifyProofs } from "./policies.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   root = resolve(here, "../..");
@@ -75,10 +75,6 @@ for (const e of flags(["remote", "inline", "custom", "downloaded", "builtIn", "l
     ],
   }));
 }
-for (const e of flags(["local", "base", "baseLegacy", "remote", "remoteLegacy", "knownNil", "knownCur", "knownLegacy", "custom", "reconciled"]))
-  decision("selection", [e]);
-for (const e of flags(["builtInCurrent", "builtInLegacy", "purged", "variant"])) decision("customImport", [e]);
-for (const e of flags(["prevNamed", "prevSel", "localStart", "named1", "sel1", "custom1", "toggled", "named2", "sel2"])) decision("twoSyncs", [e]);
 for (const e of flags(["paused", "disabledOnSite", "enabled", "webURL", "noframes", "top", "matched", "excluded", "otherHost", "hostless"])) decision("frame", [e]);
 // The model's booleans become the strings FilterListRemoteMetadataPolicy.applying yields: an unchanged name or description, or the header's text.
 for (const e of flags(["custom", "userName", "titlePresent", "titleBlank", "userDescription", "descriptionPresent", "descriptionBlank", "versionPresent"]))
@@ -124,24 +120,9 @@ for (const e of flags(["present", "same", "blank"])) decision("importReview", [e
           values.push({ ...e, existing, now: 100, interval, retry });
   decision("partialSchedule", values);
 }
-{
-  const values = [];
-  for (const hasSchema of [false, true])
-    for (const remoteSchema of [6, 7, 8, 9])
-      for (const hasMinReader of [false, true])
-        for (const remoteMinReader of [6, 7, 8, 9])
-          values.push({ hasSchema, remoteSchema, hasMinReader, remoteMinReader, maxSupported: 7 });
-  decision("cloudSyncSchema", values);
-}
 for (const e of flags(["globalOn", "onlySelected", "inExcluded", "inSelected", "targetOn", "hasCompiled", "compiledAllows"])) {
   decision("cosmeticSite", [e]);
 }
-for (const e of flags(["tomb", "local", "remote", "existed"]))
-  for (const deletedAt of [0, 99, 100, 101])
-    for (const remoteAt of [0, 99, 100, 101]) decision("custom", [{ ...e, deletedAt, remoteAt }]);
-for (const e of flags(["tomb", "local", "remote", "added", "synced"]))
-  for (const generation of [0, 1, 2, Number.MAX_SAFE_INTEGER - 1])
-    for (const snapshot of [0, 1, 2, Number.MAX_SAFE_INTEGER - 1]) decision("remote", [{ ...e, generation, snapshot }]);
 for (const e of flags(["remote", "categoryEnabled", "newValue"])) decision("autoUpdateToggle", [e]);
 for (const e of flags(["remote", "exists", "globalAuto", "automatic", "optIn", "hasGlobal", "hasDownload", "hasCheck"])) {
   for (const interval of [0, 1, 100])
@@ -162,20 +143,6 @@ for (const e of flags(["remote", "exists", "globalAuto", "automatic", "optIn", "
           add("refresh", values, order);
         }
 }
-for (const e of flags([
-  "identity",
-  "remotePresent",
-  "remoteIdentity",
-  "sameIdentity",
-  "sameName",
-  "validName",
-  "tombName",
-  "syncedName",
-  "tombIdentity",
-  "syncedIdentity",
-]))
-  decision("local", [e]);
-for (const e of flags(["tomb", "local", "remote", "remoteTomb"])) decision("localSets", [e], (o) => [o, o]);
 for (const e of flags([
   "persisted",
   "oldName",
@@ -213,21 +180,6 @@ for (const e of flags([
     }),
   );
 }
-machine(
-  "upload",
-  uploadRule,
-  traces(
-    [
-      { take: true, syncing: false, trigger: 0 },
-      ...Array.from({ length: 6 }, (_, i) => ({ take: false, syncing: i >= 3, trigger: i % 3 })),
-    ],
-    4,
-  ),
-  (s) => {
-    const d = uploadRule.decode(s);
-    return [d.kind, d.value];
-  },
-);
 machine(
   "revisions",
   revisionRule,
@@ -502,7 +454,6 @@ const obInput = (op, o = {}) => ({
   op,
   advSelectionIn: false,
   extrasIn: false,
-  cloudKitIn: false,
   ...o,
 });
 const obAlphabet = [
@@ -510,13 +461,13 @@ const obAlphabet = [
   obInput("advance"),
   obInput("retreat"),
   obInput("setAdvancedSelection", { advSelectionIn: true }),
-  obInput("updateCapabilities", { extrasIn: true, cloudKitIn: true }),
-  obInput("updateCapabilities", { extrasIn: false, cloudKitIn: false }),
+  obInput("updateCapabilities", { extrasIn: true }),
+  obInput("updateCapabilities", { extrasIn: false }),
 ];
 const obDirected = [
   // P0-1 regression scenario: Choose Myself -> Next -> toggle Advanced-only -> Back -> Back -> Continue Basic -> Finish.
   [
-    obInput("updateCapabilities", { extrasIn: true, cloudKitIn: true }),
+    obInput("updateCapabilities", { extrasIn: true }),
     obInput("chooseAdvanced"),
     obInput("advance"),
     obInput("setAdvancedSelection", { advSelectionIn: true }),
@@ -533,70 +484,9 @@ machine(
   [...traces(obAlphabet, 3), ...obDirected],
   (s) => {
     const d = onboardingFlowRule.decode(s);
-    return [d.mode, d.step, d.hasAdvancedOnly ? 1 : 0, d.extrasAvailable ? 1 : 0, d.cloudKitAvailable ? 1 : 0];
+    return [d.mode, d.step, d.hasAdvancedOnly ? 1 : 0, d.extrasAvailable ? 1 : 0];
   },
 );
-
-const syncStatusInput = (op, o = {}) => ({
-  op,
-  phase: "checking",
-  availIn: true,
-  enabledIn: true,
-  ...o,
-});
-const syncStatusAlphabet = [
-  syncStatusInput("refresh", { availIn: true, enabledIn: true }),
-  syncStatusInput("refresh", { availIn: true, enabledIn: false }),
-  syncStatusInput("begin", { phase: "checking" }),
-  syncStatusInput("begin", { phase: "uploading" }),
-  syncStatusInput("phase", { phase: "downloading" }),
-  syncStatusInput("upToDate"),
-  syncStatusInput("error"),
-  syncStatusInput("finish"),
-];
-const syncStatusDirected = [
-  // Exact reproduction of the historical stuck "Syncing..." bug:
-  // upload starts -> refreshFromDefaults runs while syncing -> finishSyncCycle runs.
-  [
-    syncStatusInput("refresh", { availIn: true, enabledIn: true }),
-    syncStatusInput("begin", { phase: "uploading" }),
-    syncStatusInput("refresh", { availIn: true, enabledIn: true }),
-    syncStatusInput("finish"),
-    syncStatusInput("begin", { phase: "checking" }),
-    syncStatusInput("phase", { phase: "downloading" }),
-    syncStatusInput("upToDate"),
-    syncStatusInput("finish"),
-    syncStatusInput("begin", { phase: "checking" }),
-    syncStatusInput("finish"),
-    syncStatusInput("begin", { phase: "uploading" }),
-    syncStatusInput("refresh", { availIn: true, enabledIn: false }),
-    syncStatusInput("error"),
-    syncStatusInput("finish"),
-  ],
-];
-machine(
-  "cloudSyncStatus",
-  cloudSyncStatusRule,
-  [...traces(syncStatusAlphabet, 3), ...syncStatusDirected],
-  (s) => {
-    const d = cloudSyncStatusRule.decode(s);
-    return [d.available ? 1 : 0, d.enabled ? 1 : 0, d.syncing ? 1 : 0, d.status];
-  },
-);
-
-decision("privacySync", flags(["local", "hasBase", "base", "hasRemote", "remote"]));
-const redirectVers = ["absent", "v1", "v2", "v3"];
-const redirectMergeCases = [];
-for (const local of redirectVers) {
-  for (const baseline of redirectVers) {
-    for (const remote of redirectVers) {
-      for (const remoteHasSameDef of [false, true]) {
-        redirectMergeCases.push({ local, baseline, remote, remoteHasSameDef });
-      }
-    }
-  }
-}
-decision("regexRedirectMerge", redirectMergeCases);
 
 const startupPendingCases = [];
 for (const onboarded of [false, true]) {
@@ -636,8 +526,8 @@ try {
     const derived = join(homedir(), "Library/Developer/Xcode/DerivedData");
     const directory = readdirSync(derived).find(
       (p) =>
-        p.startsWith("Safari+-") &&
-        existsSync(join(derived, p, "Build/Products/Debug/Safari+.app")) &&
+        p.startsWith("SafariPlus-") &&
+        existsSync(join(derived, p, "Build/Products/Debug/SafariPlus.app")) &&
         existsSync(join(derived, p, "Build/Products/Debug/SafariPlusCore.framework")),
     );
     assert.ok(directory, "Set SAFARIPLUS_CORE_PRODUCTS to the signed Xcode build products");
@@ -647,11 +537,6 @@ try {
   const sources = [
     "SafariPlus/FilterListDuplicates.swift",
     "SafariPlus/ContextMenuActionAvailability.swift",
-    "SafariPlus/CloudSyncCustomFilterSync.swift",
-    "SafariPlus/CloudSyncRemoteUserScriptSync.swift",
-    "SafariPlus/CloudSyncUserScriptSync.swift",
-    "SafariPlus/CloudSyncStatusPolicy.swift",
-    "SafariPlus/CloudSyncRegexRedirectSync.swift",
     "SafariPlus/ApplyChangesViewModel.swift",
     "SafariPlus/Haptics.swift",
     "SafariPlus/InfoPresentation.swift",

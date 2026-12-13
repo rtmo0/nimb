@@ -394,7 +394,7 @@ extension AppFilterManager {
 
         await ConcurrentLogManager.shared.info(
             .filterApply, LocalizedStrings.text("Starting filter application process"),
-            metadata: ["platform": currentPlatform == .macOS ? "macOS" : "iOS"])
+            metadata: ["platform": "macOS"])
 
         if skipPreApplyUpdates {
             // Selected updates were already downloaded in the review flow. Keep those counts and

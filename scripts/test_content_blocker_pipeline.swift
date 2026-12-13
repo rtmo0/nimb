@@ -423,7 +423,7 @@ struct ContentBlockerPipelineTests {
 
     private static func testCrossTargetExceptions() throws {
         try withTempContainer("issue836") { container, group in
-            let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .iOS)
+            let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS)
             var blocker = FilterList(name: "Blocker", url: URL(string: "https://example.com/blocker.txt")!, category: .privacy, isSelected: true)
             var excepter = FilterList(name: "Excepter", url: URL(string: "https://example.com/excepter.txt")!, category: .ads, isSelected: true)
             blocker.sourceRuleCount = 500; excepter.sourceRuleCount = 5
@@ -534,7 +534,7 @@ struct ContentBlockerPipelineTests {
             "https://ads.adxcel.com/a.mp3", "https://www.spotify.com/ad-logic/a.mp3",
         ]
         try withTempContainer("spotify-fallback") { container, group in
-            let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .iOS)
+            let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS)
             var ads = FilterList(name: "Ads", url: URL(string: "https://example.com/ads.txt")!, category: .ads, isSelected: true)
             ads.sourceRuleCount = 9
             try writeFilter(ads, """
@@ -604,7 +604,7 @@ struct ContentBlockerPipelineTests {
 
     private static func testSlotOverflowAndBudgetRejection() throws {
         try withTempContainer("overflow") { container, group in
-            let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .iOS)
+            let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS)
             let counts = [400_000, 108_487, 86_027, 56_426, 28_178, 23_540, 4_862, 3_564, 3_108, 2_547, 2_408, 1_831, 403, 38, 1]
             let upgrade = counts.enumerated().map { i, count -> FilterList in
                 var f = FilterList(name: "upgrade-\(i)", url: URL(string: "https://example.com/\(i)")!, category: .ads, isSelected: true)
@@ -956,7 +956,7 @@ struct ContentBlockerPipelineTests {
         check(stopped.allSatisfy { $0.outcome == nil }, "cancelled parent task")
 
         // Reload pass timing.
-        let iosTargets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .iOS)
+        let iosTargets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS)
         @Sendable func reloadResult(skipped: Bool) -> ContentBlockerService.ReloadAttemptResult { .init(success: true, skipped: skipped, attempts: skipped ? 0 : 1, durationMs: 0) }
         let verified = await ContentBlockerReloadPolicy.reloadPass(iosTargets, groupIdentifier: "test", reload: { _ in
             try? await Task.sleep(nanoseconds: 60_000_000)

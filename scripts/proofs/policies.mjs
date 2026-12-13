@@ -144,30 +144,6 @@ decision('autoUpdateToggle', booleans('remote', 'categoryEnabled', 'newValue'),
     e => ({automatic: e.newValue.and(e.newValue.not()), optIn: e.newValue.or(e.newValue.not())}),
   ]);
 
-decision('custom', {...booleans('tomb', 'local', 'remote', 'existed'), deletedAt:nat, remoteAt:nat},
-  ({tomb,local,remote,existed,deletedAt,remoteAt}) => ({
-    upload: tomb.and(local.not()), apply: tomb.and(local.not(),remote.not()),
-    remove: tomb.and(local.not().or(existed)), clear: tomb.and(local.or(remote.and(remoteAt.gt(0),deletedAt.atMost(remoteAt)))),
-  }), m => [
-    m.law('a local re-add defeats upload tombstones', ({local}) => local, o => o.upload.not()),
-    m.law('an in-flight addition survives deletion', ({local,existed}) => local.and(existed.not()), o => o.remove.not()),
-    m.law('an older payload cannot clear a fresh tombstone', ({local,deletedAt,remoteAt}) => local.not().and(deletedAt.gt(remoteAt)), o => o.clear.not()),
-    m.law('a live remote copy defeats apply tombstones', ({remote}) => remote, o => o.apply.not()),
-  ], e => ({upload:e.local.or(e.local.not())}));
-
-decision('remote', {...booleans('tomb', 'local', 'remote', 'added', 'synced'), generation:nat, snapshot:nat},
-  ({tomb,local,remote,added,synced,generation,snapshot}) => ({
-    upload: tomb.and(local.and(added).not()), apply: tomb.and(remote.or(local.and(added)).not()),
-    clearUpload: tomb.and(local,added), clearApply: tomb.and(remote.or(local.and(added))),
-    keepAdd: synced.not().or(generation.eq(snapshot).not()),
-  }), m => [
-    m.law('mere presence cannot resurrect a deleted script', ({tomb,added}) => tomb.and(added.not()), o => o.upload),
-    m.law('a newer add generation survives acknowledgment', ({generation,snapshot}) => generation.eq(snapshot).not(), o => o.keepAdd),
-    m.law('an unsynced addition cannot be acknowledged', ({synced}) => synced.not(), o => o.keepAdd),
-    m.law('an explicit live re-add defeats deletion', ({local,added}) => local.and(added), o => o.apply.not()),
-    m.law('a synced matching generation is consumed', ({synced,generation,snapshot}) => synced.and(generation.eq(snapshot)), o => o.keepAdd.not()),
-  ], e => ({upload:e.tomb.and(e.tomb.not())}));
-
 decision('rebase', booleans('persisted','oldName','newName','oldDescription','newDescription','selected','automatic','onlySelected'),
   e => ({useName:e.persisted.and(e.newName.or(e.oldName)),
     useDescription:e.persisted.and(e.newDescription.or(e.oldDescription)),
@@ -183,85 +159,7 @@ decision('rebase', booleans('persisted','oldName','newName','oldDescription','ne
     m.law('clearing a manual description replaces its old value', ({persisted,oldDescription,newDescription}) => persisted.and(oldDescription,newDescription.not()), o => o.useDescription),
   ], e => ({useName:e.persisted.and(e.persisted.not())}));
 
-decision('local', booleans('identity','remotePresent','remoteIdentity','sameIdentity','sameName','validName','tombName','syncedName','tombIdentity','syncedIdentity'),
-  e => {
-    const matches=e.remotePresent.and(e.identity.and(e.remoteIdentity).and(e.sameIdentity).or(e.identity.and(e.remoteIdentity).not().and(e.sameName)));
-    const distinct=e.remotePresent.and(e.sameName,e.remoteIdentity);
-    const remove=e.identity.and(e.tombIdentity).or(matches.not().and(e.identity.and(e.syncedIdentity.or(distinct.not().and(e.tombName.or(e.syncedName)))).or(e.identity.not().and(e.tombName.or(e.syncedName)))));
-    const blocked=e.identity.and(e.tombIdentity.or(e.syncedIdentity)).or(e.identity.not().and(e.tombName.or(e.syncedName)));
-    return {matches,remove:e.validName.and(remove),upload:e.validName.and(matches.not(),blocked.not())};
-  }, m => [
-    m.law('distinct stable identities never match by name', e=>e.identity.and(e.remoteIdentity,e.sameIdentity.not()), o=>o.matches.not()),
-    m.law('stable tombstones prevent resurrection', e=>e.validName.and(e.identity,e.tombIdentity), o=>o.remove.and(o.upload.not())),
-    m.law('invalid names are neither uploaded nor deleted', e=>e.validName.not(), o=>o.remove.not().and(o.upload.not())),
-    m.law('never-synced stable imports ignore ambiguous name tombstones', e=>e.identity.and(e.tombIdentity.not(),e.syncedIdentity.not(),e.validName), (o,e)=>o.matches.not().implies(o.upload)),
-  ], e=>({matches:e.identity.or(e.identity.not())}));
-
-decision('localSets', booleans('tomb','local','remote','remoteTomb'),
-  ({tomb,local,remote,remoteTomb})=>({clearUpload:tomb.and(local),mergeUpload:tomb.and(local.not()),mergeApply:tomb.and(local.not(),remote.not()),clearApply:tomb.and(local.or(remote),remoteTomb.not())}), m=>[
-    m.law('remote tombstones cannot be cleared by stale live copies', e=>e.remoteTomb, o=>o.clearApply.not()),
-    m.law('local re-adds defeat merge tombstones', e=>e.local, o=>o.mergeUpload.not().and(o.mergeApply.not())),
-  ], e=>({clearApply:e.tomb.or(e.tomb.not())}));
-
-// One built-in list, at its current address here, against a remote payload:
-// the three-way merge, the payload's custom lists, and what it knows. A 3.x
-// device names some lists by an old address ("Legacy"). For those 3.x maps
-// back ("reconciled") it follows this device's choice, so the entry counts as
-// the current address; for the rest it never does, so the entry must not count.
 const iff = (a, b) => a.implies(b).and(b.implies(a));
-const selection = (e, legacyAlwaysCounts=false) => {
-  const counts = legacyAlwaysCounts ? e.reconciled.or(e.reconciled.not()) : e.reconciled;
-  const at = (cur, legacy) => cur.or(legacy.and(counts)).and(e.custom.not());
-  // Local and this device's own saved baseline canonicalize legacy 3.x addresses
-  // unconditionally; only the remote payload's legacy addresses are gated on `counts`.
-  const local = e.local.and(e.custom.not()), base = e.base.or(e.baseLegacy).and(e.custom.not()), remote = at(e.remote, e.remoteLegacy);
-  const merged = remote.and(base.and(local.not()).not()).or(local.and(base.not()));
-  const known = e.knownNil.and(merged).or(e.knownNil.not().and(at(e.knownCur, e.knownLegacy)));
-  return {selected: known.and(merged).or(known.not().and(e.local))};
-};
-const baseAt = e => e.base.or(e.baseLegacy);
-decision('selection', booleans('local','base','baseLegacy','remote','remoteLegacy','knownNil','knownCur','knownLegacy','custom','reconciled'),
-  e => selection(e), m => [
-    m.law('an old address 3.x cannot reconcile never switches a list', e => e.remote.not().and(e.knownCur.not(), e.reconciled.not()), (o,e) => iff(o.selected, e.local)),
-    m.law('a change made here since the last sync wins', e => e.custom.not().and(iff(e.local, baseAt(e)).not()), (o,e) => iff(o.selected, e.local)),
-    m.law('an unchanged list follows the remote', e => iff(e.local, baseAt(e)).and(e.custom.not(), e.knownNil.not(), e.knownCur.or(e.knownLegacy.and(e.reconciled))),
-      (o,e) => iff(o.selected, e.remote.or(e.remoteLegacy.and(e.reconciled)))),
-    m.law('a list the remote also has as custom keeps its selection', e => e.custom, (o,e) => iff(o.selected, e.local)),
-  ], e => selection(e, true));
-
-// Two syncs of one list. The first payload may not name it usably ("named1"
-// false: a 3.x payload); the baseline kept after it must still tell a change
-// made here from one made elsewhere in the second sync.
-const twoSyncs = (e, forgetful=false) => {
-  const merge = (local, base, remote) => remote.and(base.and(local.not()).not()).or(local.and(base.not()));
-  const pick = (named, value, other) => named.and(value).or(named.not().and(other));
-  // A custom list at the same address makes the first payload's entry ambiguous, so it names nothing.
-  const named1 = e.named1.and(e.custom1.not());
-  const after1 = pick(named1, merge(e.localStart.and(e.custom1.not()), e.prevNamed.and(e.prevSel, e.custom1.not()), named1.and(e.sel1)), e.localStart);
-  const base1 = forgetful ? named1.and(e.sel1) : pick(named1, e.sel1, pick(e.prevNamed, e.prevSel, e.localStart));
-  const local2 = after1.and(e.toggled.not()).or(after1.not().and(e.toggled));
-  return {result: pick(e.named2, merge(local2, base1, e.named2.and(e.sel2)), local2), local2};
-};
-decision('twoSyncs', booleans('prevNamed','prevSel','localStart','named1','sel1','custom1','toggled','named2','sel2'),
-  e => ({result: twoSyncs(e).result}), m => [
-    m.law('a change made elsewhere applies after a sync that could not name the list',
-      e => e.toggled.not().and(e.named1.not().or(e.custom1), e.named2, e.prevNamed, iff(e.localStart, e.prevSel)), (o,e) => iff(o.result, e.sel2)),
-    m.law('a change made here survives a sync that could not name the list',
-      e => e.toggled.and(e.named1.not().or(e.custom1), e.named2, e.prevNamed, iff(e.localStart, e.prevSel), iff(e.sel2, e.prevSel)),
-      (o,e) => iff(o.result, twoSyncs(e).local2)),
-  ], e => ({result: twoSyncs(e, true).result}));
-
-// CloudSyncCustomFilterReconciler.isImportable: a copy of a built-in list, or a purged list (PurgedFilterLists), is never imported.
-decision('customImport', booleans('builtInCurrent','builtInLegacy','purged','variant'),
-  ({builtInCurrent, builtInLegacy, purged}) => ({import: builtInCurrent.or(builtInLegacy).or(purged).not()}), m => [
-    m.law('a copy of a built-in list is never imported', e => e.builtInLegacy.or(e.builtInCurrent), o => o.import.not()),
-    m.law('a purged list is never imported', e => e.purged, o => o.import.not()),
-    m.law('other custom lists are imported', e => e.builtInLegacy.or(e.builtInCurrent).or(e.purged).not(), o => o.import),
-  ], [
-    e => ({import: e.builtInCurrent.not()}),
-    e => ({import: e.builtInCurrent.or(e.builtInLegacy).not()}),
-  ]);
-
 // Mirrors UserScriptFrameAuthorization.allows: unpaused, not disabled on the site, enabled, on an http(s) URL with a host,
 // a noframes script only in the top frame, and matched but not excluded. A page on another host is unmatched
 // (otherHost); a hostless or non-http page is refused by webURL whatever the frame.
@@ -412,25 +310,6 @@ decision('cosmeticSite', booleans('globalOn','onlySelected','inExcluded','inSele
     e => ({fullApply: e.targetOn}),
   ]);
 
-// CloudSyncSchemaPolicy: refuse remote records whose minReaderSchema or schemaVersion
-// exceeds this build's maxSupported, so older clients never apply or overwrite newer schemas.
-decision('cloudSyncSchema', {hasSchema:bool, remoteSchema:nat, hasMinReader:bool, remoteMinReader:nat, maxSupported:nat},
-  ({hasSchema, remoteSchema, hasMinReader, remoteMinReader, maxSupported}) => {
-    const minBlocks = hasMinReader.and(remoteMinReader.gt(maxSupported));
-    const schemaBlocks = hasSchema.and(remoteSchema.gt(maxSupported));
-    const requiresUpdate = minBlocks.or(schemaBlocks);
-    const blockingVersion = when(minBlocks, remoteMinReader, when(schemaBlocks, remoteSchema, 0));
-    return {requiresUpdate, blockingVersion};
-  }, m => [
-    m.law('minReaderSchema above maxSupported always requires update', ({hasMinReader,remoteMinReader,maxSupported}) => hasMinReader.and(remoteMinReader.gt(maxSupported)), (o,e) => o.requiresUpdate.and(o.blockingVersion.eq(e.remoteMinReader))),
-    m.law('schemaVersion above maxSupported always requires update', ({hasSchema,remoteSchema,maxSupported}) => hasSchema.and(remoteSchema.gt(maxSupported)), o => o.requiresUpdate),
-    m.law('absent or supported versions stay compatible', ({hasSchema,remoteSchema,hasMinReader,remoteMinReader,maxSupported}) => hasMinReader.and(remoteMinReader.gt(maxSupported)).not().and(hasSchema.and(remoteSchema.gt(maxSupported)).not()), o => o.requiresUpdate.not().and(o.blockingVersion.eq(0))),
-  ], [
-    e => ({requiresUpdate: e.hasSchema.and(e.remoteSchema.gt(e.maxSupported))}),
-    e => ({requiresUpdate: e.hasMinReader.and(e.remoteMinReader.gt(e.maxSupported))}),
-    e => ({requiresUpdate: yes}),
-  ]);
-
 // Auto-update sidecar migration state machine:
 // ops: 0 = volatileWriteNew(val), 1 = volatileWriteOld(val), 2 = organicPbWrite, 3 = reset.
 export const sidecar = rule('auto-update sidecar migration')
@@ -472,21 +351,6 @@ const sidecarSteps = [
   sidecarRule.stepLaw('new volatile write never bumps pbVersion', (b, a) => a.pbVersion.eq(b.pbVersion), e => e.op.eq(0)),
   sidecarRule.stepLaw('organic pb write strips volatile pbVal when sidecar exists', (b, a) => b.sidecarExists.implies(a.pbVal.eq(0)), e => e.op.eq(2)),
   sidecarRule.stepLaw('old volatile write cannot overwrite sidecar value', (b, a) => b.sidecarExists.implies(a.sidecarVal.eq(b.sidecarVal)), e => e.op.eq(1)),
-];
-
-export const upload = rule('deferred uploads').inputs({take:bool,syncing:bool,trigger:nat}).state({pending:0,kind:0,value:0});
-const uploadStep = ({take,syncing,trigger,pending}) => ({
-  pending:when(take,0,when(syncing,trigger.plus(1),pending)), kind:when(take,2,when(syncing,1,0)),
-  value:when(take,pending,when(syncing,0,trigger.plus(1))),
-});
-export const uploadRule = upload.step(uploadStep);
-const uploadLaws = [
-  uploadRule.stepLaw('latest deferred request wins', ({trigger},a) => a.pending.eq(trigger.plus(1)), e => e.take.not().and(e.syncing)),
-  uploadRule.stepLaw('busy requests are deferred', (_,a) => a.kind.eq(1).and(a.value.eq(0)), e => e.take.not().and(e.syncing)),
-  uploadRule.stepLaw('taking drains the request', (_,a) => a.pending.eq(0), e => e.take),
-  uploadRule.stepLaw('taking returns the old request', ({pending},a) => a.value.eq(pending), e => e.take),
-  uploadRule.stepLaw('idle requests preserve pending work', ({pending},a) => a.pending.eq(pending), e => e.take.not().and(e.syncing.not())),
-  uploadRule.stepLaw('idle requests start their own trigger', ({trigger},a) => a.kind.eq(0).and(a.value.eq(trigger.plus(1))), e => e.take.not().and(e.syncing.not())),
 ];
 
 export const revisions = rule('revision acknowledgment').inputs({op:upTo(2),key:nat,token:nat}).maps({Current:0,Snapshot:0});
@@ -1001,31 +865,27 @@ const appModeSwitchSteps = [
 
 // Onboarding flow state machine (OnboardingFlowReducer in AppMode.swift).
 // Proves step membership in activeSteps and kills P0-1 (Advanced-only selections leaking into Basic).
-const obStep = oneOf('quickReview', 'extras', 'regional', 'annoyances', 'userscripts', 'sync', 'setup');
+const obStep = oneOf('quickReview', 'extras', 'regional', 'annoyances', 'userscripts', 'setup');
 const onboardingBase = rule('onboardingFlow')
   .inputs({
     op: oneOf('chooseAdvanced', 'advance', 'retreat', 'setAdvancedSelection', 'updateCapabilities'),
     advSelectionIn: bool,
     extrasIn: bool,
-    cloudKitIn: bool,
   })
   .state({
     mode: modeVal.from('basic'),
     step: obStep.from('quickReview'),
     hasAdvancedOnly: bool.from(false),
     extrasAvailable: bool.from(false),
-    cloudKitAvailable: bool.from(false),
   });
 
-function stepIsValid(mode, step, extrasAvailable, cloudKitAvailable) {
+function stepIsValid(mode, step, extrasAvailable) {
   const basicValid = step.is('quickReview')
     .or(step.is('extras').and(extrasAvailable))
-    .or(step.is('sync').and(cloudKitAvailable))
     .or(step.is('setup'));
   const advValid = step.is('regional')
     .or(step.is('annoyances'))
     .or(step.is('userscripts'))
-    .or(step.is('sync').and(cloudKitAvailable))
     .or(step.is('setup'));
   return when(mode.is('basic'), basicValid, advValid);
 }
@@ -1042,45 +902,24 @@ function onboardingStep(e, broken = null) {
 
   const nextBasicStep = when(
     e.step.is('quickReview'),
-    when(e.extrasAvailable, e.step.of('extras'), when(e.cloudKitAvailable, e.step.of('sync'), e.step.of('setup'))),
-    when(
-      e.step.is('extras'),
-      when(e.cloudKitAvailable, e.step.of('sync'), e.step.of('setup')),
-      e.step.of('setup'),
-    ),
+    when(e.extrasAvailable, e.step.of('extras'), e.step.of('setup')),
+    e.step.of('setup'),
   );
   const nextAdvStep = when(
     e.step.is('regional'), e.step.of('annoyances'),
-    when(
-      e.step.is('annoyances'), e.step.of('userscripts'),
-      when(
-        e.step.is('userscripts'),
-        when(e.cloudKitAvailable, e.step.of('sync'), e.step.of('setup')),
-        e.step.of('setup'),
-      ),
-    ),
+    when(e.step.is('annoyances'), e.step.of('userscripts'), e.step.of('setup')),
   );
   const prevBasicStep = when(
     e.step.is('setup'),
-    when(e.cloudKitAvailable, e.step.of('sync'), when(e.extrasAvailable, e.step.of('extras'), e.step.of('quickReview'))),
-    when(
-      e.step.is('sync'),
-      when(e.extrasAvailable, e.step.of('extras'), e.step.of('quickReview')),
-      e.step.of('quickReview'),
-    ),
+    when(e.extrasAvailable, e.step.of('extras'), e.step.of('quickReview')),
+    e.step.of('quickReview'),
   );
   const prevAdvStep = when(
-    e.step.is('setup'), when(e.cloudKitAvailable, e.step.of('sync'), e.step.of('userscripts')),
-    when(
-      e.step.is('sync'), e.step.of('userscripts'),
-      when(e.step.is('userscripts'), e.step.of('annoyances'), e.step.of('regional')),
-    ),
+    e.step.is('setup'), e.step.of('userscripts'),
+    when(e.step.is('userscripts'), e.step.of('annoyances'), e.step.of('regional')),
   );
 
-  const reconciledStep = when(
-    e.step.is('extras').and(e.extrasIn.not()), e.step.of('quickReview'),
-    when(e.step.is('sync').and(e.cloudKitIn.not()), e.step.of('setup'), e.step),
-  );
+  const reconciledStep = when(e.step.is('extras').and(e.extrasIn.not()), e.step.of('quickReview'), e.step);
 
   const mode = when(canChooseAdv, e.mode.of('advanced'), when(retreatToBasic, e.mode.of('basic'), e.mode));
   const step = when(
@@ -1101,15 +940,14 @@ function onboardingStep(e, broken = null) {
     when(isSetAdv.and(e.mode.is('advanced')), e.advSelectionIn, e.hasAdvancedOnly),
   );
   const extrasAvailable = when(isUpdateCap, e.extrasIn, e.extrasAvailable);
-  const cloudKitAvailable = when(isUpdateCap, e.cloudKitIn, e.cloudKitAvailable);
 
-  return { mode, step, hasAdvancedOnly, extrasAvailable, cloudKitAvailable };
+  return { mode, step, hasAdvancedOnly, extrasAvailable };
 }
 
 export const onboardingFlowRule = onboardingBase.step(e => onboardingStep(e));
 const onboardingFlowInvariants = [
-  onboardingFlowRule.law('current step is always in activeSteps for current mode and capabilities', ({ mode, step, extrasAvailable, cloudKitAvailable }) =>
-    stepIsValid(mode, step, extrasAvailable, cloudKitAvailable)),
+  onboardingFlowRule.law('current step is always in activeSteps for current mode and capabilities', ({ mode, step, extrasAvailable }) =>
+    stepIsValid(mode, step, extrasAvailable)),
   onboardingFlowRule.law('basic path never retains advanced-only selections', ({ mode, hasAdvancedOnly }) =>
     mode.is('basic').implies(hasAdvancedOnly.not())),
 ];
@@ -1121,164 +959,6 @@ const onboardingFlowSteps = [
     a.step.is('quickReview').not().and(b.step.is('regional').implies(a.step.is('annoyances'))),
     e => e.op.is('advance').and(e.step.is('setup').not())),
 ];
-
-// CloudSyncStatusState (SafariPlus/CloudSyncStatusPolicy.swift): finishing a sync cycle
-// must never leave an idle sync manager stuck in an in-flight status (.working, .checking,
-// .uploading, .downloading), and disabled/unavailable sync must always read .off.
-const syncStatusKind = oneOf('off', 'on', 'working', 'downloading', 'error', 'uploading', 'upToDate', 'checking');
-const syncPhaseKind = oneOf('working', 'downloading', 'uploading', 'checking');
-const syncStatusOp = oneOf('begin', 'phase', 'upToDate', 'error', 'refresh', 'finish');
-const syncIsInFlight = s => s.is('working').or(s.is('downloading'), s.is('uploading'), s.is('checking'));
-const phaseAsStatus = (s, p) => when(
-  p.is('working'), s.of('working'),
-  when(
-    p.is('downloading'), s.of('downloading'),
-    when(p.is('uploading'), s.of('uploading'), s.of('checking')),
-  ),
-);
-const cloudSyncStatusBase = rule('cloudSyncStatus')
-  .inputs({ op: syncStatusOp, phase: syncPhaseKind, availIn: bool, enabledIn: bool })
-  .state({
-    available: bool.from(false),
-    enabled: bool.from(false),
-    syncing: bool.from(false),
-    status: syncStatusKind.from('off'),
-  });
-function cloudSyncStatusStep(e, broken = null) {
-  const isBegin = e.op.is('begin');
-  const isPhase = e.op.is('phase');
-  const isUpToDate = e.op.is('upToDate');
-  const isError = e.op.is('error');
-  const isRefresh = e.op.is('refresh');
-  const isFinish = e.op.is('finish');
-
-  const available = when(isRefresh, e.availIn, e.available);
-  const enabled = when(isRefresh, e.enabledIn, e.enabled);
-  const activeBefore = e.available.and(e.enabled);
-  const activeAfterRefresh = available.and(enabled);
-
-  const canBegin = isBegin.and(activeBefore, e.syncing.not());
-  const syncing = when(canBegin, yes, when(isFinish, no, e.syncing));
-
-  const refreshStatus = when(
-    activeAfterRefresh.not(),
-    e.status.of('off'),
-    when(
-      broken === 'clobberOnRefresh' ? yes : e.syncing,
-      when(syncIsInFlight(e.status), e.status, e.status.of('working')),
-      e.status.of('on'),
-    ),
-  );
-  const finishStatus = when(
-    activeBefore.not(),
-    e.status.of('off'),
-    when(
-      broken === 'stuckWorking' ? no : syncIsInFlight(e.status),
-      e.status.of('on'),
-      e.status,
-    ),
-  );
-  const errorStatus = when(
-    broken === 'errorWhileDisabled' ? yes : activeBefore,
-    e.status.of('error'),
-    e.status.of('off'),
-  );
-  const upToDateStatus = when(activeBefore, e.status.of('upToDate'), e.status.of('off'));
-  const phaseStatus = when(activeBefore.and(e.syncing), phaseAsStatus(e.status, e.phase), e.status);
-
-  const status = when(
-    canBegin, phaseAsStatus(e.status, e.phase),
-    when(
-      isPhase, phaseStatus,
-      when(
-        isUpToDate, upToDateStatus,
-        when(
-          isError, errorStatus,
-          when(isRefresh, refreshStatus, when(isFinish, finishStatus, e.status)),
-        ),
-      ),
-    ),
-  );
-  return { available, enabled, syncing, status };
-}
-export const cloudSyncStatusRule = cloudSyncStatusBase.step(e => cloudSyncStatusStep(e));
-const cloudSyncStatusInvariants = [
-  cloudSyncStatusRule.law('idle sync never stays in an in-flight status', ({ syncing, status }) =>
-    syncing.not().implies(syncIsInFlight(status).not())),
-  cloudSyncStatusRule.law('disabled or unavailable sync always reads off', ({ available, enabled, status }) =>
-    available.and(enabled).not().implies(status.is('off'))),
-];
-const cloudSyncStatusSteps = [
-  cloudSyncStatusRule.stepLaw('finishing a sync cycle always clears syncing and settles status', (_, a) =>
-    a.syncing.not().and(syncIsInFlight(a.status).not()),
-    e => e.op.is('finish')),
-  cloudSyncStatusRule.stepLaw('marking an active sync up to date moves status to upToDate', (_, a) =>
-    a.status.is('upToDate'),
-    e => e.op.is('upToDate').and(e.available, e.enabled)),
-  cloudSyncStatusRule.stepLaw('refreshing while active and syncing keeps an in-flight status', (_, a) =>
-    syncIsInFlight(a.status),
-    e => e.op.is('refresh').and(e.availIn, e.enabledIn, e.syncing)),
-];
-
-// A single unchanged redirect and the GPC toggle share the same presence policy.
-decision('privacySync', booleans('local','hasBase','base','hasRemote','remote'),
-  e => ({keep: when(e.hasRemote.and(iff(e.local, e.hasBase.and(e.base))), e.remote, e.local)}),
-  m => [
-    m.law('a first sync preserves either enabled copy', e => e.hasBase.not().and(e.hasRemote),
-      (o,e) => iff(o.keep, e.local.or(e.remote))),
-    m.law('a missing field leaves local state alone', e => e.hasRemote.not(), (o,e) => iff(o.keep, e.local)),
-    m.law('a deletion after agreement propagates in either direction',
-      e => e.hasBase.and(e.base,e.hasRemote,e.local.and(e.remote).not()), o => o.keep.not()),
-  ], e => ({keep: e.remote}));
-
-// CloudSyncRegexRedirectReconciler (SafariPlus/CloudSyncRegexRedirectSync.swift): three-way
-// per-ID merge for RegexRedirectPreference.Rule plus preset definition deduplication.
-const redirectVer = oneOf('absent', 'v1', 'v2', 'v3');
-const sameVer = (a, b) => a.is('absent').and(b.is('absent'))
-  .or(a.is('v1').and(b.is('v1')), a.is('v2').and(b.is('v2')), a.is('v3').and(b.is('v3')));
-decision('regexRedirectMerge',
-  { local: redirectVer, baseline: redirectVer, remote: redirectVer, remoteHasSameDef: bool },
-  ({ local, baseline, remote, remoteHasSameDef }) => {
-    const isNewLocal = baseline.is('absent').and(remote.is('absent'), local.is('absent').not());
-    const resolved = when(
-      sameVer(local, remote), remote,
-      when(
-        sameVer(local, baseline), remote,
-        when(
-          sameVer(remote, baseline), local,
-          when(local.is('absent').not(), local, remote),
-        ),
-      ),
-    );
-    return {
-      out: when(isNewLocal.and(remoteHasSameDef), local.of('absent'), resolved),
-    };
-  },
-  m => [
-    m.law('unchanged local adopts remote changes and deletes',
-      e => sameVer(e.local, e.baseline),
-      (o, e) => sameVer(o.out, e.remote)),
-    m.law('unchanged remote keeps unique local edits and additions',
-      e => sameVer(e.remote, e.baseline).and(e.baseline.is('absent').and(e.remote.is('absent'), e.local.is('absent').not(), e.remoteHasSameDef).not()),
-      (o, e) => sameVer(o.out, e.local)),
-    m.law('local edit beats concurrent remote delete',
-      e => e.baseline.is('absent').not().and(e.local.is('absent').not(), sameVer(e.local, e.baseline).not(), e.remote.is('absent')),
-      (o, e) => sameVer(o.out, e.local)),
-    m.law('remote edit beats concurrent local delete',
-      e => e.baseline.is('absent').not().and(e.local.is('absent'), e.remote.is('absent').not(), sameVer(e.remote, e.baseline).not()),
-      (o, e) => sameVer(o.out, e.remote)),
-    m.law('brand-new duplicate preset addition is deduplicated',
-      e => e.baseline.is('absent').and(e.remote.is('absent'), e.local.is('absent').not(), e.remoteHasSameDef),
-      o => o.out.is('absent')),
-  ],
-  [
-    e => ({ out: e.local }),
-    e => ({ out: e.remote }),
-    e => ({ out: e.remote }),
-    e => ({ out: e.local }),
-    e => ({ out: e.local }),
-  ],
-);
 
 // UpgradeStateStore.startupPendingAction + unappliedFilterChangesToken (SafariPlusCore/SharedAutoUpdateManager.swift):
 // Preserves unapplied filter changes across relaunches (#1213) without clearing concurrent edits.
@@ -1370,11 +1050,10 @@ const unappliedTokenSteps = [
 ];
 
 export function verifyProofs() {
-  for (const [r, invariants, steps] of [[uploadRule,[],uploadLaws],[revisionRule,[],revisionLaws],[railRule,railLaws,railSteps],[gateRule,gateLaws,gateSteps],[infoRule,infoInvariants,infoSteps],[headlessGateRule,headlessInvariants,headlessSteps],[pauseRule,pauseLaws,pauseSteps],[popupRule,popupInvariants,popupSteps],[swipeRule,swipeInvariants,swipeSteps],[sidecarRule,sidecarInvariants,sidecarSteps],[appModeSwitchRule,appModeSwitchInvariants,appModeSwitchSteps],[onboardingFlowRule,onboardingFlowInvariants,onboardingFlowSteps],[cloudSyncStatusRule,cloudSyncStatusInvariants,cloudSyncStatusSteps],[unappliedChangesTokenRule,[],unappliedTokenSteps]]) {
+  for (const [r, invariants, steps] of [[revisionRule,[],revisionLaws],[railRule,railLaws,railSteps],[gateRule,gateLaws,gateSteps],[infoRule,infoInvariants,infoSteps],[headlessGateRule,headlessInvariants,headlessSteps],[pauseRule,pauseLaws,pauseSteps],[popupRule,popupInvariants,popupSteps],[swipeRule,swipeInvariants,swipeSteps],[sidecarRule,sidecarInvariants,sidecarSteps],[appModeSwitchRule,appModeSwitchInvariants,appModeSwitchSteps],[onboardingFlowRule,onboardingFlowInvariants,onboardingFlowSteps],[unappliedChangesTokenRule,[],unappliedTokenSteps]]) {
     verdict(proveSteps(r,invariants,steps,{search:false}), invariants.length + steps.length); checked(r.crossCheck(invariants,steps,{rand:draw}));
   }
   for (const [r,invariants,steps] of [
-    [upload.step(e=>({...uploadStep(e),pending:when(e.take,0,e.pending)})),[],uploadLaws],
     [revisions.step(e=>revisionStep(e,true)),[],revisionLaws],
     [rail.step(e=>railStep(e,true)),railLaws,[]],
     [gate.step(e=>gateStep(e,'claim')),gateLaws,gateSteps],
@@ -1434,12 +1113,6 @@ export function verifyProofs() {
     assert.equal(v.proven, false, `onboardingFlow ${b} mutation escaped`);
     assert.equal(v.stuck, 'sat', JSON.stringify(v));
     assert.ok(v.witness || v.run, 'onboardingFlow mutation must have counterexample evidence'); mutations++;
-  }
-  for (const b of ['stuckWorking', 'errorWhileDisabled', 'clobberOnRefresh']) {
-    const v = proveSteps(cloudSyncStatusBase.step(e => cloudSyncStatusStep(e, b)), cloudSyncStatusInvariants, cloudSyncStatusSteps, { search: false });
-    assert.equal(v.proven, false, `cloudSyncStatus ${b} mutation escaped`);
-    assert.equal(v.stuck, 'sat', JSON.stringify(v));
-    assert.ok(v.witness || v.run, 'cloudSyncStatus mutation must have counterexample evidence'); mutations++;
   }
   {
     const v = proveSteps(unappliedTokenBase.step(e => unappliedTokenStep(e, 'unconditionalClear')), [], unappliedTokenSteps, { search: false });

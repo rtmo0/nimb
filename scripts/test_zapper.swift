@@ -135,7 +135,7 @@ struct ZapperTests {
     private static func testPlanSharingAndIncrementalRebuilds() throws {
         try withTempDirSync("zapper-plan") { container in
             let group = "group.safariplus.test.zapper-plan.\(UUID().uuidString.prefix(8))"
-            let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .iOS)
+            let targets = ContentBlockerTargetManager.shared.allTargets(forPlatform: .macOS)
             guard let zapperIndex = targets.firstIndex(where: { $0.slot == 5 }) else {
                 check(false, "expected a fifth blocker for zapper rules"); return
             }

@@ -762,7 +762,6 @@ enum BackupManager {
         if !handoverIDs.isEmpty {
             filterManager.adGuardHandoverPending.formUnion(handoverIDs)
         }
-        let currentLists = filterManager.filterLists
         let keptIDs = Set(lists.map(\.id))
         for dropped in originalLists where dropped.isCustom && !keptIDs.contains(dropped.id) {
             filterManager.removeCustomFilterList(dropped)

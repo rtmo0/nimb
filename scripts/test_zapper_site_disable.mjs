@@ -190,15 +190,8 @@ function makeZapper({
       && (comb.styleText() ?? "").includes(".startup-ad") && comb.native.getRulesCalls === 0);
 }
 
-// 5. Share Sheet shim delta, pending-add delta reconciliation, stale cache yields, zapperHasRules=false skip
+// 5. Pending-add delta reconciliation, stale cache yields, zapperHasRules=false skip
 {
-  const posted = [];
-  const shim = { SAFARIPLUS_MESSAGES: {}, window: { webkit: { messageHandlers: { safariplus: { postMessage: (m) => { posted.push(m); return { ok: true, rules: [] }; } } } } } };
-  vm.createContext(shim);
-  vm.runInContext(readRepo("Safari+ Zapper (iOS)", "zapper-share-shim.js"), shim, { filename: "zapper-share-shim.js" });
-  await shim.window.browser.runtime.sendMessage({ action: "safariplus:zapper:syncRules", hostname: HOST, rules: [".kept"], added: [".kept"], removed: [".dropped"] });
-  const fwd = posted.at(-1);
-
   const pending = makeZapper({
     nativeRules: [".share-rule"],
     localStorageSeed: {
@@ -214,9 +207,8 @@ function makeZapper({
   const skippedInit = skip.native.getRulesCalls === 0 && skip.styleText() === null;
   await skip.reload(); await settle(20);
 
-  check("Share Sheet shim delta, pending delta merge, stale cache yield, and zapperHasRules=false skip+reload",
-    fwd?.action === "syncZapperRules" && JSON.stringify(fwd.added) === '[".kept"]' && JSON.stringify(fwd.removed) === '[".dropped"]'
-      && pending.native.syncCalls.length === 1 && JSON.stringify(pending.native.syncCalls[0].added) === '[".tab-rule"]'
+  check("pending delta merge, stale cache yield, and zapperHasRules=false skip+reload",
+    pending.native.syncCalls.length === 1 && JSON.stringify(pending.native.syncCalls[0].added) === '[".tab-rule"]'
       && pending.native.rules.includes(".share-rule") && pending.native.rules.includes(".tab-rule")
       && (pending.styleText() ?? "").includes(".share-rule") && pending.storage[`safariplus.zapperMeta.v1:${HOST}`]?.pendingSync === false
       && (stale.styleText() ?? "").includes(".share-rule") && !(stale.styleText() ?? "").includes(".stale-rule") && stale.native.syncCalls.length === 0

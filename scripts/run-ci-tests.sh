@@ -41,16 +41,18 @@ if [[ -z "${SAFARIPLUS_DERIVED_DATA:-}" ]]; then
     fi
   done
 fi
-: "${SAFARIPLUS_DERIVED_DATA:?Set SAFARIPLUS_DERIVED_DATA to the existing signed Xcode build directory}"
+: "${SAFARIPLUS_DERIVED_DATA:?Set SAFARIPLUS_DERIVED_DATA to the existing signed Xcode build directory (add SAFARIPLUS_UNSIGNED=1 for an unsigned one)}"
 build_args=()
 # The app scheme builds SafariPlusCore too, and catches app and extension
 # code that no longer compiles against it. CI's build jobs already compile the
-# app for macOS and iOS, so here CI builds only the framework, for one
-# architecture.
+# app, so here CI builds only the framework.
 scheme=SafariPlus
 if [[ "${CI:-}" == "true" ]]; then
   scheme=SafariPlusCore
-  build_args+=(CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES ARCHS=arm64)
+  build_args+=(CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES)
+elif [[ "${SAFARIPLUS_UNSIGNED:-}" == 1 ]]; then
+  # For a local build directory made with CODE_SIGNING_ALLOWED=NO.
+  build_args+=(CODE_SIGNING_ALLOWED=NO)
 fi
 CORE_DERIVED_DATA="$SAFARIPLUS_DERIVED_DATA"
 # Xcode resolves the WBEngine package against this XCFramework, so it must be
@@ -66,7 +68,7 @@ echo "[test] building $scheme"
   xcodebuild -project SafariPlus.xcodeproj \
     -scheme "$scheme" \
     -configuration Debug \
-    -destination 'generic/platform=macOS' \
+    -destination 'platform=macOS,arch=arm64' \
     -derivedDataPath "$CORE_DERIVED_DATA" \
     ${build_args[@]+"${build_args[@]}"} \
     build > "$TMP/core-build.log" 2>&1
@@ -194,16 +196,7 @@ step swiftc -parse-as-library \
 step env "${COMPILER_BUNDLES[@]}" "$TMP/userstyle-compiler"
 
 for test in scripts/test_*.sh; do
-  if [[ "$test" == scripts/test_apply_sheet_presentation.sh ]]; then
-    # This parameterized suite runs in the simulator job in CI.
-    if [[ -n "${SAFARIPLUS_UI_TEST_SIMULATOR:-}" ]]; then
-      queue direct bash "$test" "$SAFARIPLUS_UI_TEST_SIMULATOR"
-    else
-      echo "[test] $test runs separately; set SAFARIPLUS_UI_TEST_SIMULATOR to include it locally"
-    fi
-  else
-    queue direct bash "$test"
-  fi
+  queue direct bash "$test"
 done
 
 JOBS="${SAFARIPLUS_TEST_JOBS:-$(sysctl -n hw.ncpu)}"
