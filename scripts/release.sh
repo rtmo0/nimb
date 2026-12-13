@@ -100,7 +100,8 @@ xcodebuild \
 
 step "Verifying signature"
 codesign --verify --deep --strict "$APP"
-codesign -dv "$APP" 2>&1 | grep -q "TeamIdentifier=$TEAM_ID" || die "the app is not signed by team $TEAM_ID"
+signing_info="$(codesign -dv "$APP" 2>&1)"
+[[ "$signing_info" == *"TeamIdentifier=$TEAM_ID"* ]] || die "the app is not signed by team $TEAM_ID"
 built_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
 [[ "$built_version" == "$VERSION" ]] || die "built version is $built_version, expected $VERSION"
 
