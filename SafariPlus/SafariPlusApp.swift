@@ -149,6 +149,8 @@ struct safariPlusApp: App {
                     .keyboardShortcut("e", modifiers: [.command, .option])
                     .disabled(appMode == .basic)
                 OpenDownloadsButton()
+                Button("Assistant") { AssistantPanelController.shared.show() }
+                    .keyboardShortcut("a", modifiers: [.command, .option])
                 Button("Logs") { post(.safariPlusShowLogsRequest) }
                     .keyboardShortcut("l", modifiers: [.command, .option])
                 Button(filterManager.isBlockingPaused ? "Resume Blocking" : "Pause Blocking") {

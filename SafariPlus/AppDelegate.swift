@@ -464,6 +464,10 @@ extension AppDelegate: NSApplicationDelegate {
         if url.scheme?.lowercased() == "safariplus", url.host == "update-filters" { return }
         // Downloads asked for from Safari's popup run in the background; the
         // notification at the end is the only interruption.
+        if AssistantHandoff.isAssistantLink(url) {
+            AssistantPanelController.shared.show(AssistantHandoff.take(from: url))
+            return
+        }
         if let media = MediaDownloadLink.parse(url) {
             MediaDownloadManager.shared.enqueue(url: media.pageURL, kind: media.kind)
             return

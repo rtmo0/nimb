@@ -391,5 +391,23 @@
   },
   "popup_media_boost_unsupported": {
     "message": "Этот сайт не позволяет усилить громкость."
+  },
+  "popup_ai": {
+    "message": "ИИ-ассистент"
+  },
+  "popup_ai_placeholder": {
+    "message": "Спросите об этой странице…"
+  },
+  "popup_ai_summary": {
+    "message": "Кратко о странице"
+  },
+  "popup_ai_ask": {
+    "message": "Спросить"
+  },
+  "popup_ai_reading": {
+    "message": "Читаю страницу…"
+  },
+  "popup_ai_failed": {
+    "message": "Safari+ не смог прочитать эту страницу."
   }
 }

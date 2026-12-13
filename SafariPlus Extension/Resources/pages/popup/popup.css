@@ -997,3 +997,15 @@ button:focus-visible {
   width: 110px;
   accent-color: var(--accent);
 }
+
+.ai-ask input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0 2px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+}

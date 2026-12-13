@@ -461,6 +461,7 @@ struct SettingsView: View {
         case .protection: protectionPane
         case .websites: websitesPane
         case .media: MediaSettingsPane()
+        case .ai: AISettingsPane()
         case .updates: updatesPane
         case .backup: backupPane
         case .advanced: advancedPane

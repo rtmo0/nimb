@@ -275,7 +275,29 @@
   };
   let topFrameMessageListener = null;
   if (window.top === window && browser.runtime.onMessage && typeof browser.runtime.onMessage.addListener === 'function') {
+    // The readable text of the page for the AI assistant: the article or main
+    // region when the page marks one, else the whole body.
+    const extractPageText = () => {
+      const candidates = ['article', 'main', '[role="main"]', '#content', '.post', '.article'];
+      let root = null;
+      for (const selector of candidates) {
+        const el = document.querySelector(selector);
+        if (el && (el.innerText || '').trim().length > 500) { root = el; break; }
+      }
+      root = root || document.body;
+      const text = root ? (root.innerText || '') : '';
+      return text.replace(/\n{3,}/g, '\n\n').trim();
+    };
     topFrameMessageListener = (message, _sender, sendResponse) => {
+      if (message && message.type === 'safariplus:page:extract') {
+        const selection = typeof window.getSelection === 'function' ? String(window.getSelection() || '').trim() : '';
+        const payload = { ok: true, title: document.title || '', url: location.href, text: extractPageText(), selection };
+        if (typeof sendResponse === 'function') {
+          sendResponse(payload);
+          return true;
+        }
+        return Promise.resolve(payload);
+      }
       if (message && message.type === 'safariplus:pageSupportProbe') {
         const payload = {
           ok: true,

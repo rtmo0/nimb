@@ -296,6 +296,9 @@ public enum WebExtensionRequestHandler {
             case "downloadMedia":
                 handleDownloadMedia(message: message!, context: context)
                 return
+            case "askAI":
+                handleAskAI(message: message!, context: context)
+                return
             case "musicNowPlaying":
                 Task { reply(context, await MusicControl.nowPlaying()) }
                 return
@@ -968,6 +971,30 @@ public enum WebExtensionRequestHandler {
             "wakeAttempted": wake.attempted,
             "wakeSucceeded": wake.succeeded
         ])
+    }
+
+    /// Saves the page's text for the app and opens its assistant panel.
+    private static func handleAskAI(message: [String: Any?], context: NSExtensionContext) {
+        let url = (message["url"] as? String) ?? ""
+        guard MediaDownloadLink.isDownloadablePage(url) else {
+            reply(context, ["ok": false, "error": "This page cannot be sent to the assistant."])
+            return
+        }
+        let page = AssistantPageContext(
+            title: String(((message["title"] as? String) ?? "").prefix(500)),
+            url: url,
+            text: String(((message["text"] as? String) ?? "").prefix(AssistantHandoff.maxTextLength)),
+            selection: String(((message["selection"] as? String) ?? "").prefix(20_000)),
+            request: String(((message["request"] as? String) ?? "").prefix(4_000))
+        )
+        do {
+            let link = try AssistantHandoff.save(page)
+            NSWorkspace.shared.open(link, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                reply(context, ["ok": error == nil, "error": error.map { _ in "Could not open Safari+." }])
+            }
+        } catch {
+            reply(context, ["ok": false, "error": "Could not pass the page to Safari+."])
+        }
     }
 
     /// Hands the page to Safari+ without bringing it forward; the app queues the download.

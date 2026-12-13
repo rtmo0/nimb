@@ -406,5 +406,23 @@
   },
   "popup_media_boost_unsupported": {
     "message": "This site does not allow a volume boost."
+  },
+  "popup_ai": {
+    "message": "AI Assistant"
+  },
+  "popup_ai_placeholder": {
+    "message": "Ask about this page…"
+  },
+  "popup_ai_summary": {
+    "message": "Summarize Page"
+  },
+  "popup_ai_ask": {
+    "message": "Ask"
+  },
+  "popup_ai_reading": {
+    "message": "Reading the page…"
+  },
+  "popup_ai_failed": {
+    "message": "Safari+ could not read this page."
   }
 }

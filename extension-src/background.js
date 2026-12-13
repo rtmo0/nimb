@@ -1828,7 +1828,7 @@
     return gpcSync;
   };
   const POPUP_ALLOWED_ACTIONS = new Set([
-    "downloadMedia", "musicNowPlaying", "musicCommand", "openInMusic",
+    "downloadMedia", "askAI", "musicNowPlaying", "musicCommand", "openInMusic",
     "logExtensionDiagnostic", "syncZapperRules", "getZapperRules",
     "getPopupState", "getBlockingPausedState", "getResumeRequestStatus", "resumeBlocking", "openApp",
     "getSiteDisabledState", "setSiteDisabledState", "setSiteZapperDisabled",

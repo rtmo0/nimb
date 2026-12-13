@@ -2105,6 +2105,54 @@ function setArtwork(img, url) {
     }
 }
 
+// AI: the page's text goes to the Safari+ assistant panel, which answers with
+// the model chosen in Settings › AI. The popup closes once the panel opens.
+async function setupAISection() {
+    const section = document.getElementById('ai-section');
+    const status = document.getElementById('ai-status');
+    if (!section || !status || !(await isMacPlatform())) return;
+    const tab = await getActiveTab().catch(() => null);
+    if (!hasUsableHttpUrl(tab) || !hasTabId(tab)) return;
+    section.hidden = false;
+    const input = document.getElementById('ai-question');
+    const placeholder = t('popup_ai_placeholder', undefined, '');
+    if (input && placeholder) input.placeholder = placeholder;
+    const buttons = ['ai-summary', 'ai-ask'].map((id) => document.getElementById(id)).filter(Boolean);
+    const send = async (request) => {
+        buttons.forEach((button) => { button.disabled = true; });
+        status.hidden = false;
+        status.textContent = t('popup_ai_reading', undefined, 'Reading the page…');
+        try {
+            const page = await browser.tabs.sendMessage(tab.id, { type: 'safariplus:page:extract' }, { frameId: 0 })
+                .catch(() => null);
+            const message = {
+                action: 'askAI',
+                url: tab.url,
+                title: (page && page.title) || tab.title || '',
+                text: (page && page.text) || '',
+                selection: (page && page.selection) || '',
+                request,
+            };
+            if (!message.text && !message.selection) throw new Error('empty page');
+            const response = await sendNativeMessage(message);
+            if (!response || response.ok !== true) throw new Error((response && response.error) || 'failed');
+            window.close();
+        } catch (error) {
+            console.error('[Safari+] Assistant failed:', error);
+            status.textContent = t('popup_ai_failed', undefined, 'Safari+ could not read this page.');
+            buttons.forEach((button) => { button.disabled = false; });
+        }
+    };
+    const [summaryButton, askButton] = buttons;
+    if (summaryButton) summaryButton.addEventListener('click', () => { send(''); });
+    const ask = () => {
+        const question = input ? input.value.trim() : '';
+        send(question);
+    };
+    if (askButton) askButton.addEventListener('click', ask);
+    if (input) input.addEventListener('keydown', (event) => { if (event.key === 'Enter') ask(); });
+}
+
 async function setupMediaSection() {
     const section = document.getElementById('media-section');
     const status = document.getElementById('media-status');
@@ -3176,6 +3224,7 @@ document.addEventListener('DOMContentLoaded', () => {
     localizeStaticPopupText();
     setupListeners();
     setupMediaSection().catch((error) => console.error('[Safari+] Media section failed:', error));
+    setupAISection().catch((error) => console.error('[Safari+] AI section failed:', error));
     followActiveTab();
     loadPopup();
 });
