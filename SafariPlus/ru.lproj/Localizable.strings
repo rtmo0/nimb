@@ -1078,7 +1078,7 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Turn on Safari+ in Safari" = "Включите Safari+ в Safari";
 "Safari+ can't block anything until turned on in Safari's Extensions menu." = "Safari+ не может ничего блокировать, пока не включён.";
 "Finish turning on Safari+" = "Завершите включение Safari+";
-"One or more blockers are off; ads might get through." = "Некоторые блокировщики выключены, реклама может проходить.";
+"Safari+ Blocker is off; ads might get through." = "Safari+ Blocker выключен, реклама может проходить.";
 "Allow Safari+" = "Разрешите Safari+";
 "Extras and some ad blocking need the Safari+ extension enabled." = "Для дополнений и части блокировки требуется это расширение Safari.";
 "Protection Paused" = "Защита на паузе";
@@ -1159,7 +1159,7 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Safari+ Extension" = "Расширение Safari+";
 "Scripts & Advanced CSS" = "Скрипты и расширенный CSS";
 "No rule limit" = "Без лимита правил";
-"Safari allows 150,000 rules in each of Safari+'s 5 content blockers." = "Safari допускает по 150 000 правил в каждом из 5 блокировщиков контента Safari+.";
+"Safari allows 150,000 rules in a content blocker." = "Safari допускает 150 000 правил в одном блокировщике контента.";
 "Applied by Safari+. Not counted toward Safari's %@ limit." = "Применяется через Safari+. Не учитывается в лимите Safari (%@).";
 "Apply changes to see the exact Safari rule count." = "Примените изменения, чтобы увидеть точное число правил Safari.";
 "No lists enabled" = "Нет включённых списков";
@@ -1182,7 +1182,7 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Beta userscripts may break pages. Turn them off anytime." = "Бета-скрипты могут нарушать работу страниц. Их можно отключить в любой момент.";
 "This filter is essential protection. Disabling it may reduce blocking." = "Этот фильтр обеспечивает базовую защиту. Его отключение может снизить качество блокировки.";
 "Safari counts matching rules, not individual blocked elements. Counts include repeated requests and may be much lower than expected. Safari+ applies the same blocking rules regardless of this count." = "Safari считает сработавшие правила, а не отдельные заблокированные элементы. В счётчик попадают повторные запросы, и число может быть заметно ниже ожидаемого. Safari+ применяет те же правила блокировки независимо от этого счётчика.";
-"To use Safari+ in Private Browsing, enable Allow in Private Browsing for Safari+ and all 5 content blockers." = "Чтобы использовать Safari+ в частном доступе, включите «Разрешить в частном доступе» для Safari+ и всех 5 блокировщиков контента.";
+"To use Safari+ in Private Browsing, enable Allow in Private Browsing for Safari+ and Safari+ Blocker." = "Чтобы использовать Safari+ в частном доступе, включите «Разрешить в частном доступе» для Safari+ и Safari+ Blocker.";
 "Global Privacy Control asks websites not to sell or share personal data. Only some places require sites to honor it. It may make your browser easier to fingerprint." = "Global Privacy Control просит сайты не продавать и не передавать персональные данные. Соблюдение требуется лишь в некоторых регионах, а браузер может стать проще отслеживать по цифровому отпечатку.";
 "Choose Annoyances" = "Выбрать раздражители";
 "Choose Languages" = "Выбрать языки";
@@ -1573,3 +1573,5 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Check for a New Version of Safari+…" = "Проверить новую версию Safari+…";
 
 "Turn on Safari+ and Safari+ Blocker" = "Включите Safari+ и Safari+ Blocker";
+"Lists in the Extension" = "Списки в расширении";
+"These lists don't fit the content blocker, so Safari+ blocks with them itself. Their rules update with Safari+ updates." = "Эти списки не помещаются в блокировщик контента, поэтому по ним блокирует само расширение Safari+. Их правила обновляются вместе с Safari+.";

@@ -880,7 +880,7 @@ struct OnboardingView: View {
                                     ? .red : .secondary
                             )
 
-                            Text("To use Safari+ in Private Browsing, enable Allow in Private Browsing for Safari+ and all 5 content blockers.")
+                            Text("To use Safari+ in Private Browsing, enable Allow in Private Browsing for Safari+ and Safari+ Blocker.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

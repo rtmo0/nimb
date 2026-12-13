@@ -258,7 +258,7 @@ enum SafariHealthStatus: Equatable, Sendable {
         case .allBlockersOff:
             return NSLocalizedString("Safari+ can't block anything until turned on in Safari's Extensions menu.", comment: "Hero status subtitle: all blockers off")
         case .someBlockersOff:
-            return NSLocalizedString("One or more blockers are off; ads might get through.", comment: "Hero status subtitle: some blockers off")
+            return NSLocalizedString("Safari+ Blocker is off; ads might get through.", comment: "Hero status subtitle: the content blocker is off")
         case .scriptsExtensionOff:
             return NSLocalizedString("Extras and some ad blocking need the Safari+ extension enabled.", comment: "Hero status subtitle: scripts extension off")
         case .paused(let components):
@@ -324,7 +324,10 @@ enum SafariHealthResolver {
     static func resolve(_ input: SafariHealthInput) -> SafariHealthStatus {
         if input.hasReadExtensions && !input.isWelded {
             if !input.blockerStates.isEmpty {
-                if input.blockerStates.allSatisfy({ !$0 }) {
+                // With the Safari+ extension on, it still blocks with its own
+                // rules, so a lone blocker that is off is not "nothing works".
+                let extensionOn = input.isScriptsStateKnowable && input.scriptsEnabled == true
+                if input.blockerStates.allSatisfy({ !$0 }) && !extensionOn {
                     return .allBlockersOff
                 }
                 if input.blockerStates.contains(false) {

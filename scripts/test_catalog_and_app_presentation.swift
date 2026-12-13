@@ -693,6 +693,8 @@ struct CatalogAndAppPresentationSuite {
         }
         expect(health(blockers: [false, false, false, false, false], scripts: false, welded: false, paused: .all, limit: true, applying: true, failed: true) == .allBlockersOff
                && health(blockers: [true, false, true, true, true], scripts: false, welded: false, paused: .all) == .someBlockersOff
+               && health(blockers: [false], scripts: false, welded: false) == .allBlockersOff
+               && health(blockers: [false], scripts: true, welded: false) == .someBlockersOff
                && health(scripts: false, welded: false, paused: .all) == .scriptsExtensionOff
                && health(paused: .all, limit: true, applying: true, failed: true) == .paused(components: .all)
                && health(paused: [.filters], limit: true) == .paused(components: [.filters])

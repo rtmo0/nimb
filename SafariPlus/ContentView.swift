@@ -2391,6 +2391,12 @@ struct RuleCapacityPopoverView: View {
         filtersPaused ? 0 : (filterManager.appliedRuleCounts?.elementHiding ?? 0)
     }
 
+    /// Selected lists the extension blocks with bundled rulesets because they
+    /// do not fit the content blocker.
+    private var extensionRulesets: [(filter: FilterList, ruleset: ExtensionRulesets.Ruleset)] {
+        filtersPaused ? [] : ExtensionRulesets.split(filterManager.filterLists.filter(\.isSelected)).extension
+    }
+
     private var networkRules: Int {
         max(0, totalUsed - hidingRules)
     }
@@ -2545,7 +2551,7 @@ struct RuleCapacityPopoverView: View {
             .padding(12)
             .background(Color.groupFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            Text("Safari allows 150,000 rules in each of Safari+'s 5 content blockers.")
+            Text("Safari allows 150,000 rules in a content blocker.")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -2569,6 +2575,34 @@ struct RuleCapacityPopoverView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .padding(.leading, 16)
+                }
+
+                let rulesets = extensionRulesets
+                if !rulesets.isEmpty {
+                    Divider()
+
+                    let bundledRules = rulesets.reduce(0) { $0 + $1.ruleset.rules }
+                    VStack(alignment: .leading, spacing: 5) {
+                        ruleTypeRow(
+                            .network,
+                            title: "Lists in the Extension",
+                            count: bundledRules,
+                            limit: ExtensionRulesets.ruleBudget
+                        )
+                        RuleTypeCapacityBar(
+                            fraction: min(Double(bundledRules) / Double(ExtensionRulesets.ruleBudget), 1.0),
+                            color: FilterRulesView.color(for: .network)
+                        )
+                        .frame(height: 4)
+                        Text(rulesets.map(\.filter.name).joined(separator: ", "))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("These lists don't fit the content blocker, so Safari+ blocks with them itself. Their rules update with Safari+ updates.")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
                 Divider()

@@ -4077,15 +4077,17 @@
             preloaded: dnrEpoch === dnrVerifyEpoch ? preloadedData : null
           });
           if (rulesets) {
-            await browser.declarativeNetRequest.updateEnabledRulesets({
-              enableRulesetIds: rulesets.enable,
-              disableRulesetIds: rulesets.disable
-            });
-            // Rulesets turned off leave room the dynamic rules can use.
-            if (rulesets.disable.length) removeParamDNRInstallRerun = true;
+            try {
+              await browser.declarativeNetRequest.updateEnabledRulesets({
+                enableRulesetIds: rulesets.enable,
+                disableRulesetIds: rulesets.disable
+              });
+              // Rulesets turned off leave room the dynamic rules can use.
+              if (rulesets.disable.length) removeParamDNRInstallRerun = true;
+            } catch (error) {
+              logSupportDiagnostic({ event: "static_rulesets_update_failed", error: String(error && error.message || error) });
+            }
           }
-        } catch (error) {
-          logSupportDiagnostic({ event: "static_rulesets_update_failed", error: String(error && error.message || error) });
         } finally {
           pendingStaticRulesets = [];
         }
