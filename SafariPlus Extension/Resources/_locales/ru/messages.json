@@ -361,5 +361,35 @@
   },
   "popup_media_failed": {
     "message": "Safari+ не смог начать загрузку."
+  },
+  "popup_media_speed": {
+    "message": "Скорость"
+  },
+  "popup_media_volume": {
+    "message": "Громкость"
+  },
+  "popup_media_shortcuts": {
+    "message": "Option-. быстрее · Option-, медленнее · Option-0 обычная"
+  },
+  "popup_media_find": {
+    "message": "Найти в Apple Music"
+  },
+  "popup_media_open": {
+    "message": "Открыть"
+  },
+  "popup_media_searching": {
+    "message": "Ищу в Apple Music…"
+  },
+  "popup_media_search_in_music": {
+    "message": "Искать в «Музыке»"
+  },
+  "popup_media_search_failed": {
+    "message": "Поиск в Apple Music недоступен."
+  },
+  "popup_media_music_failed": {
+    "message": "Не удалось открыть «Музыку»."
+  },
+  "popup_media_boost_unsupported": {
+    "message": "Этот сайт не позволяет усилить громкость."
   }
 }

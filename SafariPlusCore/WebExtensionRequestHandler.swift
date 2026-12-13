@@ -296,6 +296,23 @@ public enum WebExtensionRequestHandler {
             case "downloadMedia":
                 handleDownloadMedia(message: message!, context: context)
                 return
+            case "musicNowPlaying":
+                Task { reply(context, await MusicControl.nowPlaying()) }
+                return
+            case "musicCommand":
+                guard let command = (message?["command"] as? String).flatMap(MusicControl.Command.init(name:)) else {
+                    reply(context, ["ok": false, "error": "Unknown Music command."])
+                    return
+                }
+                Task { reply(context, await MusicControl.perform(command)) }
+                return
+            case "openInMusic":
+                let link = message?["url"] as? String ?? ""
+                Task {
+                    let opened = await MusicControl.open(link)
+                    reply(context, ["ok": opened, "error": opened ? nil : "Could not open Music."])
+                }
+                return
             case "getSiteFilterLists":
                 handleGetSiteFilterLists(message: message!, context: context)
                 return

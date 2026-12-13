@@ -894,3 +894,106 @@ button:focus-visible {
     text-box: trim-both cap alphabetic;
   }
 }
+
+/* Media: Music mini-player, page speed and volume, Apple Music search. */
+.music-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.music-artwork {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: var(--fill);
+}
+
+.music-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.music-name,
+.music-artist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.music-name {
+  font-weight: 600;
+}
+
+.music-artist {
+  color: var(--subtext);
+  font-size: 12px;
+}
+
+.music-buttons {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.music-buttons .icon-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+#music-playpause .icon-pause,
+#music-playpause[data-playing="true"] .icon-play {
+  display: none;
+}
+
+#music-playpause[data-playing="true"] .icon-pause {
+  display: inline;
+}
+
+.music-open {
+  flex: 0 0 auto;
+}
+
+.music-find {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+.page-media {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+
+.stepper,
+.boost {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stepper-button {
+  width: 26px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stepper-value {
+  min-width: 42px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.boost input[type="range"] {
+  width: 110px;
+  accent-color: var(--accent);
+}

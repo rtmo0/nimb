@@ -376,5 +376,35 @@
   },
   "popup_media_failed": {
     "message": "Safari+ could not start the download."
+  },
+  "popup_media_speed": {
+    "message": "Speed"
+  },
+  "popup_media_volume": {
+    "message": "Volume"
+  },
+  "popup_media_shortcuts": {
+    "message": "Option-. faster · Option-, slower · Option-0 normal"
+  },
+  "popup_media_find": {
+    "message": "Find in Apple Music"
+  },
+  "popup_media_open": {
+    "message": "Open"
+  },
+  "popup_media_searching": {
+    "message": "Searching Apple Music…"
+  },
+  "popup_media_search_in_music": {
+    "message": "Search in Music"
+  },
+  "popup_media_search_failed": {
+    "message": "Apple Music search is unavailable."
+  },
+  "popup_media_music_failed": {
+    "message": "Could not open Music."
+  },
+  "popup_media_boost_unsupported": {
+    "message": "This site does not allow a volume boost."
   }
 }

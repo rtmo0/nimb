@@ -2055,35 +2055,241 @@ async function showYouTubeQuality(siteHost) {
     section.dataset.ready = 'true';
 }
 
-// Media downloads: the native handler wakes Safari+ in the background, which
-// downloads with yt-dlp and adds audio to Music. The popup only confirms.
+// Media: Music mini-player, Apple Music search, page speed and volume, and
+// downloads. Downloads go through the native handler, which wakes Safari+ in
+// the background to run yt-dlp; Music is driven by AppleScript in the handler.
+const MEDIA_RATE_STEP = 0.25;
+
+function formatRate(rate) {
+    const value = Math.round(Number(rate || 1) * 100) / 100;
+    return `${Number.isInteger(value) ? value.toFixed(1) : value}×`;
+}
+
+function appleMusicCountry() {
+    const region = (navigator.language || 'en-US').split('-')[1];
+    return /^[A-Za-z]{2}$/.test(region || '') ? region.toLowerCase() : 'us';
+}
+
+// "Artist - Song (Official Video) - YouTube" -> "Artist - Song"
+function cleanMediaTitle(title) {
+    let value = String(title || '');
+    value = value.replace(/^\(\d+\)\s*/, '');
+    value = value.replace(/\s*[-–—|]\s*(YouTube Music|YouTube|SoundCloud|VK|ВКонтакте|Vimeo|Яндекс Музыка)\s*$/i, '');
+    value = value.replace(/[([【][^)\]】]*(official|video|audio|lyrics?|visuali[sz]er|hd|4k|mv|m\/v|clip|клип|премьера|remaster(ed)?)[^)\]】]*[)\]】]/gi, '');
+    value = value.replace(/\s*\|\s*.*$/, '');
+    return value.replace(/["“”«»]/g, '').replace(/\s{2,}/g, ' ').trim();
+}
+
+async function searchAppleMusic(term) {
+    const country = appleMusicCountry();
+    const url = `https://itunes.apple.com/search?media=music&entity=song&limit=1&country=${country}&term=${encodeURIComponent(term)}`;
+    const response = await withTimeout(fetch(url), 6000);
+    if (!response.ok) throw new Error(`iTunes search ${response.status}`);
+    const data = await response.json();
+    return (data && Array.isArray(data.results) && data.results[0]) || null;
+}
+
+function artworkURL(result, size = 120) {
+    const raw = result && result.artworkUrl100;
+    return typeof raw === 'string' ? raw.replace(/\/\d+x\d+bb\./, `/${size}x${size}bb.`) : '';
+}
+
+function setArtwork(img, url) {
+    if (!img) return;
+    if (url) {
+        img.src = url;
+        img.hidden = false;
+    } else {
+        img.hidden = true;
+        img.removeAttribute('src');
+    }
+}
+
 async function setupMediaSection() {
     const section = document.getElementById('media-section');
     const status = document.getElementById('media-status');
-    if (!section || !status) return;
+    if (!section || !status || !(await isMacPlatform())) return;
     const tab = await getActiveTab().catch(() => null);
-    if (!hasUsableHttpUrl(tab) || !(await isMacPlatform())) return;
-    section.hidden = false;
+    const isWebPage = hasUsableHttpUrl(tab);
+    const parts = { music: false, page: false, web: isWebPage };
+    const refreshVisibility = () => {
+        section.hidden = !(parts.music || parts.page || parts.web);
+    };
+    const showStatus = (text) => {
+        status.hidden = !text;
+        status.textContent = text || '';
+    };
+
+    if (isWebPage) {
+        setupMediaDownloads(tab, showStatus);
+        setupAppleMusicSearch(tab, showStatus);
+    }
+    refreshVisibility();
+    setupMusicPlayer(showStatus, (visible) => { parts.music = visible; refreshVisibility(); });
+    if (tab && hasTabId(tab)) {
+        setupPageMediaControls(tab, showStatus, (visible) => { parts.page = visible; refreshVisibility(); });
+    }
+}
+
+function setupMediaDownloads(tab, showStatus) {
+    const row = document.getElementById('media-download-row');
+    if (!row) return;
+    row.hidden = false;
     const buttons = ['media-audio', 'media-video'].map((id) => document.getElementById(id)).filter(Boolean);
     const start = async (kind) => {
         buttons.forEach((button) => { button.disabled = true; });
-        status.hidden = false;
-        status.textContent = t('popup_media_sending', undefined, 'Sending to Safari+…');
+        showStatus(t('popup_media_sending', undefined, 'Sending to Safari+…'));
         try {
             const response = await sendNativeMessage({ action: 'downloadMedia', url: tab.url, kind });
             if (!response || response.ok !== true) throw new Error((response && response.error) || 'failed');
-            status.textContent = kind === 'audio'
+            showStatus(kind === 'audio'
                 ? t('popup_media_queued_audio', undefined, 'Downloading. The track will appear in Music.')
-                : t('popup_media_queued_video', undefined, 'Downloading to Movies › Safari+.');
+                : t('popup_media_queued_video', undefined, 'Downloading to Movies › Safari+.'));
         } catch (error) {
             console.error('[Safari+] Media download failed:', error);
-            status.textContent = t('popup_media_failed', undefined, 'Safari+ could not start the download.');
+            showStatus(t('popup_media_failed', undefined, 'Safari+ could not start the download.'));
             buttons.forEach((button) => { button.disabled = false; });
         }
     };
     const [audioButton, videoButton] = buttons;
     if (audioButton) audioButton.addEventListener('click', () => { start('audio'); });
     if (videoButton) videoButton.addEventListener('click', () => { start('video'); });
+}
+
+function setupAppleMusicSearch(tab, showStatus) {
+    const findButton = document.getElementById('music-find');
+    const match = document.getElementById('music-match');
+    const term = cleanMediaTitle(tab.title);
+    if (!findButton || !match || !term) return;
+    findButton.hidden = false;
+    let link = '';
+    const openButton = document.getElementById('music-match-open');
+    if (openButton) {
+        openButton.addEventListener('click', async () => {
+            if (!link) return;
+            const response = await sendNativeMessage({ action: 'openInMusic', url: link }).catch(() => null);
+            if (response && response.ok === true) window.close();
+            else showStatus((response && response.error) || t('popup_media_music_failed', undefined, 'Could not open Music.'));
+        });
+    }
+    findButton.addEventListener('click', async () => {
+        findButton.disabled = true;
+        showStatus(t('popup_media_searching', undefined, 'Searching Apple Music…'));
+        try {
+            const result = await searchAppleMusic(term);
+            const nameEl = document.getElementById('music-match-name');
+            const artistEl = document.getElementById('music-match-artist');
+            if (result && result.trackViewUrl) {
+                link = result.trackViewUrl;
+                nameEl.textContent = result.trackName || '';
+                artistEl.textContent = [result.artistName, result.collectionName].filter(Boolean).join(' — ');
+                setArtwork(document.getElementById('music-match-artwork'), artworkURL(result));
+                showStatus('');
+            } else {
+                // No exact song: open the search in Music instead.
+                link = `https://music.apple.com/${appleMusicCountry()}/search?term=${encodeURIComponent(term)}`;
+                nameEl.textContent = term;
+                artistEl.textContent = t('popup_media_search_in_music', undefined, 'Search in Music');
+                setArtwork(document.getElementById('music-match-artwork'), '');
+                showStatus('');
+            }
+            findButton.hidden = true;
+            match.hidden = false;
+        } catch (error) {
+            console.error('[Safari+] Apple Music search failed:', error);
+            showStatus(t('popup_media_search_failed', undefined, 'Apple Music search is unavailable.'));
+        } finally {
+            findButton.disabled = false;
+        }
+    });
+}
+
+function setupMusicPlayer(showStatus, setVisible) {
+    const player = document.getElementById('music-player');
+    if (!player) return;
+    const nameEl = document.getElementById('music-name');
+    const artistEl = document.getElementById('music-artist');
+    const artwork = document.getElementById('music-artwork');
+    const playPause = document.getElementById('music-playpause');
+    let artworkKey = '';
+    let timer = null;
+
+    const render = (info) => {
+        const playing = Boolean(info && info.ok && info.running && info.state && info.state !== 'stopped' && info.name);
+        player.hidden = !playing;
+        setVisible(playing);
+        if (!playing) return;
+        nameEl.textContent = info.name;
+        artistEl.textContent = info.artist || info.album || '';
+        playPause.dataset.playing = info.state === 'playing' ? 'true' : 'false';
+        const key = `${info.artist}|${info.name}`;
+        if (key !== artworkKey) {
+            artworkKey = key;
+            setArtwork(artwork, '');
+            searchAppleMusic(`${info.artist || ''} ${info.name}`.trim())
+                .then((result) => { if (artworkKey === key) setArtwork(artwork, artworkURL(result, 80)); })
+                .catch(() => {});
+        }
+    };
+    const poll = async () => {
+        const info = await sendNativeMessage({ action: 'musicNowPlaying' }).catch(() => null);
+        render(info);
+    };
+    const command = async (name) => {
+        const info = await sendNativeMessage({ action: 'musicCommand', command: name }).catch(() => null);
+        if (info && info.ok === false && info.error) showStatus(info.error);
+        render(info && info.ok !== false ? info : null);
+        if (!info || info.ok === false) poll();
+    };
+    document.getElementById('music-previous')?.addEventListener('click', () => command('previous'));
+    playPause?.addEventListener('click', () => command('playpause'));
+    document.getElementById('music-next')?.addEventListener('click', () => command('next'));
+
+    poll();
+    timer = setInterval(poll, 3000);
+    window.addEventListener('pagehide', () => clearInterval(timer));
+}
+
+async function setupPageMediaControls(tab, showStatus, setVisible) {
+    const panel = document.getElementById('page-media-controls');
+    if (!panel) return;
+    const rateLabel = document.getElementById('media-rate');
+    const boostRow = document.getElementById('media-boost-row');
+    const boostInput = document.getElementById('media-boost');
+    const boostLabel = document.getElementById('media-boost-value');
+    const send = (message) => browser.tabs.sendMessage(tab.id, message).catch(() => null);
+
+    const render = (state) => {
+        const hasMedia = Boolean(state && state.hasMedia);
+        panel.hidden = !hasMedia;
+        setVisible(hasMedia);
+        if (!hasMedia) return;
+        rateLabel.textContent = formatRate(state.rate);
+        boostRow.hidden = !state.canBoost;
+        const percent = Math.round((state.boost || 1) * 100);
+        boostInput.value = String(percent);
+        boostLabel.textContent = `${percent}%`;
+    };
+
+    let state = await send({ type: 'safariplus:media:get' });
+    render(state);
+    const changeRate = async (delta) => {
+        const current = state && state.rate ? state.rate : 1;
+        state = await send({ type: 'safariplus:media:setRate', rate: delta === 0 ? 1 : current + delta });
+        render(state);
+    };
+    document.getElementById('media-rate-down')?.addEventListener('click', () => changeRate(-MEDIA_RATE_STEP));
+    document.getElementById('media-rate-up')?.addEventListener('click', () => changeRate(MEDIA_RATE_STEP));
+    rateLabel?.addEventListener('click', () => changeRate(0));
+    boostInput?.addEventListener('input', () => { boostLabel.textContent = `${boostInput.value}%`; });
+    boostInput?.addEventListener('change', async () => {
+        const result = await send({ type: 'safariplus:media:setBoost', boost: Number(boostInput.value) / 100 });
+        if (result && result.ok === false) {
+            showStatus(t('popup_media_boost_unsupported', undefined, 'This site does not allow a volume boost.'));
+        }
+        state = result || state;
+        render(state);
+    });
 }
 
 function setupListeners() {

@@ -439,3 +439,174 @@
     }
   })();
 })(typeof browser === "undefined" ? undefined : browser);
+
+// Safari+ media controls: playback speed and volume boost for the video and
+// audio on a page, driven by the popup and by keyboard shortcuts:
+//   Option-.  faster    Option-,  slower    Option-0  normal speed
+// Runs in every frame; only frames that hold media answer the popup.
+(() => {
+  "use strict";
+  if (window.__safariPlusMediaControls) return;
+  window.__safariPlusMediaControls = true;
+
+  const api = typeof browser !== "undefined" ? browser : chrome;
+  const MIN_RATE = 0.25;
+  const MAX_RATE = 4;
+  const RATE_STEP = 0.25;
+  const MAX_BOOST = 4;
+
+  // The speed the user chose here; new media elements (next video, ads) get it too.
+  let chosenRate = null;
+  let boost = 1;
+  const boosted = new WeakMap(); // media element -> { context, gain }
+  let toast = null;
+  let toastTimer = null;
+
+  const mediaElements = () => Array.from(document.querySelectorAll("video, audio"));
+
+  // The element the user most likely means: playing first, then the largest on screen.
+  const primaryMedia = () => {
+    const all = mediaElements().filter((el) => el.readyState > 0 || el.currentSrc);
+    if (all.length === 0) return null;
+    const area = (el) => {
+      const rect = el.getBoundingClientRect();
+      return Math.max(0, rect.width) * Math.max(0, rect.height);
+    };
+    return all.sort((a, b) => (Number(!b.paused) - Number(!a.paused)) || (area(b) - area(a)))[0];
+  };
+
+  const clampRate = (rate) => Math.min(MAX_RATE, Math.max(MIN_RATE, Math.round(rate / RATE_STEP) * RATE_STEP));
+
+  const setRate = (rate) => {
+    chosenRate = clampRate(rate);
+    for (const el of mediaElements()) {
+      el.playbackRate = chosenRate;
+    }
+    showToast(`${formatRate(chosenRate)}×`);
+    return chosenRate;
+  };
+
+  const formatRate = (rate) => (Number.isInteger(rate) ? rate.toFixed(1) : String(rate));
+
+  // Web Audio routes a cross-origin element without CORS to silence, so the
+  // boost is offered only where the page may read the media.
+  const canBoost = (el) => {
+    if (!el) return false;
+    const src = el.currentSrc || el.src || "";
+    if (!src || src.startsWith("blob:") || src.startsWith("data:")) return true;
+    try {
+      return new URL(src, location.href).origin === location.origin || Boolean(el.crossOrigin);
+    } catch {
+      return false;
+    }
+  };
+
+  const setBoost = (value) => {
+    const el = primaryMedia();
+    if (!canBoost(el)) return { ok: false, error: "unsupported" };
+    boost = Math.min(MAX_BOOST, Math.max(1, Number(value) || 1));
+    let chain = boosted.get(el);
+    if (!chain) {
+      if (boost === 1) return { ok: true, boost };
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return { ok: false, error: "unsupported" };
+      const context = new AudioContextClass();
+      const source = context.createMediaElementSource(el);
+      const gain = context.createGain();
+      source.connect(gain).connect(context.destination);
+      chain = { context, gain };
+      boosted.set(el, chain);
+    }
+    chain.gain.gain.value = boost;
+    if (chain.context.state === "suspended") chain.context.resume().catch(() => {});
+    showToast(`${Math.round(boost * 100)}%`);
+    return { ok: true, boost };
+  };
+
+  const state = () => {
+    const el = primaryMedia();
+    if (!el) return null;
+    return {
+      hasMedia: true,
+      kind: el.tagName.toLowerCase(),
+      rate: el.playbackRate,
+      boost,
+      canBoost: canBoost(el),
+      paused: el.paused,
+      top: window === window.top,
+    };
+  };
+
+  const showToast = (text) => {
+    const el = primaryMedia();
+    if (!el || !document.body) return;
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.setAttribute("aria-live", "polite");
+      Object.assign(toast.style, {
+        position: "fixed", zIndex: "2147483647", padding: "6px 12px", borderRadius: "10px",
+        font: "600 15px -apple-system, system-ui, sans-serif", color: "#fff",
+        background: "rgba(0,0,0,0.62)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+        pointerEvents: "none", transition: "opacity 0.2s", opacity: "0",
+      });
+    }
+    // Fullscreen hides everything outside the fullscreen element.
+    const host = document.fullscreenElement || document.webkitFullscreenElement || document.body;
+    if (toast.parentNode !== host) host.appendChild(toast);
+    const rect = el.getBoundingClientRect();
+    toast.style.left = `${Math.max(8, rect.left + 16)}px`;
+    toast.style.top = `${Math.max(8, rect.top + 16)}px`;
+    toast.textContent = text;
+    toast.style.opacity = "1";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { if (toast) toast.style.opacity = "0"; }, 900);
+  };
+
+  const isEditable = (target) => {
+    if (!target || !(target instanceof Element)) return false;
+    if (target.isContentEditable) return true;
+    const tag = target.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  };
+
+  document.addEventListener("keydown", (event) => {
+    if (!event.altKey || event.metaKey || event.ctrlKey || isEditable(event.target)) return;
+    const el = primaryMedia();
+    if (!el) return;
+    let next = null;
+    if (event.code === "Period") next = el.playbackRate + RATE_STEP;
+    else if (event.code === "Comma") next = el.playbackRate - RATE_STEP;
+    else if (event.code === "Digit0") next = 1;
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setRate(next);
+  }, true);
+
+  // Players reset the rate on a new video; keep the one the user picked.
+  document.addEventListener("play", (event) => {
+    const el = event.target;
+    if (chosenRate !== null && el instanceof HTMLMediaElement && el.playbackRate !== chosenRate) {
+      el.playbackRate = chosenRate;
+    }
+  }, true);
+
+  api.runtime.onMessage.addListener((message) => {
+    if (!message || typeof message.type !== "string" || !message.type.startsWith("safariplus:media:")) return undefined;
+    // Frames without media stay silent so the frame with the player answers.
+    if (!primaryMedia()) return undefined;
+    switch (message.type) {
+      case "safariplus:media:get":
+        return Promise.resolve(state());
+      case "safariplus:media:setRate":
+        setRate(Number(message.rate) || 1);
+        return Promise.resolve(state());
+      case "safariplus:media:setBoost": {
+        const result = setBoost(message.boost);
+        return Promise.resolve({ ...state(), ...result });
+      }
+      default:
+        return undefined;
+    }
+  });
+})();

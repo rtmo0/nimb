@@ -377,7 +377,7 @@ export function makeContentHarness({
   const url = new URL(href), timers = fakeTimers ? createFakeTimers() : null;
   const messages = [], appended = [], docListeners = new Map(), winListeners = new Map();
   const replaceStateCalls = [], locationReplaceCalls = [], locationReloadCalls = [];
-  let onMessageListener = null;
+  const onMessageListeners = [];
 
   const locationObj = {
     href, hostname: url.hostname, pathname: url.pathname, search: url.search, protocol: url.protocol,
@@ -410,7 +410,7 @@ export function makeContentHarness({
     browser: {
       runtime: {
         sendMessage: (m) => { messages.push(m); return Promise.resolve(sendMessage(m, { documentObj, locationObj, messages })); },
-        onMessage: { addListener: (fn) => { onMessageListener = fn; }, removeListener() {} },
+        onMessage: { addListener: (fn) => { onMessageListeners.push(fn); }, removeListener() {} },
       },
     },
   };
@@ -421,7 +421,8 @@ export function makeContentHarness({
   return {
     sandbox, document: documentObj, location: locationObj, messages, appended, docListeners, winListeners,
     replaceStateCalls, locationReplaceCalls, locationReloadCalls, timers,
-    onMessage: (msg) => onMessageListener?.(msg),
+    // Like Safari: the first listener that answers (returns something) wins.
+    onMessage: (msg) => { for (const fn of onMessageListeners) { const r = fn(msg); if (r !== undefined) return r; } return undefined; },
     pageshow: (persisted) => { for (const fn of winListeners.get("pageshow") || []) fn({ persisted }); },
     styles: () => appended.filter((el) => el.localName === "style"),
     scripts: () => appended.filter((el) => el.localName === "script"),
