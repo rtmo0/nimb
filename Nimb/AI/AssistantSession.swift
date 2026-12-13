@@ -41,6 +41,15 @@ final class AssistantSession: ObservableObject {
             }
         }
 
+        var symbol: String {
+            switch self {
+            case .summary: "text.alignleft"
+            case .keyPoints: "list.bullet"
+            case .simpler: "lightbulb"
+            case .translate: "character.bubble"
+            }
+        }
+
         var prompt: String {
             switch self {
             case .summary:

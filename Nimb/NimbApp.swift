@@ -209,6 +209,10 @@ struct nimbApp: App {
             NotificationCenter.default.post(name: .nimbOpenSettingsRequest, object: pane)
             return
         }
+        if url.host == "assistant" {
+            AssistantPanelController.shared.show()
+            return
+        }
         if url.host == "call-assistant" {
             CallPanelController.shared.show()
             NSApp.activate()

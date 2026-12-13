@@ -27,18 +27,18 @@ final class CallPanelController: NSObject, NSWindowDelegate {
     func show() {
         let panel = panel ?? makePanel()
         self.panel = panel
-        if !panel.isVisible { position(panel) }
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
 
     private func makePanel() -> NSPanel {
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 440, height: 680),
-            styleMask: [.titled, .closable, .resizable, .utilityWindow, .fullSizeContentView],
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 680),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
         panel.title = String(localized: "Call Assistant")
+        panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isFloatingPanel = true
         panel.level = .floating
@@ -46,18 +46,21 @@ final class CallPanelController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         panel.minSize = NSSize(width: 360, height: 460)
-        panel.setFrameAutosaveName("NimbCallAssistant")
         panel.delegate = self
-        panel.contentViewController = NSHostingController(rootView: CallAssistantView(session: session))
+        let host = NSHostingController(rootView: CallAssistantView(session: session))
+        host.sizingOptions = []
+        panel.contentViewController = host
+        panel.setContentSize(NSSize(width: 420, height: 680))
+        // Where it was last, or the top right of the screen the first time.
+        // The name is set after: setting it saves the current frame at once.
+        if !panel.setFrameUsingName("NimbCallAssistant.v3"), let screen = NSScreen.main?.visibleFrame {
+            let size = panel.frame.size
+            panel.setFrameOrigin(NSPoint(x: screen.maxX - size.width - 16, y: screen.maxY - size.height - 16))
+        }
+        panel.setFrameAutosaveName("NimbCallAssistant.v3")
         return panel
     }
 
-    private func position(_ panel: NSPanel) {
-        guard panel.frameAutosaveName.isEmpty || !panel.setFrameUsingName(panel.frameAutosaveName) else { return }
-        guard let screen = NSScreen.main?.visibleFrame else { return }
-        let size = panel.frame.size
-        panel.setFrameOrigin(NSPoint(x: screen.maxX - size.width - 16, y: screen.maxY - size.height - 16))
-    }
 }
 
 struct CallAssistantView: View {
@@ -98,39 +101,56 @@ struct CallAssistantView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: 8) {
-            switch session.state {
-            case .running:
-                RecordingDot()
-                if let started = session.startedAt {
-                    TimelineView(.periodic(from: started, by: 1)) { context in
-                        Text("Transcribing · \(Self.elapsed(from: started, to: context.date))")
-                            .font(.headline)
-                            .monospacedDigit()
-                    }
-                }
-            case .preparing(let message):
-                ProgressView().controlSize(.small)
-                Text(message).foregroundStyle(.secondary)
-            case .stopping:
-                ProgressView().controlSize(.small)
-                Text("Finishing…").foregroundStyle(.secondary)
-            case .idle:
-                Image(systemName: "phone.bubble")
-                    .foregroundStyle(.secondary)
-                Text(session.hasTranscript ? "Call ended" : "Call Assistant")
-                    .font(.headline)
+        HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(session.state == .running
+                          ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.98, green: 0.36, blue: 0.33), Color(red: 0.78, green: 0.13, blue: 0.16)], startPoint: .top, endPoint: .bottom))
+                          : AnyShapeStyle(LinearGradient(colors: [Color(red: 0.30, green: 0.58, blue: 0.95), Color(red: 0.09, green: 0.29, blue: 0.70)], startPoint: .top, endPoint: .bottom)))
+                Image(systemName: session.state == .running ? "waveform" : "phone.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
             }
-            Spacer()
-            if session.state != .idle || session.hasTranscript {
-                Text(session.source.title)
+            .frame(width: 30, height: 30)
+
+            VStack(alignment: .leading, spacing: 1) {
+                switch session.state {
+                case .running:
+                    HStack(spacing: 6) {
+                        RecordingDot()
+                        if let started = session.startedAt {
+                            TimelineView(.periodic(from: started, by: 1)) { context in
+                                Text("Transcribing · \(Self.elapsed(from: started, to: context.date))")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .monospacedDigit()
+                            }
+                        }
+                    }
+                case .preparing(let message):
+                    Text(message).font(.system(size: 13, weight: .semibold))
+                case .stopping:
+                    Text("Finishing…").font(.system(size: 13, weight: .semibold))
+                case .idle:
+                    Text(session.hasTranscript ? "Call ended" : "Call Assistant")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
+            Spacer(minLength: 8)
+            if case .preparing = session.state { ProgressView().controlSize(.small) }
+            if session.state == .stopping { ProgressView().controlSize(.small) }
         }
         .padding(.horizontal, 14)
-        .padding(.top, 30)
+        .padding(.top, 4)
         .padding(.bottom, 10)
+    }
+
+    private var subtitle: String {
+        if session.state != .idle || session.hasTranscript { return session.source.title }
+        return String(localized: "Live transcript, translation and hints")
     }
 
     static func elapsed(from start: Date, to now: Date) -> String {
@@ -144,77 +164,93 @@ struct CallAssistantView: View {
 
     private var setup: some View {
         Form {
-            Picker("Their audio:", selection: $session.sourceID) {
-                ForEach(session.sources) { source in
-                    Text(source.title).tag(source.id)
-                }
-            }
-            Toggle("Transcribe my microphone too", isOn: $session.includeMicrophone)
-            Picker("Language:", selection: $session.languageID) {
-                if !session.languages.contains(where: { $0.identifier(.bcp47) == session.languageID }) {
-                    Text(Locale.current.localizedString(forIdentifier: session.languageID) ?? session.languageID)
-                        .tag(session.languageID)
-                }
-                ForEach(session.languages, id: \.self) { locale in
-                    Text(Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier)
-                        .tag(locale.identifier(.bcp47))
-                }
-            }
-            Toggle("Translate what they say", isOn: $session.translateEnabled)
-            if session.translateEnabled {
-                Picker("Into:", selection: $session.translateTo) {
-                    if !session.translationLanguages.contains(where: { $0.minimalIdentifier == session.translateTo }) {
-                        Text(Locale.current.localizedString(forIdentifier: session.translateTo) ?? session.translateTo)
-                            .tag(session.translateTo)
+            Section("Listen") {
+                Picker("App", selection: $session.sourceID) {
+                    ForEach(session.sources) { source in
+                        Text(source.title).tag(source.id)
                     }
-                    ForEach(session.translationLanguages, id: \.minimalIdentifier) { language in
-                        Text(CallAssistantSession.languageName(language)).tag(language.minimalIdentifier)
+                }
+                Toggle("My microphone too", isOn: $session.includeMicrophone)
+            }
+
+            Section("Language") {
+                LabeledContent("Spoken") {
+                    Text(spokenTitle).foregroundStyle(.secondary)
+                }
+                Toggle("Translate them", isOn: $session.translateEnabled)
+                if session.translateEnabled {
+                    Picker("Into", selection: $session.translateTo) {
+                        if !session.translationLanguages.contains(where: { $0.minimalIdentifier == session.translateTo }) {
+                            Text(Self.languageTitle(session.translateTo)).tag(session.translateTo)
+                        }
+                        ForEach(session.translationLanguages, id: \.minimalIdentifier) { language in
+                            Text(CallAssistantSession.languageName(language)).tag(language.minimalIdentifier)
+                        }
                     }
                 }
             }
-            Toggle("Hints from the model as they speak", isOn: $session.hintsEnabled)
-            Picker("Model:", selection: Binding(
-                get: { ai.assignments[.callAssistant] },
-                set: { ai.assign($0, to: .callAssistant) }
-            )) {
-                Text("Automatic").tag(AIProviderKind?.none)
-                ForEach(AIProviderKind.allCases) { kind in
-                    Text(kind.title).tag(AIProviderKind?.some(kind))
-                }
-            }
-            if let provider = ai.provider(for: .callAssistant), ai.isReady(provider) {
-                LabeledContent("Hints and the summary come from:") {
-                    Text(ai.displayName(provider)).foregroundStyle(.secondary)
-                }
-            } else {
-                HStack {
-                    Label("Sign in to ChatGPT or Claude for hints and the summary.", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.orange)
-                    Spacer()
-                    Button("AI Settings…") {
-                        SettingsRouter.shared.pane = .ai
-                        openSettings()
-                        NSApp.activate()
-                    }
-                }
-            }
-            TextField("What is the call about?", text: $session.context, prompt: Text("For example: a job interview for an iOS role"), axis: .vertical)
-                .lineLimit(1...3)
 
             Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("Let the people on the call know it is being transcribed. In many places recording or transcribing a call needs everyone’s consent.", systemImage: "hand.raised")
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Copy a Notice for the Chat") { session.copyConsentNotice() }
+                Toggle("Live hints", isOn: $session.hintsEnabled)
+                Picker("Model", selection: Binding(
+                    get: { ai.assignments[.callAssistant] },
+                    set: { ai.assign($0, to: .callAssistant) }
+                )) {
+                    Text(automaticTitle).tag(AIProviderKind?.none)
+                    ForEach(AIProviderKind.allCases) { kind in
+                        Text(ai.isReady(kind) ? ai.displayName(kind) : kind.title).tag(AIProviderKind?.some(kind))
+                    }
                 }
-                Text("Speech is turned into text and translated on this Mac; no audio is saved. Hints and the summary send the text to the model chosen above.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !(ai.provider(for: .callAssistant).map(ai.isReady) ?? false) {
+                    HStack {
+                        Label("Not signed in", systemImage: "exclamationmark.circle.fill")
+                            .foregroundStyle(.orange)
+                        Spacer()
+                        Button("Sign In…") {
+                            SettingsRouter.shared.pane = .ai
+                            openSettings()
+                            NSApp.activate()
+                        }
+                    }
+                }
+                TextField("Topic", text: $session.context, prompt: Text("e.g. a job interview for an iOS role"), axis: .vertical)
+                    .lineLimit(1...3)
+            } header: {
+                Text("AI")
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Speech stays on this Mac and no audio is saved. Tell the people on the call it is transcribed.")
+                    Button("Copy a Notice for the Chat") { session.copyConsentNotice() }
+                        .buttonStyle(.link)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// The languages are told apart on their own, so there is nothing to pick.
+    private var spokenTitle: String {
+        let names = (session.languages.isEmpty ? LiveTranscriber.callLanguageCodes : session.languages.compactMap { $0.language.languageCode?.identifier })
+            .map(Self.languageTitle)
+        return String(localized: "Detected automatically") + " · " + names.joined(separator: ", ")
+    }
+
+    private var automaticTitle: String {
+        guard let provider = ai.provider(for: .callAssistant), ai.isReady(provider) else {
+            return String(localized: "Automatic")
+        }
+        return String(localized: "Automatic (\(provider.title))")
+    }
+
+    /// "English", "Русский": the language alone, without the region.
+    static func languageTitle(_ identifier: String) -> String {
+        let locale = Locale(identifier: identifier)
+        let code = locale.language.languageCode?.identifier ?? identifier
+        let name = Locale.current.localizedString(forLanguageCode: code) ?? identifier
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 
     // MARK: Live
@@ -315,8 +351,11 @@ struct CallAssistantView: View {
                     .disabled(session.isThinking || !session.hasTranscript)
             case .idle:
                 Button { session.start() } label: {
-                    Label(session.hasTranscript ? "New Call" : "Start", systemImage: "waveform")
+                    Label(session.hasTranscript ? "New Call" : "Start Listening", systemImage: "waveform")
+                        .frame(maxWidth: session.hasTranscript ? nil : .infinity)
                 }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
                 .disabled(session.hasTranscript && session.isSummarizing)
                 if session.hasTranscript {
@@ -342,7 +381,8 @@ struct CallAssistantView: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
         }
-        .padding(10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 }
 

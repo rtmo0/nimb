@@ -21,7 +21,6 @@ final class AssistantPanelController {
         if let context { session.open(context) }
         let panel = panel ?? makePanel()
         self.panel = panel
-        if !panel.isVisible { position(panel) }
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
@@ -29,10 +28,11 @@ final class AssistantPanelController {
     private func makePanel() -> NSPanel {
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: 420, height: 640),
-            styleMask: [.titled, .closable, .resizable, .utilityWindow, .fullSizeContentView],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
         panel.title = String(localized: "Assistant")
+        panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isFloatingPanel = true
         panel.level = .floating
@@ -40,18 +40,20 @@ final class AssistantPanelController {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         panel.minSize = NSSize(width: 340, height: 420)
-        panel.setFrameAutosaveName("NimbAssistant")
-        panel.contentViewController = NSHostingController(rootView: AssistantView(session: session, store: .shared))
+        let host = NSHostingController(rootView: AssistantView(session: session, store: .shared))
+        host.sizingOptions = []
+        panel.contentViewController = host
+        panel.setContentSize(NSSize(width: 420, height: 640))
+        // Where it was last, or the top right of the screen the first time.
+        // The name is set after: setting it saves the current frame at once.
+        if !panel.setFrameUsingName("NimbAssistant.v3"), let screen = NSScreen.main?.visibleFrame {
+            let size = panel.frame.size
+            panel.setFrameOrigin(NSPoint(x: screen.maxX - size.width - 16, y: screen.maxY - size.height - 16))
+        }
+        panel.setFrameAutosaveName("NimbAssistant.v3")
         return panel
     }
 
-    /// First time: the right edge of the screen, where it covers the least of Safari.
-    private func position(_ panel: NSPanel) {
-        guard panel.frameAutosaveName.isEmpty || !panel.setFrameUsingName(panel.frameAutosaveName) else { return }
-        guard let screen = NSScreen.main?.visibleFrame else { return }
-        let size = panel.frame.size
-        panel.setFrameOrigin(NSPoint(x: screen.maxX - size.width - 16, y: screen.maxY - size.height - 16))
-    }
 }
 
 struct AssistantView: View {
@@ -63,69 +65,137 @@ struct AssistantView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
-            if session.provider == nil {
-                noProvider
-            } else {
-                conversation
+            Divider().opacity(0.6)
+            Group {
+                if session.provider == nil {
+                    noProvider
+                } else if session.page == nil {
+                    noPage
+                } else {
+                    conversation
+                }
             }
-            Divider()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             inputBar
         }
         .frame(minWidth: 340, minHeight: 420)
         .task { await store.refresh() }
     }
 
+    // MARK: Header
+
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let page = session.page {
-                Text(page.title.isEmpty ? page.url : page.title)
-                    .font(.headline)
-                    .lineLimit(2)
-                Text(URL(string: page.url)?.host ?? page.url)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("Ask about a page from the Nimb button in Safari.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+        HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.58, blue: 0.95), Color(red: 0.09, green: 0.29, blue: 0.70)], startPoint: .top, endPoint: .bottom))
+                Image(systemName: session.hasTranscript ? "play.fill" : (session.page == nil ? "sparkles" : "doc.text"))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
             }
-            HStack(spacing: 6) {
-                ForEach(AssistantSession.QuickAction.allCases) { action in
-                    Button(action.title) { session.ask(action.prompt) }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(session.page == nil || session.isResponding || session.isLoadingTranscript)
+            .frame(width: 30, height: 30)
+
+            VStack(alignment: .leading, spacing: 1) {
+                if let page = session.page {
+                    Text(page.title.isEmpty ? page.url : page.title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                    Text(URL(string: page.url)?.host ?? page.url)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else {
+                    Text("Page Assistant")
+                        .font(.system(size: 13, weight: .semibold))
                 }
-                Spacer(minLength: 0)
             }
+            Spacer(minLength: 8)
+            providerMenu
         }
         .padding(.horizontal, 14)
-        .padding(.top, 30)
+        .padding(.top, 4)
         .padding(.bottom, 10)
     }
 
-    private var noProvider: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 30, weight: .light))
-                .foregroundStyle(.secondary)
-            Text("No model is connected")
-                .font(.headline)
-            Text("Sign in to ChatGPT or Claude with your subscription in Settings › AI.")
+    private var providerMenu: some View {
+        Menu {
+            ForEach(AIProviderKind.allCases) { provider in
+                Button {
+                    session.providerKind = provider
+                } label: {
+                    if provider == session.provider {
+                        Label(store.displayName(provider), systemImage: "checkmark")
+                    } else {
+                        Text(store.displayName(provider))
+                    }
+                }
+                .disabled(!store.isReady(provider) && !store.status.isEmpty)
+            }
+            Divider()
+            Button("Clear Chat") { session.clearChat() }
+                .disabled(session.messages.isEmpty)
+            SettingsLink { Text("AI Settings…") }
+        } label: {
+            Text(session.provider.map(store.displayName) ?? String(localized: "Model"))
+                .font(.caption.weight(.medium))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .fixedSize()
+    }
+
+    // MARK: Empty states
+
+    private func emptyState(symbol: String, title: LocalizedStringKey, message: LocalizedStringKey) -> some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.58, blue: 0.95), Color(red: 0.09, green: 0.29, blue: 0.70)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 56, height: 56)
+                Image(systemName: symbol)
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(.white)
+            }
+            .padding(.bottom, 4)
+            Text(title)
+                .font(.title3.weight(.semibold))
+            Text(message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            SettingsLink { Text("Open Settings…") }
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(32)
     }
+
+    private var noPage: some View {
+        emptyState(
+            symbol: "sparkles",
+            title: "Ask about any page",
+            message: "In Safari, click the Nimb button, open the AI tab and ask about the page. The answer appears here."
+        )
+    }
+
+    private var noProvider: some View {
+        VStack(spacing: 14) {
+            emptyState(
+                symbol: "person.crop.circle.badge.plus",
+                title: "Connect a model",
+                message: "Sign in to ChatGPT or Claude with your subscription."
+            )
+            SettingsLink { Text("Open AI Settings…") }
+                .buttonStyle(.borderedProminent)
+                .padding(.top, -20)
+        }
+    }
+
+    // MARK: Conversation
 
     private var conversation: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: 14) {
                     if session.isLoadingTranscript {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
@@ -143,6 +213,9 @@ struct AssistantView: View {
                         Label("This model takes only the beginning of the page.", systemImage: "scissors")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                    }
+                    if session.messages.isEmpty {
+                        suggestions
                     }
                     ForEach(session.messages) { message in
                         MessageBubble(message: message, isStreaming: session.isResponding && message.id == session.messages.last?.id)
@@ -164,53 +237,108 @@ struct AssistantView: View {
         }
     }
 
-    private var inputBar: some View {
-        HStack(spacing: 8) {
-            Menu {
-                ForEach(AIProviderKind.allCases) { provider in
-                    Button {
-                        session.providerKind = provider
-                    } label: {
-                        if provider == session.provider {
-                            Label(store.displayName(provider), systemImage: "checkmark")
-                        } else {
-                            Text(store.displayName(provider))
-                        }
+    private var actionsDisabled: Bool {
+        session.page == nil || session.isResponding || session.isLoadingTranscript
+    }
+
+    /// The quick actions as cards, before the first question.
+    private var suggestions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Start with")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 2)
+            ForEach(AssistantSession.QuickAction.allCases) { action in
+                Button { session.ask(action.prompt) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: action.symbol)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 22)
+                        Text(action.title)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
                     }
-                    .disabled(!store.isReady(provider) && !store.status.isEmpty)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.06)))
                 }
-                Divider()
-                Button("Clear Chat") { session.clearChat() }
-                SettingsLink { Text("AI Settings…") }
-            } label: {
-                Image(systemName: "sparkles")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help(session.provider.map(store.displayName) ?? "")
-
-            TextField("Ask about this page", text: $question, axis: .vertical)
-                .textFieldStyle(.plain)
-                .lineLimit(1...5)
-                .focused($questionFocused)
-                .onSubmit(send)
-
-            if session.isResponding {
-                Button { session.stop() } label: { Image(systemName: "stop.circle.fill").font(.title2) }
-                    .buttonStyle(.plain)
-                    .help("Stop")
-            } else {
-                Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(question.isEmpty ? Color.secondary : Color.accentColor)
-                    .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .keyboardShortcut(.return, modifiers: .command)
+                .buttonStyle(.plain)
+                .disabled(actionsDisabled)
             }
         }
-        .padding(10)
+        .padding(.top, 4)
+    }
+
+    /// The quick actions as a row of chips, once the chat has started.
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(AssistantSession.QuickAction.allCases) { action in
+                    Button { session.ask(action.prompt) } label: {
+                        Label(action.title, systemImage: action.symbol)
+                            .font(.caption)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Color.primary.opacity(0.07)))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(actionsDisabled)
+                }
+            }
+            .padding(.horizontal, 14)
+        }
+    }
+
+    // MARK: Input
+
+    private var inputBar: some View {
+        VStack(spacing: 8) {
+            if session.page != nil, !session.messages.isEmpty {
+                chips
+            }
+            HStack(alignment: .bottom, spacing: 6) {
+                TextField(session.page == nil ? "Open a page from Safari first" : "Ask about this page", text: $question, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .lineLimit(1...5)
+                    .focused($questionFocused)
+                    .onSubmit(send)
+                    .disabled(session.page == nil || session.provider == nil)
+                    .padding(.vertical, 7)
+                    .padding(.leading, 12)
+
+                Group {
+                    if session.isResponding {
+                        Button { session.stop() } label: { Image(systemName: "stop.circle.fill") }
+                            .help("Stop")
+                    } else {
+                        Button(action: send) { Image(systemName: "arrow.up.circle.fill") }
+                            .foregroundStyle(canSend ? Color.accentColor : Color.secondary.opacity(0.5))
+                            .disabled(!canSend)
+                            .keyboardShortcut(.return, modifiers: .command)
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 22))
+                .padding(4)
+            }
+            .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(Color.primary.opacity(questionFocused ? 0.18 : 0.1)))
+            .padding(.horizontal, 12)
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+    }
+
+    private var canSend: Bool {
+        session.page != nil && !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func send() {
+        guard canSend else { return }
         let text = question
         question = ""
         session.ask(text)

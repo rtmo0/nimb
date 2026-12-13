@@ -19,6 +19,8 @@ struct CallSegment: Identifiable, Equatable {
     let speaker: CallSpeaker
     var text: String
     let time: Date
+    /// The language the words were heard in ("en", "ru").
+    var language: String?
     /// The other side's words in the user's language, from Apple's on-device translation.
     var translation: String?
 }
@@ -68,6 +70,8 @@ final class CallAssistantSession: ObservableObject {
 
     private var capture: CallAudioCapture?
     private var transcribers: [CallSpeaker: LiveTranscriber] = [:]
+    /// Each side's last final words, in case they turn out to be the wrong language.
+    private var lastAppended: [CallSpeaker: (segment: UUID, text: String)] = [:]
     private var hintTask: Task<Void, Never>?
     private var hintDebounce: Task<Void, Never>?
     private var summaryTask: Task<Void, Never>?
@@ -127,6 +131,7 @@ final class CallAssistantSession: ObservableObject {
         guard state == .idle else { return }
         error = nil
         segments = []
+        lastAppended = [:]
         volatile = [:]
         hints = []
         summary = ""
@@ -137,9 +142,15 @@ final class CallAssistantSession: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let locale = try await LiveTranscriber.prepare(Locale(identifier: languageID))
+                let recognizers = try await LiveTranscriber.prepare()
+                let locales = recognizers.map(\.locale)
+                let preferred = Locale(identifier: languageID).language.languageCode?.identifier
                 translator = nil
-                if translateEnabled { await prepareTranslation(from: locale.language) }
+                // Whatever language is heard, it is translated into the chosen one.
+                if translateEnabled,
+                   let source = locales.first(where: { $0.language.languageCode?.identifier != translateTo }) {
+                    await prepareTranslation(from: source.language)
+                }
                 state = .preparing(String(localized: "Starting capture…"))
                 var made: [CallSpeaker: LiveTranscriber] = [:]
                 let sides: [CallSpeaker] = includeMicrophone ? [.them, .me] : [.them]
@@ -148,7 +159,7 @@ final class CallAssistantSession: ObservableObject {
                         Task { @MainActor in self?.received(update) }
                     }
                     transcribers[side] = transcriber
-                    try await transcriber.start(locale: locale)
+                    try await transcriber.start(recognizers: recognizers, preferred: preferred)
                     made[side] = transcriber
                 }
                 let byside = made
@@ -212,13 +223,26 @@ final class CallAssistantSession: ObservableObject {
         if update.isFinal {
             volatile[update.speaker] = nil
             guard !update.text.isEmpty else { return }
-            // A side's words close together read as one line.
+            // The same words were shown in the wrong language: take them back.
+            if update.replacesPrevious, let previous = lastAppended[update.speaker],
+               let index = segments.firstIndex(where: { $0.id == previous.segment }) {
+                if segments[index].text == previous.text {
+                    segments.remove(at: index)
+                } else if segments[index].text.hasSuffix(" " + previous.text) {
+                    segments[index].text.removeLast(previous.text.count + 1)
+                }
+                lastAppended[update.speaker] = nil
+            }
+            languageID = update.language
+            // A side's words close together, in one language, read as one line.
             if let last = segments.indices.last, segments[last].speaker == update.speaker,
+               segments[last].language == update.language,
                Date().timeIntervalSince(segments[last].time) < 8, segments[last].text.count < 600 {
                 segments[last].text += " " + update.text
             } else {
-                segments.append(CallSegment(speaker: update.speaker, text: update.text, time: Date()))
+                segments.append(CallSegment(speaker: update.speaker, text: update.text, time: Date(), language: update.language))
             }
+            if let last = segments.last { lastAppended[update.speaker] = (last.id, update.text) }
             if update.speaker == .them {
                 if let last = segments.last { translate(last.id) }
                 scheduleHint()
@@ -280,7 +304,10 @@ final class CallAssistantSession: ObservableObject {
         let previous = translationChain
         translationChain = Task { [weak self] in
             await previous?.value
-            guard let self, let text = segments.first(where: { $0.id == id })?.text else { return }
+            guard let self, let segment = segments.first(where: { $0.id == id }) else { return }
+            // Words already in the chosen language need no translation.
+            guard segment.language != translateTo else { return }
+            let text = segment.text
             guard let response = try? await translator.translate(text) else { return }
             // The line may have grown meanwhile; its next translation will catch up.
             if let index = segments.firstIndex(where: { $0.id == id }) {
