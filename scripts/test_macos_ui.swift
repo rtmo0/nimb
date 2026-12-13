@@ -157,7 +157,7 @@ private struct TabFixture: View {
         AppTabView(selection: selection,
                    filters: TabPage(name: "Filters", value: model.value, counts: counts),
                    userscripts: TabPage(name: "Userscripts", value: model.value, counts: counts),
-                   settings: TabPage(name: "Settings", value: model.value, counts: counts))
+                   features: TabPage(name: "Features", value: model.value, counts: counts))
     }
 }
 
@@ -734,7 +734,7 @@ struct MacOSUISuite {
         step()
         for t in [1, 2, 0] { selection.value = t; step() }
         let p0 = counts.parents, pages0 = counts.pages, ids0 = counts.identities
-        expect(Set(pages0.keys) == ["Filters", "Userscripts", "Settings"], "all tabs realized")
+        expect(Set(pages0.keys) == ["Filters", "Userscripts", "Features"], "all tabs realized")
         for t in [1, 2, 0, 2, 1, 0] { selection.value = t; step() }
         expect(counts.parents == p0 && counts.pages == pages0 && counts.identities == ids0, "tab switching isolated")
         model.value = 1; step()

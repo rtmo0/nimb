@@ -929,7 +929,7 @@ class AppFilterManager: ObservableObject {
 
     /// Completes after the launch migration and setup() (URL and catalog
     /// migrations, the handover, validator resets), so callers that need filter
-    /// state, such as the initial iCloud sync, wait here.
+    /// state, such as the App Shortcuts and the launch update, wait here.
     func waitUntilReady() async {
         await setupTask?.value
     }
@@ -941,7 +941,7 @@ class AppFilterManager: ObservableObject {
 
         // Launch readiness is complete once catalog/URL migrations and validator resets
         // are settled. Disk maintenance and DNR rule preparation run off the readiness
-        // critical path so startup, iCloud sync, and foreground catch-up are not blocked.
+        // critical path so startup and foreground catch-up are not blocked.
         let container = loader.getSharedContainerURL()
         let generated: [String]
         if container != nil {
@@ -1404,7 +1404,7 @@ class AppFilterManager: ObservableObject {
         }
     }
 
-    /// A background apply (iCloud sync, catch-up) only spins the toolbar
+    /// A background apply (auto-update, catch-up) only spins the toolbar
     /// button; tapping it opens the sheet a foreground apply shows.
     func showBackgroundApplyProgress() {
         guard isApplyInFlight || (isAutoUpdateRunning && autoUpdateOwnsProgressSheet) else { return }

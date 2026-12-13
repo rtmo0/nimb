@@ -6,10 +6,11 @@ final class AppTabSelection: ObservableObject {
 }
 
 /// Owns selection invalidation while keeping the supplied page values unchanged.
-struct AppTabView<Filters: View, Userscripts: View, Accessory: View>: View {
+struct AppTabView<Filters: View, Userscripts: View, Features: View, Accessory: View>: View {
     @ObservedObject var selection: AppTabSelection
     let filters: Filters
     let userscripts: Userscripts
+    let features: Features
     var secondTabTitle: LocalizedStringKey = "Userscripts"
     var tabBarIdentity: String = "advanced"
     var isBottomAccessoryEnabled: Bool = false
@@ -19,6 +20,7 @@ struct AppTabView<Filters: View, Userscripts: View, Accessory: View>: View {
         selection: AppTabSelection,
         filters: Filters,
         userscripts: Userscripts,
+        features: Features,
         secondTabTitle: LocalizedStringKey = "Userscripts",
         tabBarIdentity: String = "advanced",
         isBottomAccessoryEnabled: Bool = false,
@@ -27,6 +29,7 @@ struct AppTabView<Filters: View, Userscripts: View, Accessory: View>: View {
         self.selection = selection
         self.filters = filters
         self.userscripts = userscripts
+        self.features = features
         self.secondTabTitle = secondTabTitle
         self.tabBarIdentity = tabBarIdentity
         self.isBottomAccessoryEnabled = isBottomAccessoryEnabled
@@ -60,7 +63,7 @@ struct AppTabView<Filters: View, Userscripts: View, Accessory: View>: View {
             userscripts
                 .tag(1)
                 .tabItem { Label(secondTabTitle, systemImage: "puzzlepiece.extension") }
-            FeaturesView()
+            features
                 .tag(2)
                 .tabItem { Label("Features", systemImage: "square.grid.2x2") }
         }
@@ -74,7 +77,7 @@ struct AppTabView<Filters: View, Userscripts: View, Accessory: View>: View {
             case 1:
                 userscripts
             case 2:
-                FeaturesView()
+                features
             default:
                 filters
             }
@@ -100,12 +103,14 @@ extension AppTabView where Accessory == EmptyView {
         selection: AppTabSelection,
         filters: Filters,
         userscripts: Userscripts,
+        features: Features,
         secondTabTitle: LocalizedStringKey = "Userscripts"
     ) {
         self.init(
             selection: selection,
             filters: filters,
             userscripts: userscripts,
+            features: features,
             secondTabTitle: secondTabTitle,
             isBottomAccessoryEnabled: false,
             bottomAccessory: { EmptyView() }

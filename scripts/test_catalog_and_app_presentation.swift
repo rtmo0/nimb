@@ -423,10 +423,6 @@ struct CatalogAndAppPresentationSuite {
                && FilterListLoader.migratedURL(for: "https://filters.adtidy.org/extension/safari/filters/20.txt") == mobBanner
                && FilterListLoader.migratedURL(for: "https://filters.adtidy.org/extension/ublock/filters/2_without_easylist.txt")?.absoluteString == "https://filters.adtidy.org/extension/chromium/filters/2.txt", "AdGuard build migrations (#1226)")
 
-        let catAddrs = Set(defaults.map(\.url.absoluteString))
-        for (cur, old) in FilterListLoader.threeXAddresses {
-            expect(catAddrs.contains(cur) && FilterListLoader.canonicalFilterURLString(old) == cur && FilterListLoader.syncAddress(cur) == old && FilterListLoader.syncAddress(old) == old, "3.x sync \(old)")
-        }
         let mobURL = URL(string: "https://filters.adtidy.org/extension/chromium/filters/11.txt")!
         expect(FilterListLoader.migratedURL(for: "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_11_Mobile/filter.txt") == mobURL
                && FilterListLoader.migratedURL(for: "\(registry)/extension/safari/filters/%34_optimized.txt/#copy") == byName["AdGuard Social Media Filter"]?.url

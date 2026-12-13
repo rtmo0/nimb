@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Cross-Site Redirect Protection
-// @namespace    com.skula.safariplus
+// @namespace    com.rtmo0.safariplus
 // @version      0.1.3
 // @description  Blocks unsolicited cross-site redirects on Safari 26.2+ while allowing normal clicks, same-site navigation, and per-site exceptions.
 // @description:ar  يحظر عمليات إعادة التوجيه غير المرغوب فيها بين المواقع على Safari 26.2 والأحدث مع السماح بالنقرات العادية والتنقل داخل الموقع نفسه والاستثناءات الخاصة بكل موقع.

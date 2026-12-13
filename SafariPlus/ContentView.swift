@@ -349,6 +349,7 @@ struct ContentView: View {
             selection: tabSelection,
             filters: filtersView,
             userscripts: userscriptsView,
+            features: FeaturesView(),
             secondTabTitle: appMode == .basic ? "Extras" : "Userscripts",
             tabBarIdentity: appMode.rawValue,
             isBottomAccessoryEnabled: showBottomAccessory

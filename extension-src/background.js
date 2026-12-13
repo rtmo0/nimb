@@ -1303,7 +1303,7 @@
     ? host.trim().toLowerCase()
     : "";
   // Zapper activation and action state cannot wait behind background updates.
-  // The app can change these without telling Safari (iOS), so frames share
+  // The app can change these without telling Safari, so frames share
   // only a read still in flight, never a settled answer.
   const inFlightOnly = () => false;
   const requestSiteDisabledState = host => readNativeRecently({
@@ -4066,8 +4066,7 @@
   if (browser.runtime.onStartup) {
     browser.runtime.onStartup.addListener(resetSyncCachesAndResync);
   }
-  // Right-click "Zap Element". Safari exposes contextMenus on macOS only, so
-  // the guard leaves iOS without a menu and without errors.
+  // Right-click "Zap Element".
   const zapContextMenus = browser.contextMenus ?? browser.menus;
   if (zapContextMenus) {
     const ZAP_MENU_ID = "safariplus-zap-element";
