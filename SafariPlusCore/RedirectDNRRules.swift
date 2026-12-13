@@ -39,7 +39,7 @@ extension RemoveParamDNRRuleGenerator {
     //           paired with `@@||media-imdb.com^$media,domain=imdb.com`).
     //   15_100  `$redirect,important`
     //   15_150  narrower `@@...,important` blocking exceptions (`allow`)
-    //   20_000  disabled-site `allow` — cancels everything on disabled sites.
+    //   30_000  disabled-site `allow` — cancels everything on disabled sites, filter rulesets included.
     static let uriTransformPriority = 11_000
     static let uriTransformExceptionPriority = 12_000
     static let importantURITransformPriority = 13_000

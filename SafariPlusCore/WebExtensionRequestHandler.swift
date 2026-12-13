@@ -410,6 +410,9 @@ public enum WebExtensionRequestHandler {
             case "getBlockedCountDNRRules":
                 handleGetBlockedCountDNRRules(message: message!, context: context)
                 return
+            case "getStaticRulesets":
+                handleGetStaticRulesets(context: context)
+                return
             case "reportRedirectDNRStatus":
                 handleReportRedirectDNRStatus(message: message!, context: context)
                 return
@@ -2432,6 +2435,25 @@ public enum WebExtensionRequestHandler {
             let manager = await freshDataManager()
             reply(context, noAutoplayStatePayload(for: host, manager: manager))
         }
+    }
+
+    /// The bundled filter rulesets to turn on, none while filters are paused,
+    /// with each one's rule count for the extension's WebKit rule budget.
+    private static func handleGetStaticRulesets(context: NSExtensionContext) {
+        guard let container = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: GroupIdentifier.shared.value
+        ) else {
+            reply(context, ["ok": false, "error": "No app group container"])
+            return
+        }
+        let enabled = BlockingPauseStore.isPaused(.filters) ? [] : ExtensionRulesets.savedSelection(containerURL: container)
+        let counts = Dictionary(ExtensionRulesets.bundledIndex.values.map { ($0.id, $0.rules) }, uniquingKeysWith: max)
+        reply(context, [
+            "ok": true,
+            "enabled": enabled,
+            "rules": enabled.reduce(0) { $0 + (counts[$1] ?? 0) },
+            "counts": counts,
+        ])
     }
 
     private static func handleGetGlobalPrivacyControlState(context: NSExtensionContext) {

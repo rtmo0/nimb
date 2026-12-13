@@ -77,7 +77,7 @@ public enum ContentBlockerMappingService {
     /// A list estimated above this many rules is split across blockers. The
     /// margin covers affinity rules, replicated exceptions, and conversion
     /// growth, none of which the source count includes.
-    static let shardBudget = ContentBlockerService.safariContentBlockerRuleLimit * 4 / 5
+    public static let shardBudget = ContentBlockerService.safariContentBlockerRuleLimit * 4 / 5
 
     // Base and Tracking JSON measured about 3.9x their downloaded UTF-8 size.
     // Reserve the same 20% margin for replicated rules and conversion growth.

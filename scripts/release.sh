@@ -80,6 +80,29 @@ fi
 step "Filter engine"
 "$ROOT/Packages/filter-engine/scripts/build-xcframework.sh"
 
+# Lists that do not fit the one content blocker ship inside the extension as
+# declarativeNetRequest rulesets. They are generated for this build only: the
+# manifest and index are put back as they were once the app is built.
+step "Extension rulesets"
+MANIFEST="$ROOT/SafariPlus Extension/Resources/manifest.json"
+RULESET_INDEX="$ROOT/SafariPlusCore/Resources/dnr-rulesets.json"
+RULESETS="$ROOT/SafariPlus Extension/Resources/rulesets"
+cp "$MANIFEST" "$OUT/manifest.json.orig"
+cp "$RULESET_INDEX" "$OUT/dnr-rulesets.json.orig"
+restore_rulesets() {
+  [[ -f "$OUT/manifest.json.orig" ]] && cp "$OUT/manifest.json.orig" "$MANIFEST"
+  [[ -f "$OUT/dnr-rulesets.json.orig" ]] && cp "$OUT/dnr-rulesets.json.orig" "$RULESET_INDEX"
+  find "$RULESETS" -name "list-*.json" -delete
+}
+trap restore_rulesets EXIT
+CORE_DERIVED_DATA="$ROOT/build/release/CoreDerivedData"
+xcodebuild -project "$ROOT/SafariPlus.xcodeproj" -scheme SafariPlusCore -configuration Debug \
+  -destination 'generic/platform=macOS' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+  CODE_SIGNING_ALLOWED=NO -derivedDataPath "$CORE_DERIVED_DATA" \
+  build > "$OUT/core.log" 2>&1 || die "core build failed; see $OUT/core.log"
+"$ROOT/scripts/build-dnr-rulesets.sh" "$CORE_DERIVED_DATA/Build/Products/Debug"
+rm -rf "$CORE_DERIVED_DATA"
+
 step "Building Safari+ $VERSION ($BUILD_NUMBER)"
 xcodebuild \
   -project "$ROOT/SafariPlus.xcodeproj" \
@@ -99,6 +122,11 @@ xcodebuild \
     die "build failed; see $OUT/xcodebuild.log"
   }
 [[ -d "$APP" ]] || die "build produced no app; see $OUT/xcodebuild.log"
+restore_rulesets
+trap - EXIT
+ruleset_count="$(find "$APP/Contents/PlugIns" -path '*/rulesets/list-*.json' | wc -l | tr -d ' ')"
+[[ "$ruleset_count" -gt 0 ]] || die "the extension carries no filter rulesets"
+echo "Extension rulesets: $ruleset_count"
 
 step "Verifying signature"
 codesign --verify --deep --strict "$APP"

@@ -231,7 +231,7 @@ class FilterListLoader {
     /// Was built into Safari+ Blocker 5 while any list was on, so upgrades turn it on
     /// whenever another list is on (#994).
     static let adTrackingHostsURL = URL(
-        string: "https://raw.githubusercontent.com/0xCUB3/SafariPlus/main/filters/ad-tracking-hosts.txt"
+        string: "https://raw.githubusercontent.com/rtmo0/safari-plus/main/filters/ad-tracking-hosts.txt"
     )!
 
     private static let stevoAIBlocklistURL = URL(
@@ -278,6 +278,8 @@ class FilterListLoader {
     private static let urlTrackingURL = URL(string: "https://ublockorigin.github.io/uAssetsCDN/filters/privacy-removeparam.txt")!
 
     private static let filterURLMigrations: [String: URL] = [
+        // A rename left the hosts list pointing at a repository that does not exist.
+        "https://raw.githubusercontent.com/0xCUB3/SafariPlus/main/filters/ad-tracking-hosts.txt": adTrackingHostsURL,
         "https://filters.adtidy.org/extension/ublock/filters/17.txt": urlTrackingURL,
         "https://filters.adtidy.org/extension/ublock/filters/3.txt": URL(string: registryURL(3))!,
         "https://raw.githubusercontent.com/Stevoisiak/Stevos-AI-Blocklist/refs/heads/main/GenAI-Blocklist.txt": stevoAIBlocklistURL,

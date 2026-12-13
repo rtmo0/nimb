@@ -63,6 +63,23 @@ pub struct ListSpec {
     pub trusted: bool,
     #[serde(default)]
     pub scope: SiteScope,
+    /// False when the Safari+ extension's bundled ruleset blocks for this
+    /// list: its plain blocks are left out, and its exceptions, cosmetics and
+    /// scriptlets stay.
+    #[serde(default = "blocks_default")]
+    pub blocks: bool,
+}
+
+fn blocks_default() -> bool {
+    true
+}
+
+/// A block the extension's ruleset holds when its list's `blocks` is false.
+/// Popup blocks stay: the runtime engine handles them.
+fn is_ruleset_block(rule: &Rule) -> bool {
+    matches!(rule, Rule::Network(r) if !r.exception && !r.badfilter
+        && r.action == NetworkAction::Block
+        && !r.types.intersects(ResourceTypes::POPUP | ResourceTypes::POPUNDER))
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -209,6 +226,7 @@ struct ParseKey {
     len: usize,
     trusted: bool,
     scope: u64,
+    blocks: bool,
     version: u32,
 }
 
@@ -219,6 +237,7 @@ impl ParseKey {
             len,
             trusted: list.trusted,
             scope: hash(&(&list.scope.exclude, &list.scope.only)),
+            blocks: list.blocks,
             version: crate::OUTPUT_VERSION,
         }
     }
@@ -1287,6 +1306,7 @@ impl Plan {
                 }
                 (list, spec.trusted, &spec.id).hash(&mut h);
                 format!("{:?}", spec.scope).hash(&mut h);
+                spec.blocks.hash(&mut h);
                 assignment.map(|a| a.shard).hash(&mut h);
                 let owned = &self.duplicates[target][list];
                 let sum = owned
@@ -1728,6 +1748,9 @@ fn parse_lines(
         let line_no = lines_before + n as u32 + 1;
         let source = SourceRef { list: 0, line: line_no };
         if let Some(rule) = parse_one(line, source, list.trusted, &mut stats) {
+            if !list.blocks && is_ruleset_block(&rule) {
+                continue;
+            }
             let in_context = matches!(&rule, Rule::Network(r) if NetworkContext::holds(r));
             rules.push(Parsed {
                 offset,
@@ -2322,6 +2345,7 @@ mod tests {
             cache_key: None,
             trusted: false,
             scope: SiteScope::default(),
+            blocks: true,
         };
         let records = |parsed: &ParsedList| -> Vec<(usize, u32, u64, bool, bool, Option<u8>)> {
             parsed
@@ -4101,6 +4125,7 @@ mod tests {
                     cache_key: None,
                     trusted: false,
                     scope,
+                    blocks: true,
                 }
             })
             .collect();
@@ -4223,6 +4248,7 @@ mod tests {
                     cache_key: None,
                     trusted: false,
                     scope: SiteScope::default(),
+                    blocks: true,
                 },
                 ListSpec {
                     id: "right".into(),
@@ -4231,6 +4257,7 @@ mod tests {
                     cache_key: None,
                     trusted: false,
                     scope: SiteScope::default(),
+                    blocks: true,
                 },
             ],
             targets: vec![
@@ -4300,3 +4327,25 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod ruleset_block_tests {
+    use super::*;
+
+    #[test]
+    fn list_without_blocks_keeps_exceptions_cosmetics_and_popups() {
+        let spec = ListSpec {
+            id: "l".into(),
+            text: String::new(),
+            path: None,
+            cache_key: None,
+            trusted: false,
+            scope: SiteScope::default(),
+            blocks: false,
+        };
+        let text = "||ads.example^\n@@||ok.example^\nexample.com##.ad\n||pop.example^$popup\n";
+        let parsed = parse_lines(&spec, text, 0..text.len(), 0, 4, None);
+        let kept: Vec<&str> = parsed.chunks[0].iter().map(|p| text[p.offset..].lines().next().unwrap()).collect();
+        assert_eq!(kept, ["@@||ok.example^", "example.com##.ad", "||pop.example^$popup"]);
+    }
+}

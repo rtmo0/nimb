@@ -390,6 +390,8 @@ public enum RemoveParamDNRRuleGenerator {
         }
         let resolvedRegexRedirects = regexRedirects ?? RegexRedirectPreference.rules(groupIdentifier: groupIdentifier)
         let lockURL = containerURL.appendingPathComponent(saveLockFilename, isDirectory: false)
+        // The extension's bundled rulesets follow the same selection.
+        try ExtensionRulesets.saveSelection(for: filters, containerURL: containerURL)
 
         // Extract filter lines, generate rules, and encode JSON outside the app
         // group flock so iOS cannot suspend the process while a file lock is
@@ -731,6 +733,7 @@ public enum RemoveParamDNRRuleGenerator {
         try FileLock.withLock(at: lockURL, timeout: saveLockTimeoutSeconds) {
             try saveRules(rules, containerURL: containerURL)
             try FilterArtifactStorage.write(Data("[]".utf8), to: containerURL.appendingPathComponent(pageRulesFilename))
+            try ExtensionRulesets.clearSelection(containerURL: containerURL)
             _ = saveRedirectCarveOutLines([], containerURL: containerURL)
             try saveBlockedCountRules([], containerURL: containerURL)
             try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(generationStateFilename))
@@ -1385,6 +1388,10 @@ public enum RemoveParamDNRRuleGenerator {
         return "^\(decodedValue)="
     }
 
+    /// Above every filter rule of the extension's bundled rulesets (the engine's
+    /// `dnr::ALLOWLIST_PRIORITY`), so a disabled site lifts those blocks too.
+    static let disabledSiteAllowPriority = 30_000
+
     private static func makeDisabledSiteAllowRules(
         _ disabledSites: [String],
         startingID: Int,
@@ -1399,7 +1406,7 @@ public enum RemoveParamDNRRuleGenerator {
         for domain in domains where rules.count + 2 <= remainingCapacity {
             rules.append(DeclarativeRule(
                 id: startingID + rules.count,
-                priority: 20_000,
+                priority: disabledSiteAllowPriority,
                 action: RuleAction(type: "allow", redirect: nil),
                 condition: RuleCondition(
                     urlFilter: nil,
@@ -1416,7 +1423,7 @@ public enum RemoveParamDNRRuleGenerator {
             // also stay off on a disabled site.
             rules.append(DeclarativeRule(
                 id: startingID + rules.count,
-                priority: 20_000,
+                priority: disabledSiteAllowPriority,
                 action: RuleAction(type: "allow", redirect: nil),
                 condition: RuleCondition(
                     urlFilter: nil,

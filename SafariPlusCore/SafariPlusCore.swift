@@ -2425,6 +2425,9 @@ www.youtube.com#%#//scriptlet('trusted-youtube-backoff-recovery')
                     .map { (filter, filter.engineInputURL(at: $0)) }
             }
             let indexes = Dictionary(uniqueKeysWithValues: available.enumerated().map { ($0.element.0.id, $0.offset) })
+            // The extension's bundled rulesets block for these; the blocker
+            // keeps their exceptions, cosmetics and scriptlets.
+            let rulesetIDs = Set(ExtensionRulesets.split(orderedSelectedFilters).extension.map(\.filter.id))
             var lists: [[String: Any]] = []
             var fingerprintEntries: [String] = []
             lists.reserveCapacity(available.count)
@@ -2435,6 +2438,7 @@ www.youtube.com#%#//scriptlet('trusted-youtube-backoff-recovery')
                     "id": filter.id.uuidString,
                     "path": url.path,
                     "trusted": filter.isTrustedSource,
+                    "blocks": !rulesetIDs.contains(filter.id),
                     "scope": [
                         "exclude": FilterListSiteExclusion.normalizedDomains(from: filter.appliedExcludedSites),
                         "only": filter.appliedSelectedSites.map { FilterListSiteExclusion.normalizedDomains(from: $0) } as Any? ?? NSNull()

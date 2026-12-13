@@ -263,6 +263,7 @@
 				Resources/early,
 				Resources/pages,
 				Resources/redirects,
+				Resources/rulesets,
 				Resources/scriptlets,
 			);
 			path = "SafariPlus Extension";

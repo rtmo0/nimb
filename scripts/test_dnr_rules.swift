@@ -368,7 +368,7 @@ struct DNRRulesSuite {
                && byFilter["||api.example/x"]!.action.redirect?.extensionPath == "/redirects/nooptext.txt"
                && byFilter["||api.example/x"]!.priority == 15_100
                && G.carveOutLine(for: ads) == "@@||ads.example/tag.js$script,domain=site.example,important"
-               && gen.rules.contains { $0.priority == 20_000 && $0.condition.domains == ["off.example"] && $0.condition.resourceTypes == nil }, "redirect fields & carve-outs")
+               && gen.rules.contains { $0.priority == 30_000 && $0.condition.domains == ["off.example"] && $0.condition.resourceTypes == nil }, "redirect fields & carve-outs")
 
         let now = Date()
         let good = G.RedirectStatus(installedRedirects: 4, hostAccess: true, privateAccess: true, reportedAt: now)
@@ -492,7 +492,7 @@ struct DNRRulesSuite {
         let standIn = uriGen.rules.first { $0.action.redirect?.extensionPath != nil }!
         let rpRule = uriGen.rules.first { $0.action.redirect?.transform != nil }!
         let rpAllow = uriGen.rules.first { $0.action.type == "allow" && $0.condition.urlFilter == "||instagram.com^" }!
-        let disAllow = uriGen.rules.first { $0.priority == 20_000 }!
+        let disAllow = uriGen.rules.first { $0.priority == 30_000 }!
         expect(transforms.count == 2 && ig.action.redirect?.regexSubstitution == "https://kittygr.am/\\1" && ig.condition.resourceTypes == ["main_frame"]
                && G.carveOutLine(for: ig) == nil && multi.action.redirect?.regexSubstitution == "https://dst.example/a,b/\\2/\\1"
                && multi.condition.isUrlFilterCaseSensitive == true && igAllow.condition.resourceTypes == ["main_frame"] && multiAllow.condition.domains == ["caller.example"]

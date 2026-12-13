@@ -3469,7 +3469,47 @@
   // WebKit compiles every DNR rule into one content rule list capped at
   // 150,000 rules, and an overflow fails the whole list. It emits one rule per
   // request domain or excluded request domain, so budget by that.
-  const DNR_TRANSLATED_RULE_BUDGET = 120000;
+  // The bundled filter rulesets the app turns on take their rules out of the
+  // same 150,000, so the dynamic rules get what those leave.
+  const DNR_TRANSLATED_RULE_TOTAL = 145000;
+  const DNR_DYNAMIC_TRANSLATED_RULE_MAX = 120000;
+  const STATIC_FILTER_RULESET_IDS = new Set(
+    (((typeof browser.runtime.getManifest === "function" ? browser.runtime.getManifest() : null)
+      || {}).declarative_net_request?.rule_resources || [])
+      .map(resource => resource && resource.id)
+      .filter(id => typeof id === "string" && id !== "csp_strip")
+  );
+  let staticRulesetCounts = null;
+  // Rulesets about to be turned on, counted before they are.
+  let pendingStaticRulesets = [];
+  const enabledStaticRuleCount = async () => {
+    const dnr = browser.declarativeNetRequest;
+    if (STATIC_FILTER_RULESET_IDS.size === 0 || !dnr || typeof dnr.getEnabledRulesets !== "function") return 0;
+    if (!staticRulesetCounts) {
+      const reply = await sendQueuedNativeMessage({ action: "getStaticRulesets" }).catch(() => null);
+      if (reply && reply.ok === true && reply.counts && typeof reply.counts === "object") staticRulesetCounts = reply.counts;
+    }
+    const ids = new Set(await dnr.getEnabledRulesets());
+    for (const id of pendingStaticRulesets) ids.add(id);
+    let total = 0;
+    for (const id of ids) total += Math.max(0, Number(staticRulesetCounts && staticRulesetCounts[id]) || 0);
+    return total;
+  };
+  const dnrTranslatedRuleBudget = async () =>
+    Math.max(0, Math.min(DNR_DYNAMIC_TRANSLATED_RULE_MAX, DNR_TRANSLATED_RULE_TOTAL - await enabledStaticRuleCount()));
+  // The rulesets to turn on and off so Safari matches the app's selection.
+  const planStaticRulesets = async () => {
+    const dnr = browser.declarativeNetRequest;
+    if (STATIC_FILTER_RULESET_IDS.size === 0 || !dnr || typeof dnr.updateEnabledRulesets !== "function") return null;
+    const reply = await sendQueuedNativeMessage({ action: "getStaticRulesets" });
+    if (!reply || reply.ok !== true || !Array.isArray(reply.enabled)) return null;
+    if (reply.counts && typeof reply.counts === "object") staticRulesetCounts = reply.counts;
+    const wanted = reply.enabled.filter(id => STATIC_FILTER_RULESET_IDS.has(id));
+    const current = (await dnr.getEnabledRulesets()).filter(id => STATIC_FILTER_RULESET_IDS.has(id));
+    const enable = wanted.filter(id => !current.includes(id));
+    const disable = current.filter(id => !wanted.includes(id));
+    return enable.length || disable.length ? { enable, disable } : null;
+  };
   const translatedRuleCost = rule => {
     const condition = (rule && rule.condition) || {};
     const domains = Array.isArray(condition.requestDomains) ? condition.requestDomains.length : 0;
@@ -3865,7 +3905,8 @@
       (!rule.condition?.domains && !rule.condition?.requestDomains &&
        (!rule.condition?.urlFilter || rule.condition.urlFilter.startsWith("^")) ? 1 : 0);
     redirectRules.sort((a, b) => rank(b) - rank(a));
-    let translatedBudget = DNR_TRANSLATED_RULE_BUDGET - sessionRules.reduce((n, r) => n + translatedRuleCost(r), 0);
+    const translatedRuleBudget = await dnrTranslatedRuleBudget();
+    let translatedBudget = translatedRuleBudget - sessionRules.reduce((n, r) => n + translatedRuleCost(r), 0);
     let byteBudget = 8 * 1024 * 1024; // Our memory budget, not a Safari per-rule limit.
     let installRules = [];
     const utf8Encoder = new TextEncoder();
@@ -3893,7 +3934,7 @@
     // twice the others; that keeps every step below within the check.
     const otherDynamicCount = unrelatedDynamicCount + installRules.length;
     const countCapacity = Math.max(0, reportedLimit - sessionRules.length - 2 * otherDynamicCount - 100);
-    let translatedRemaining = DNR_TRANSLATED_RULE_BUDGET
+    let translatedRemaining = translatedRuleBudget
       - installRules.concat(sessionRules, dynamicRules.filter(rule => rule && !(rule.id >= ruleIdBase && rule.id < ruleIdLimit)
         && !(rule.id >= BLOCKED_COUNT_DNR_ID_BASE && rule.id < BLOCKED_COUNT_DNR_ID_LIMIT)))
         .reduce((sum, rule) => sum + translatedRuleCost(rule), 0);
@@ -4024,10 +4065,30 @@
         removeParamDNRInstallRerun = false;
         const forceReconcile = removeParamDNRInstallReconcile;
         removeParamDNRInstallReconcile = false;
-        await runRemoveParamDNRInstall({
-          forceReconcile,
-          preloaded: dnrEpoch === dnrVerifyEpoch ? preloadedData : null
+        // Dynamic rules shrink first for rulesets about to be turned on.
+        const rulesets = await planStaticRulesets().catch(error => {
+          logSupportDiagnostic({ event: "static_rulesets_plan_failed", error: String(error && error.message || error) });
+          return null;
         });
+        pendingStaticRulesets = rulesets ? rulesets.enable : [];
+        try {
+          await runRemoveParamDNRInstall({
+            forceReconcile,
+            preloaded: dnrEpoch === dnrVerifyEpoch ? preloadedData : null
+          });
+          if (rulesets) {
+            await browser.declarativeNetRequest.updateEnabledRulesets({
+              enableRulesetIds: rulesets.enable,
+              disableRulesetIds: rulesets.disable
+            });
+            // Rulesets turned off leave room the dynamic rules can use.
+            if (rulesets.disable.length) removeParamDNRInstallRerun = true;
+          }
+        } catch (error) {
+          logSupportDiagnostic({ event: "static_rulesets_update_failed", error: String(error && error.message || error) });
+        } finally {
+          pendingStaticRulesets = [];
+        }
       } while (removeParamDNRInstallRerun);
     })().finally(() => {
       removeParamDNRInstallPromise = null;
