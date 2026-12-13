@@ -60,6 +60,9 @@ struct AppTabView<Filters: View, Userscripts: View, Accessory: View>: View {
             userscripts
                 .tag(1)
                 .tabItem { Label(secondTabTitle, systemImage: "puzzlepiece.extension") }
+            FeaturesView()
+                .tag(2)
+                .tabItem { Label("Features", systemImage: "square.grid.2x2") }
         }
         .id(tabBarIdentity)
         .frame(minWidth: MacTabWindow.minimumWidth, idealWidth: max(540, MacTabWindow.minimumWidth), minHeight: 550, idealHeight: 720)
@@ -70,6 +73,8 @@ struct AppTabView<Filters: View, Userscripts: View, Accessory: View>: View {
             switch selection.value {
             case 1:
                 userscripts
+            case 2:
+                FeaturesView()
             default:
                 filters
             }
@@ -80,6 +85,7 @@ struct AppTabView<Filters: View, Userscripts: View, Accessory: View>: View {
                 Picker("Safari+", selection: $selection.value) {
                     Text("Filters").tag(0)
                     Text(secondTabTitle).tag(1)
+                    Text("Features").tag(2)
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
@@ -149,9 +155,10 @@ enum MacTabWindow {
     /// the window (#404).
     static let minimumWidth: CGFloat = {
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
-        let widestTitle = ["Filters", "Userscripts", "Extras", "Settings"]
+        let widestTitle = ["Filters", "Userscripts", "Extras", "Features", "Settings"]
             .map { (String(localized: String.LocalizationValue($0)) as NSString).size(withAttributes: [.font: font]).width }
             .max() ?? 0
-        return max(480, (290 + 3 * 1.2 * widestTitle).rounded(.up))
+        // Three tabs: Filters, Userscripts or Extras, Features.
+        return max(520, (290 + 4 * 1.2 * widestTitle).rounded(.up))
     }()
 }

@@ -54,6 +54,7 @@ struct safariPlusApp: App {
 
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @AppStorage(AppMode.storageKey) private var appMode: AppMode = .basic
+    @AppStorage(MenuBarPreference.key) private var showsMenuBarItem = true
 
     var body: some Scene {
         WindowGroup {
@@ -136,6 +137,8 @@ struct safariPlusApp: App {
                     .keyboardShortcut("1", modifiers: .command)
                 Button(appMode == .basic ? "Extras" : "Userscripts") { post(.safariPlusSelectTabRequest, 1) }
                     .keyboardShortcut("2", modifiers: .command)
+                Button("Features") { post(.safariPlusSelectTabRequest, 2) }
+                    .keyboardShortcut("3", modifiers: .command)
                 Divider()
                 Toggle("Show All Lists", isOn: Binding(
                     get: { appMode == .advanced },
@@ -193,6 +196,18 @@ struct safariPlusApp: App {
         }
         .defaultSize(width: 560, height: 440)
         .handlesExternalEvents(matching: Set<String>())
+
+        // Not for a headless launch (a background filter update).
+        MenuBarExtra(isInserted: Binding(
+            get: { showsMenuBarItem && !HeadlessLaunch.isHeadlessProcess },
+            set: { showsMenuBarItem = $0 }
+        )) {
+            MenuBarContent(filterManager: filterManager)
+                .modifier(AppAppearanceModifier(appearance: appearance))
+        } label: {
+            Image(systemName: filterManager.isBlockingPaused ? "shield.slash" : "plus.square.on.square")
+        }
+        .menuBarExtraStyle(.window)
 
         // Safari-style settings: a separate window with a toolbar of panes (⌘,).
         Settings {

@@ -206,7 +206,9 @@ fileprivate func scheduleMessage(from status: SharedAutoUpdateManager.AutoUpdate
 extension AppDelegate: NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         // A headless run hides its only window at launch; it quits itself when done.
+        // With its menu bar item, Safari+ stays running there.
         !HeadlessLaunch.isHeadlessProcess
+            && !(UserDefaults.standard.object(forKey: MenuBarPreference.key) as? Bool ?? true)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

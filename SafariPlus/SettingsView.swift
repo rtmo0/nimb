@@ -40,6 +40,7 @@ struct SettingsView: View {
     @State private var showingBackupStatus = false
     @State private var showingBlockedCountWarning = false
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
+    @AppStorage(MenuBarPreference.key) private var showsMenuBarItem = true
 
     // Computed properties backed by protobuf
     private var autoUpdateEnabled: Bool {
@@ -485,6 +486,13 @@ struct SettingsView: View {
                     title: "Show All Lists",
                     isOn: showAllListsBinding,
                     note: Text("Shows every filter list and userscript, with search, reordering, custom lists, and a manual Apply button.")
+                )
+            }
+            SettingsRow("Menu Bar") {
+                SettingsCheckbox(
+                    title: "Show Safari+ in the Menu Bar",
+                    isOn: $showsMenuBarItem,
+                    note: Text("Blocking on or off, the Music player, downloads, the assistants and the search engine, one click away.")
                 )
             }
             SettingsRow("Toolbar Button") {

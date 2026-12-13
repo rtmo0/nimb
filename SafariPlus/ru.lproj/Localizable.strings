@@ -1527,3 +1527,28 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Shortcut:" = "Сокращение:";
 "Address:" = "Адрес:";
 "Put %@ where the query goes. A shortcut of yours replaces a built-in one with the same name." = "Поставьте %@ на место запроса. Ваше сокращение заменяет встроенное с тем же именем.";
+
+/* Menu bar and Features */
+"Media Settings…" = "Настройки медиа…";
+"Summaries and questions about the page from the Safari+ button in Safari." = "Краткое содержание и вопросы по странице — кнопкой Safari+ в Safari.";
+"Open" = "Открыть";
+"Transcription, translation and hints during a call, on this Mac." = "Расшифровка, перевод и подсказки во время звонка, на этом Mac.";
+"Search Settings…" = "Настройки поиска…";
+"%lld bangs, for example !yt, !w, !gpt" = "Бэнгов: %lld, например !yt, !w, !gpt";
+"%lld downloading" = "Загружается: %lld";
+"%lld finished" = "Готово: %lld";
+"No downloads yet" = "Загрузок пока нет";
+"Sign in to ChatGPT or Claude in Settings › AI" = "Войдите в ChatGPT или Claude в «Настройки › ИИ»";
+"Safari’s own search engine" = "Поисковая система Safari";
+"Custom engine" = "Своя система";
+"Searches go to %@" = "Поиск идёт в %@";
+"Nothing is playing" = "Ничего не играет";
+"Open Music" = "Открыть Музыку";
+"Open Safari+" = "Открыть Safari+";
+"Quit" = "Выйти";
+"Blocking is on" = "Блокировка включена";
+"Search with" = "Искать через";
+"Engine" = "Система";
+"Menu Bar" = "Строка меню";
+"Show Safari+ in the Menu Bar" = "Показывать Safari+ в строке меню";
+"Blocking on or off, the Music player, downloads, the assistants and the search engine, one click away." = "Включение блокировки, плеер Музыки, загрузки, ассистенты и поисковая система — в один клик.";
