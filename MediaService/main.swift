@@ -21,6 +21,9 @@ final class ServiceDelegate: NSObject, NSXPCListenerDelegate {
     }
 }
 
+// A child that exits before reading all its input must not take the service down.
+signal(SIGPIPE, SIG_IGN)
+
 let delegate = ServiceDelegate()
 let listener = NSXPCListener.service()
 listener.delegate = delegate

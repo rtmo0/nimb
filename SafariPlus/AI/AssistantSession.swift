@@ -16,14 +16,13 @@ final class AssistantSession: ObservableObject {
     @Published private(set) var isResponding = false
     @Published var error: String?
     @Published private(set) var pageWasShortened = false
-    @Published var providerID: UUID?
+    @Published var providerKind: AIProviderKind?
 
     private var task: Task<Void, Never>?
     private let store = AIStore.shared
 
-    var provider: AIProviderConfig? {
-        if let providerID, let match = store.providers.first(where: { $0.id == providerID }) { return match }
-        return store.provider(for: .pageAssistant)
+    var provider: AIProviderKind? {
+        providerKind ?? store.provider(for: .pageAssistant)
     }
 
     // MARK: Quick actions
@@ -78,7 +77,7 @@ final class AssistantSession: ObservableObject {
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isResponding else { return }
         guard let provider else {
-            error = String(localized: "Connect a model in Settings › AI first.")
+            error = String(localized: "Sign in to ChatGPT or Claude in Settings › AI first.")
             return
         }
         error = nil

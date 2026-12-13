@@ -3,33 +3,31 @@
 //  Safari+
 //
 
+import SafariPlusCore
 import SwiftUI
 
 struct AISettingsPane: View {
     @ObservedObject var store = AIStore.shared
-    @State private var editing: AIProviderConfig?
-    @State private var selection: UUID?
 
     var body: some View {
         SettingsPaneLayout {
-            SettingsRow("Models") {
-                providerList
-                HStack(spacing: 6) {
-                    Menu("Add") {
-                        ForEach(AIProviderKind.allCases) { kind in
-                            Button(kind.title) { editing = AIProviderConfig(kind: kind) }
-                        }
-                    }
-                    .fixedSize()
-                    Button("Edit…") { editing = selectedProvider }
-                        .disabled(selectedProvider == nil)
-                    Button("Remove") {
-                        if let provider = selectedProvider { store.delete(provider) }
-                        selection = nil
-                    }
-                    .disabled(selectedProvider == nil)
+            SettingsRow("ChatGPT") {
+                ProviderSection(store: store, kind: .chatGPT)
+            }
+
+            SettingsDivider()
+
+            SettingsRow("Claude") {
+                Picker(selection: Binding(get: { store.claudeAccess }, set: { store.setClaudeAccess($0) })) {
+                    Text("Claude Subscription").tag(ClaudeAccess.subscription)
+                    Text("API Key").tag(ClaudeAccess.apiKey)
+                } label: {
+                    EmptyView()
                 }
-                SettingsNote("Keys are kept in your Keychain. Page text goes only to the model you choose; local models and Apple Intelligence keep it on this Mac.")
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                ProviderSection(store: store, kind: .claude)
             }
 
             SettingsDivider()
@@ -40,9 +38,9 @@ struct AISettingsPane: View {
                         get: { store.assignments[feature] },
                         set: { store.assign($0, to: feature) }
                     )) {
-                        Text("First in the List").tag(UUID?.none)
-                        ForEach(store.providers) { provider in
-                            Text(provider.displayName).tag(UUID?.some(provider.id))
+                        Text("Automatic").tag(AIProviderKind?.none)
+                        ForEach(AIProviderKind.allCases) { kind in
+                            Text(kind.title).tag(AIProviderKind?.some(kind))
                         }
                     } label: {
                         EmptyView()
@@ -51,188 +49,139 @@ struct AISettingsPane: View {
                     .fixedSize()
                 }
             }
-            SettingsNote("The page assistant opens from the Safari+ button in Safari (Ask AI) or with View › Assistant.")
+            SettingsNote("Safari+ runs OpenAI’s Codex and Anthropic’s Claude Code, signed in with your own account; the sign-in stays with them, in ~/.codex and ~/.claude. Page text goes only to the provider you choose. The page assistant opens from the Safari+ button in Safari (Ask AI) or with View › Assistant.")
         }
-        .sheet(item: $editing) { provider in
-            ProviderEditor(provider: provider, isNew: !store.providers.contains { $0.id == provider.id })
-        }
-    }
-
-    private var selectedProvider: AIProviderConfig? {
-        store.providers.first { $0.id == selection }
-    }
-
-    private var providerList: some View {
-        List(selection: $selection) {
-            ForEach(store.providers) { provider in
-                HStack(spacing: 8) {
-                    Image(systemName: provider.kind.isLocal ? "desktopcomputer" : "cloud")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 18)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(provider.name)
-                        Text(provider.kind == .appleOnDevice ? provider.kind.title : provider.model)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if provider.kind.keyIsRequired && !store.hasKey(provider) {
-                        Text("No key").font(.caption).foregroundStyle(.red)
-                    }
-                }
-                .tag(provider.id)
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { editing = provider }
-            }
-        }
-        .listStyle(.bordered(alternatesRowBackgrounds: true))
-        .frame(height: 130)
-        .overlay {
-            if store.providers.isEmpty {
-                Text("No models yet. Use Add.")
-                    .foregroundStyle(.secondary)
-            }
-        }
+        .task { await store.refresh() }
     }
 }
 
-private struct ProviderEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @State var provider: AIProviderConfig
-    let isNew: Bool
+private struct ProviderSection: View {
+    @ObservedObject var store: AIStore
+    let kind: AIProviderKind
     @State private var key = ""
-    @State private var keyChanged = false
-    @State private var models: [String] = []
-    @State private var status: String?
-    @State private var isWorking = false
+    @State private var testReply: String?
+    @State private var isTesting = false
+
+    private var usesKey: Bool { kind == .claude && store.claudeAccess == .apiKey }
+    private var status: AIAccountStatus? { store.status[kind] }
+    private var isWorking: Bool { store.working.contains(kind) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(isNew ? "Add \(provider.kind.title)" : "Edit \(provider.name)")
-                .font(.headline)
-
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 10) {
-                GridRow {
-                    Text("Name:").gridColumnAlignment(.trailing)
-                    TextField("Name", text: $provider.name).labelsHidden()
-                }
-                if provider.kind.usesBaseURL {
-                    GridRow {
-                        Text("Server:")
-                        TextField("https://…/v1", text: $provider.baseURL).labelsHidden()
+        VStack(alignment: .leading, spacing: 8) {
+            if usesKey {
+                HStack(spacing: 6) {
+                    SecureField(store.hasClaudeKey ? "Saved in Keychain" : "sk-ant-…", text: $key)
+                        .frame(width: 260)
+                    Button("Save Key") {
+                        store.setClaudeKey(key)
+                        key = ""
+                    }
+                    .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if store.hasClaudeKey {
+                        Button("Remove") { store.setClaudeKey("") }
                     }
                 }
-                if provider.kind.usesKey {
-                    GridRow {
-                        Text("API key:")
-                        SecureField(provider.kind.keyIsRequired ? "Required" : "Optional", text: $key)
-                            .labelsHidden()
-                            .onChange(of: key) { _, _ in keyChanged = true }
-                    }
-                }
-                if provider.kind != .appleOnDevice {
-                    GridRow {
-                        Text("Model:")
-                        HStack(spacing: 6) {
-                            TextField("Model ID", text: $provider.model).labelsHidden()
-                            Menu {
-                                ForEach(models, id: \.self) { model in
-                                    Button(model) { provider.model = model }
-                                }
-                            } label: {
-                                Image(systemName: "chevron.down")
-                            }
-                            .menuStyle(.borderlessButton)
-                            .fixedSize()
-                            .disabled(models.isEmpty)
-                            Button("Load List") { loadModels() }
-                                .disabled(isWorking)
-                        }
-                    }
-                }
+                SettingsNote("Get a key at console.anthropic.com › API Keys. Use is billed to that account, not to a Claude subscription.")
+            } else {
+                account
             }
 
-            if provider.kind == .anthropic {
-                SettingsNote("Get a key at console.anthropic.com › API Keys. Claude Opus 5.5 is the default; Claude Sonnet 5.5 and Claude Haiku 5.5 are faster and cheaper.")
-            } else if provider.kind == .ollama {
-                SettingsNote("Start Ollama, then pull a model, for example: ollama pull qwen3")
-            } else if provider.kind == .lmStudio {
-                SettingsNote("In LM Studio, load a model and start the local server (Developer › Start Server).")
-            } else if provider.kind == .appleOnDevice, let message = AppleOnDeviceClient.availabilityMessage {
-                SettingsNote(Text(message))
+            if usesKey || status?.signedIn == true {
+                modelPickers
             }
 
-            if let status {
-                Text(status)
+            if let message = store.messages[kind] ?? testReply {
+                Text(message)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
 
-            HStack {
-                Button("Test") { test() }.disabled(isWorking)
-                if isWorking { ProgressView().controlSize(.small) }
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(isNew ? "Add" : "Save") {
-                    AIStore.shared.save(provider, key: keyChanged ? key : nil)
-                    dismiss()
+    @ViewBuilder
+    private var account: some View {
+        HStack(spacing: 8) {
+            Image(systemName: status?.signedIn == true ? "checkmark.circle.fill" : "circle.dashed")
+                .foregroundStyle(status?.signedIn == true ? .green : .secondary)
+            Text(accountLine)
+                .foregroundStyle(status?.signedIn == true ? .primary : .secondary)
+            if isWorking || (store.isRefreshing && status == nil) { ProgressView().controlSize(.small) }
+        }
+        HStack(spacing: 6) {
+            if status?.signedIn == true {
+                Button("Sign Out") { store.signOut(kind) }
+                    .disabled(isWorking)
+            } else {
+                Button(kind == .chatGPT ? "Sign In with ChatGPT…" : "Sign In with Claude…") { store.signIn(kind) }
+                    .disabled(isWorking || status?.installed == false)
+            }
+            Button("Check Again") { Task { await store.refresh() } }
+                .disabled(store.isRefreshing)
+        }
+        if status?.installed == false, let message = status?.message {
+            SettingsNote(Text(message))
+        }
+    }
+
+    private var accountLine: String {
+        guard let status else { return String(localized: "Checking…") }
+        guard status.installed else { return String(localized: "\(status.program.programName) is not installed") }
+        guard status.signedIn else { return String(localized: "Not signed in") }
+        let plan = status.plan.map { " · \($0.capitalized)" } ?? ""
+        if let account = status.account, !account.isEmpty { return String(localized: "Signed in as \(account)") + plan }
+        return String(localized: "Signed in") + plan
+    }
+
+    @ViewBuilder
+    private var modelPickers: some View {
+        let chosen = store.settings(for: kind)
+        let models = store.models[kind] ?? []
+        let efforts = models.first { $0.id == chosen.model }?.efforts
+            ?? (kind == .claude ? ["low", "medium", "high", "xhigh", "max"] : ["low", "medium", "high"])
+        HStack(spacing: 12) {
+            Picker("Model:", selection: Binding(get: { chosen.model }, set: { store.setModel($0, for: kind) })) {
+                Text("Default").tag("")
+                ForEach(models) { model in
+                    Text(model.name).tag(model.id)
                 }
-                .keyboardShortcut(.defaultAction)
-                .disabled(provider.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                if !chosen.model.isEmpty, !models.contains(where: { $0.id == chosen.model }) {
+                    Text(chosen.model).tag(chosen.model)
+                }
             }
-        }
-        .padding(20)
-        .frame(width: 520)
-        .onAppear {
-            if !isNew, provider.kind.usesKey { key = AIKeychain.get(provider.id) ?? "" }
-            keyChanged = isNew
-        }
-    }
-
-    /// A client built from the fields as they stand, before saving.
-    private var draftClient: AIClient {
-        switch provider.kind {
-        case .anthropic: AnthropicClient(apiKey: key, model: provider.model)
-        case .appleOnDevice: AppleOnDeviceClient()
-        default: OpenAICompatibleClient(baseURL: provider.baseURL, apiKey: key, model: provider.model)
-        }
-    }
-
-    private func loadModels() {
-        isWorking = true
-        status = nil
-        Task {
-            do {
-                models = try await draftClient.listModels()
-                status = models.isEmpty ? String(localized: "The server listed no models.") : String(localized: "\(models.count) models available.")
-                if provider.model.isEmpty, let first = models.first { provider.model = first }
-            } catch {
-                status = error.localizedDescription
+            .fixedSize()
+            Picker("Effort:", selection: Binding(get: { chosen.effort }, set: { store.setEffort($0, for: kind) })) {
+                Text("Default").tag("")
+                ForEach(efforts, id: \.self) { effort in
+                    Text(effort.capitalized).tag(effort)
+                }
             }
-            isWorking = false
+            .fixedSize()
+            Button("Test") { test() }
+                .disabled(isTesting)
+            if isTesting { ProgressView().controlSize(.small) }
         }
     }
 
     private func test() {
-        isWorking = true
-        status = String(localized: "Asking the model…")
+        isTesting = true
+        store.messages[kind] = nil
+        testReply = String(localized: "Asking the model…")
         Task {
             var reply = ""
             do {
                 let request = AIRequest(system: "Answer in one short sentence.",
-                                        messages: [AIChatMessage(role: .user, text: "Say hello and name yourself.")])
-                for try await fragment in draftClient.stream(request) {
+                                        messages: [AIChatMessage(role: .user, text: "Say hello and name the model you are.")])
+                for try await fragment in store.client(for: kind).stream(request) {
                     reply += fragment
-                    status = reply
+                    testReply = reply
                 }
-                if reply.isEmpty { status = String(localized: "The model answered with no text.") }
+                if reply.isEmpty { testReply = String(localized: "The model answered with no text.") }
             } catch {
-                status = error.localizedDescription
+                testReply = error.localizedDescription
             }
-            isWorking = false
+            isTesting = false
         }
     }
 }

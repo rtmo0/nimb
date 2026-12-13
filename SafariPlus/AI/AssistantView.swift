@@ -64,7 +64,7 @@ struct AssistantView: View {
         VStack(spacing: 0) {
             header
             Divider()
-            if store.providers.isEmpty {
+            if session.provider == nil {
                 noProvider
             } else {
                 conversation
@@ -73,6 +73,7 @@ struct AssistantView: View {
             inputBar
         }
         .frame(minWidth: 340, minHeight: 420)
+        .task { await store.refresh() }
     }
 
     private var header: some View {
@@ -111,7 +112,7 @@ struct AssistantView: View {
                 .foregroundStyle(.secondary)
             Text("No model is connected")
                 .font(.headline)
-            Text("Add Claude, OpenAI, a local Ollama or LM Studio server, or Apple Intelligence in Settings › AI.")
+            Text("Sign in to ChatGPT or Claude with your subscription in Settings › AI.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -153,16 +154,17 @@ struct AssistantView: View {
     private var inputBar: some View {
         HStack(spacing: 8) {
             Menu {
-                ForEach(store.providers) { provider in
+                ForEach(AIProviderKind.allCases) { provider in
                     Button {
-                        session.providerID = provider.id
+                        session.providerKind = provider
                     } label: {
-                        if provider.id == session.provider?.id {
-                            Label(provider.displayName, systemImage: "checkmark")
+                        if provider == session.provider {
+                            Label(store.displayName(provider), systemImage: "checkmark")
                         } else {
-                            Text(provider.displayName)
+                            Text(store.displayName(provider))
                         }
                     }
+                    .disabled(!store.isReady(provider) && !store.status.isEmpty)
                 }
                 Divider()
                 Button("Clear Chat") { session.clearChat() }
@@ -172,7 +174,7 @@ struct AssistantView: View {
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .help(session.provider?.displayName ?? "")
+            .help(session.provider.map(store.displayName) ?? "")
 
             TextField("Ask about this page", text: $question, axis: .vertical)
                 .textFieldStyle(.plain)

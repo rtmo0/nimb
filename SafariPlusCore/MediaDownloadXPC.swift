@@ -26,6 +26,21 @@ public enum MediaServiceName {
     func reveal(_ jobID: String)
     /// Downloads or refreshes yt-dlp, ffmpeg, ffprobe and deno.
     func updateTools(_ reply: @escaping (String?) -> Void)
+
+    // MARK: AI by subscription (see AISubscriptionXPC.swift)
+
+    /// Replies with JSON `[AIAccountStatus]`, one per program.
+    func aiStatus(_ reply: @escaping (Data) -> Void)
+    /// Signs the program in through the browser (OAuth); replies with an error, or nil.
+    func aiSignIn(_ program: String, reply: @escaping (String?) -> Void)
+    func aiSignOut(_ program: String, reply: @escaping (String?) -> Void)
+    /// Replies with JSON `[AIModelInfo]`.
+    func aiModels(_ program: String, reply: @escaping (Data) -> Void)
+    /// Starts an answer for a JSON `AISubscriptionRequest`; replies with its id.
+    func aiStart(_ request: Data, reply: @escaping (String) -> Void)
+    /// Replies with a JSON `AIStreamChunk`: the text since the last poll.
+    func aiPoll(_ id: String, reply: @escaping (Data) -> Void)
+    func aiCancel(_ id: String)
 }
 
 @frozen public enum MediaKind: String, Codable, Sendable, CaseIterable {

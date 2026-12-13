@@ -1439,3 +1439,27 @@ To re-enable these filters, disable other large filters and apply changes again.
 "The server answered %lld." = "Сервер ответил кодом %lld.";
 "Too many requests or no credit left (429)." = "Слишком много запросов или закончился баланс (429).";
 "The server or model was not found (404)." = "Сервер или модель не найдены (404).";
+
+/* AI: ChatGPT and Claude by subscription */
+"ChatGPT" = "ChatGPT";
+"Claude" = "Claude";
+"Claude Subscription" = "Подписка Claude";
+"API Key" = "API-ключ";
+"Saved in Keychain" = "Сохранён в Связке ключей";
+"Save Key" = "Сохранить ключ";
+"Sign Out" = "Выйти";
+"Sign In with ChatGPT…" = "Войти через ChatGPT…";
+"Sign In with Claude…" = "Войти через Claude…";
+"Check Again" = "Проверить снова";
+"Checking…" = "Проверка…";
+"%@ is not installed" = "%@ не установлен";
+"Not signed in" = "Вход не выполнен";
+"Signed in" = "Вход выполнен";
+"Signed in as %@" = "Вход выполнен: %@";
+"Effort:" = "Усилие:";
+"Finish signing in in your browser…" = "Завершите вход в браузере…";
+"Safari+ could not reach its helper service." = "Safari+ не смог связаться со своей вспомогательной службой.";
+"Sign in to ChatGPT or Claude in Settings › AI first." = "Сначала войдите в ChatGPT или Claude в «Настройки › ИИ».";
+"Sign in to ChatGPT or Claude with your subscription in Settings › AI." = "Войдите в ChatGPT или Claude со своей подпиской в «Настройки › ИИ».";
+"Get a key at console.anthropic.com › API Keys. Use is billed to that account, not to a Claude subscription." = "Ключ можно получить на console.anthropic.com › API Keys. Оплата идёт с этого аккаунта, а не с подписки Claude.";
+"Safari+ runs OpenAI’s Codex and Anthropic’s Claude Code, signed in with your own account; the sign-in stays with them, in ~/.codex and ~/.claude. Page text goes only to the provider you choose. The page assistant opens from the Safari+ button in Safari (Ask AI) or with View › Assistant." = "Safari+ запускает Codex от OpenAI и Claude Code от Anthropic под вашим аккаунтом; вход хранится у них, в ~/.codex и ~/.claude. Текст страницы уходит только выбранному провайдеру. Ассистент страницы открывается кнопкой Safari+ в Safari («Спросить ИИ») или через «Вид › Ассистент».";

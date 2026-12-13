@@ -55,6 +55,7 @@ enum ProcessRunner {
         arguments: [String],
         environment: [String: String],
         currentDirectory: URL? = nil,
+        input: Data? = nil,
         handle: ProcessHandle,
         onStdout: @escaping @Sendable (String) -> Void,
         onStderr: @escaping @Sendable (String) -> Void
@@ -68,7 +69,10 @@ enum ProcessRunner {
         let stderr = Pipe()
         process.standardOutput = stdout
         process.standardError = stderr
-        process.standardInput = FileHandle.nullDevice
+        // Written from another thread once the process runs: a pipe holds only 64 KB, and a
+        // prompt with a page in it is often more.
+        let stdin = input.map { _ in Pipe() }
+        process.standardInput = stdin ?? FileHandle.nullDevice
 
         let outReader = LineReader(onLine: onStdout)
         let errReader = LineReader(onLine: onStderr)
@@ -87,6 +91,12 @@ enum ProcessRunner {
             }
             do {
                 try process.run()
+                if let stdin, let input {
+                    DispatchQueue.global().async {
+                        try? stdin.fileHandleForWriting.write(contentsOf: input)
+                        try? stdin.fileHandleForWriting.close()
+                    }
+                }
             } catch {
                 stdout.fileHandleForReading.readabilityHandler = nil
                 stderr.fileHandleForReading.readabilityHandler = nil
@@ -97,7 +107,7 @@ enum ProcessRunner {
 }
 
 /// Splits a byte stream into UTF-8 lines; yt-dlp ends progress updates with \r or \n.
-private final class LineReader: @unchecked Sendable {
+final class LineReader: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = Data()
     private let onLine: @Sendable (String) -> Void

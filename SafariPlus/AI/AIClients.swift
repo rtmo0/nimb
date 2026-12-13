@@ -2,13 +2,13 @@
 //  AIClients.swift
 //  Safari+
 //
-//  One streaming chat interface over every provider: Claude's Messages API,
-//  any OpenAI-compatible server (OpenAI, Ollama, LM Studio, OpenRouter…) and
-//  Apple's on-device model.
+//  One streaming chat interface over both providers: ChatGPT and Claude by
+//  subscription (Codex and Claude Code, run by MediaService), and Claude's
+//  Messages API with a key.
 //
 
 import Foundation
-import FoundationModels
+import SafariPlusCore
 
 struct AIChatMessage: Codable, Identifiable, Equatable {
     enum Role: String, Codable { case user, assistant }
@@ -26,8 +26,6 @@ struct AIRequest {
 protocol AIClient: Sendable {
     /// Streams the reply as text fragments.
     func stream(_ request: AIRequest) -> AsyncThrowingStream<String, Error>
-    /// Model identifiers the provider offers, for the settings picker.
-    func listModels() async throws -> [String]
     /// The most text this model should get in one request; nil means no practical limit.
     var contextCharacterBudget: Int? { get }
 }
@@ -94,6 +92,9 @@ private func json(_ payload: String) -> [String: Any]? {
 struct AnthropicClient: AIClient {
     var apiKey: String
     var model: String
+    var effort: String?
+
+    static let defaultModel = "claude-opus-5-5"
 
     static let apiVersion = "2026-10-21"
     /// Models that accept server-side fallbacks when a safety classifier declines.
@@ -120,7 +121,7 @@ struct AnthropicClient: AIClient {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let modelID = model.isEmpty ? AIProviderKind.anthropic.defaultModel : model
+                    let modelID = Self.apiModel(model)
                     var body: [String: Any] = [
                         "model": modelID,
                         "max_tokens": 64000,
@@ -128,7 +129,7 @@ struct AnthropicClient: AIClient {
                         "system": chat.system,
                         "messages": chat.messages.map { ["role": $0.role.rawValue, "content": $0.text] },
                         // Page questions are reading, not hard reasoning; medium keeps replies quick.
-                        "output_config": ["effort": "medium"],
+                        "output_config": ["effort": effort ?? "medium"],
                     ]
                     var beta: String?
                     if Self.fallbackModels.contains(modelID) {
@@ -165,132 +166,81 @@ struct AnthropicClient: AIClient {
         }
     }
 
-    func listModels() async throws -> [String] {
-        let request = try makeRequest(path: "/models?limit=100")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw AIError(message: apiErrorMessage(status: (response as? HTTPURLResponse)?.statusCode ?? 0,
-                                                   body: String(data: data, encoding: .utf8) ?? ""))
+    /// Claude Code's family names ("opus") mean the newest model of the family; the API wants an id.
+    static func apiModel(_ model: String) -> String {
+        switch model {
+        case "", "opus": defaultModel
+        case "sonnet": "claude-sonnet-5-5"
+        case "haiku": "claude-haiku-5-5"
+        case "fable": "claude-fable-5-2"
+        default: model
         }
-        let items = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? []
-        return items.compactMap { $0["id"] as? String }
     }
 }
 
-// MARK: - OpenAI-compatible (OpenAI, Ollama, LM Studio, OpenRouter, …)
+// MARK: - By subscription (Codex, Claude Code)
 
-struct OpenAICompatibleClient: AIClient {
-    var baseURL: String
-    var apiKey: String
+/// ChatGPT or Claude through the program MediaService runs, signed in with the user's subscription.
+struct SubscriptionClient: AIClient {
+    var program: AISubscriptionProgram
     var model: String
+    var effort: String?
 
-    var contextCharacterBudget: Int? {
-        // Local models usually run with an 8–32K token window.
-        let host = URL(string: baseURL)?.host ?? ""
-        return host == "localhost" || host == "127.0.0.1" ? 24_000 : nil
-    }
+    var contextCharacterBudget: Int? { nil }
 
-    private func endpoint(_ path: String) throws -> URL {
-        let trimmed = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
-        guard let url = URL(string: trimmed + path), url.scheme?.hasPrefix("http") == true else {
-            throw AIError(message: String(localized: "The server address is not valid."))
+    /// The conversation as one prompt, for a new run: the earlier turns go in as text, the oldest first left out
+    /// past `limit` bytes. AI Studio's SubscriptionBackend.prompt.
+    static func prompt(messages: [AIChatMessage], limit: Int = 4_000_000) -> String {
+        var earlier = messages.dropLast().compactMap { message -> String? in
+            let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return nil }
+            return (message.role == .user ? "User: " : "You: ") + text
         }
-        return url
-    }
-
-    private func authorize(_ request: inout URLRequest) {
-        if !apiKey.isEmpty { request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
+        var size = earlier.reduce(0) { $0 + $1.utf8.count } + (messages.last?.text.utf8.count ?? 0)
+        while size > limit, !earlier.isEmpty { size -= earlier.removeFirst().utf8.count }
+        let last = messages.last?.text ?? ""
+        if earlier.isEmpty { return last }
+        return "The conversation so far:\n" + earlier.joined(separator: "\n\n") + "\n\nNow answer this:\n" + last
     }
 
     func stream(_ chat: AIRequest) -> AsyncThrowingStream<String, Error> {
-        AsyncThrowingStream { continuation in
+        var system = chat.system
+        var prompt = Self.prompt(messages: chat.messages)
+        // Claude Code takes its instructions as an argument, and arguments are limited in size: a long page
+        // goes in the prompt instead.
+        if program == .claude, system.utf8.count > 100_000 {
+            prompt = system + "\n\n" + prompt
+            system = ""
+        }
+        let request = AISubscriptionRequest(program: program, model: model, effort: effort, system: system, prompt: prompt)
+        return AsyncThrowingStream { continuation in
             let task = Task {
-                do {
-                    guard !model.isEmpty else { throw AIError(message: String(localized: "Choose a model in Settings › AI.")) }
-                    var request = URLRequest(url: try endpoint("/chat/completions"))
-                    request.httpMethod = "POST"
-                    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                    request.timeoutInterval = 600
-                    authorize(&request)
-                    var messages: [[String: String]] = [["role": "system", "content": chat.system]]
-                    messages += chat.messages.map { ["role": $0.role.rawValue, "content": $0.text] }
-                    request.httpBody = try JSONSerialization.data(withJSONObject: [
-                        "model": model, "messages": messages, "stream": true,
-                    ])
-                    await readEventStream(request, continuation: continuation) { payload in
-                        guard let event = json(payload) else { return nil }
-                        if let error = event["error"] as? [String: Any] {
-                            throw AIError(message: error["message"] as? String ?? "Server error.")
-                        }
-                        let choice = (event["choices"] as? [[String: Any]])?.first
-                        return (choice?["delta"] as? [String: Any])?["content"] as? String
-                    }
-                } catch {
-                    continuation.finish(throwing: error)
+                let service = AIServiceClient.shared
+                let id = await service.start(request)
+                guard !id.isEmpty else {
+                    continuation.finish(throwing: AIError(message: String(localized: "Safari+ could not reach its helper service.")))
+                    return
                 }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-
-    func listModels() async throws -> [String] {
-        var request = URLRequest(url: try endpoint("/models"))
-        authorize(&request)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw AIError(message: apiErrorMessage(status: (response as? HTTPURLResponse)?.statusCode ?? 0,
-                                                   body: String(data: data, encoding: .utf8) ?? ""))
-        }
-        let items = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? []
-        return items.compactMap { $0["id"] as? String }.sorted()
-    }
-}
-
-// MARK: - Apple Intelligence (Foundation Models, on device)
-
-struct AppleOnDeviceClient: AIClient {
-    /// The on-device model has a 4096-token window shared by prompt and answer.
-    var contextCharacterBudget: Int? { 7_000 }
-
-    static var availabilityMessage: String? {
-        switch SystemLanguageModel.default.availability {
-        case .available: return nil
-        case .unavailable(.deviceNotEligible): return String(localized: "This Mac does not support Apple Intelligence.")
-        case .unavailable(.appleIntelligenceNotEnabled): return String(localized: "Turn on Apple Intelligence in System Settings.")
-        case .unavailable(.modelNotReady): return String(localized: "The Apple Intelligence model is still downloading.")
-        case .unavailable: return String(localized: "Apple Intelligence is not available.")
-        }
-    }
-
-    func stream(_ chat: AIRequest) -> AsyncThrowingStream<String, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    if let message = Self.availabilityMessage { throw AIError(message: message) }
-                    let session = LanguageModelSession(instructions: chat.system)
-                    // The session starts empty, so earlier turns travel inside the prompt.
-                    let history = chat.messages.dropLast().map { "\($0.role == .user ? "User" : "Assistant"): \($0.text)" }
-                    let question = chat.messages.last?.text ?? ""
-                    let prompt = history.isEmpty ? question : history.joined(separator: "\n\n") + "\n\nUser: " + question
-                    var sent = ""
-                    for try await snapshot in session.streamResponse(to: prompt) {
-                        let full = snapshot.content
-                        // Snapshots carry the whole answer so far; pass on only what is new.
-                        if full.hasPrefix(sent) {
-                            continuation.yield(String(full.dropFirst(sent.count)))
-                        } else {
-                            continuation.yield(full)
+                await withTaskCancellationHandler {
+                    while !Task.isCancelled {
+                        let chunk = await service.poll(id)
+                        if !chunk.text.isEmpty { continuation.yield(chunk.text) }
+                        if chunk.done {
+                            if let error = chunk.error {
+                                continuation.finish(throwing: AIError(message: error))
+                            } else {
+                                continuation.finish()
+                            }
+                            return
                         }
-                        sent = full
+                        try? await Task.sleep(for: .milliseconds(120))
                     }
                     continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
+                } onCancel: {
+                    service.cancel(id)
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
         }
     }
-
-    func listModels() async throws -> [String] { ["default"] }
 }
