@@ -148,6 +148,7 @@ struct safariPlusApp: App {
                 Button("Show Enabled Only") { post(.safariPlusToggleEnabledOnlyRequest) }
                     .keyboardShortcut("e", modifiers: [.command, .option])
                     .disabled(appMode == .basic)
+                OpenDownloadsButton()
                 Button("Logs") { post(.safariPlusShowLogsRequest) }
                     .keyboardShortcut("l", modifiers: [.command, .option])
                 Button(filterManager.isBlockingPaused ? "Resume Blocking" : "Pause Blocking") {
@@ -182,6 +183,13 @@ struct safariPlusApp: App {
             }
         }
 
+        Window("Downloads", id: DownloadsWindow.id) {
+            DownloadsView(manager: MediaDownloadManager.shared)
+                .modifier(AppAppearanceModifier(appearance: appearance))
+        }
+        .defaultSize(width: 560, height: 440)
+        .handlesExternalEvents(matching: Set<String>())
+
         // Safari-style settings: a separate window with a toolbar of panes (⌘,).
         Settings {
             SettingsView(filterManager: filterManager)
@@ -204,5 +212,15 @@ struct safariPlusApp: App {
 
     private func post(_ name: Notification.Name, _ object: Int? = nil) {
         NotificationCenter.default.post(name: name, object: object)
+    }
+}
+
+/// View › Downloads (⌥⌘D). Commands cannot read the environment, so a view does.
+private struct OpenDownloadsButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Downloads") { openWindow(id: DownloadsWindow.id) }
+            .keyboardShortcut("d", modifiers: [.command, .option])
     }
 }

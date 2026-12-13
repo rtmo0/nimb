@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5AFE00000000000000000000 /* MediaService.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 5AFE00000000000000000002 /* MediaService.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5AFE00000000000000000001 /* SafariPlusCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C1A41C452DE089C50056F63D /* SafariPlusCore.framework */; };
 		09510858A3FA4419B8C89C1B /* FilterUpdateAgent in Embed Helper Executables */ = {isa = PBXBuildFile; fileRef = BB792A9EC0684311ACB5C861 /* FilterUpdateAgent */; platformFilters = (macos, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		867CCA302F696EA200719EFE /* SafariPlus Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 867CCA182F696EA200719EFE /* SafariPlus Extension.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		867CCA392F696F2200719EFE /* SafariPlusCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C1A41C452DE089C50056F63D /* SafariPlusCore.framework */; };
@@ -162,6 +164,7 @@
 			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
 			dstSubfolderSpec = 16;
 			files = (
+				5AFE00000000000000000000 /* MediaService.xpc in Embed XPC Services */,
 				C1A287482E73617D00F5B43D /* FilterUpdateService.xpc in Embed XPC Services */,
 			);
 			name = "Embed XPC Services";
@@ -208,6 +211,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		5AFE00000000000000000002 /* MediaService.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = MediaService.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		1F8FF88D807847A6A8DA5FF2 /* FilterUpdateAgent.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FilterUpdateAgent.entitlements; sourceTree = "<group>"; };
 		5B11398F3DD54AE88AB707EA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5FDD950C25AE42E1AE1469FC /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
@@ -227,6 +231,13 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		5AFE00000000000000000003 /* Exceptions for "MediaService" folder in "MediaService" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 5AFE00000000000000000005 /* MediaService */;
+		};
 		867CCA342F696EA200719EFE /* Exceptions for "SafariPlus Extension" folder in "SafariPlus Extension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -301,6 +312,14 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		5AFE00000000000000000004 /* MediaService */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5AFE00000000000000000003 /* Exceptions for "MediaService" folder in "MediaService" target */,
+			);
+			path = MediaService;
+			sourceTree = "<group>";
+		};
 		867CCA192F696EA200719EFE /* SafariPlus Extension */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -392,6 +411,14 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		5AFE00000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5AFE00000000000000000001 /* SafariPlusCore.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		569DD2C4E2C440139C01FD0D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -519,6 +546,7 @@
 				C1F16C192DE354FB0031E7EF /* Blocker Foreign */,
 				C1F16C2D2DE355150031E7EF /* Blocker Custom */,
 				C1A2873E2E73617D00F5B43D /* FilterUpdateService */,
+				5AFE00000000000000000004 /* MediaService */,
 				19A5776A6FD74CF39C610F99 /* FilterUpdateAgent */,
 				F00100000000000000000004 /* FilterUpdateLoginItem */,
 				867CCA192F696EA200719EFE /* SafariPlus Extension */,
@@ -539,6 +567,7 @@
 				C1F16C172DE354FB0031E7EF /* Blocker Foreign.appex */,
 				C1F16C2B2DE355150031E7EF /* Blocker Custom.appex */,
 				C1A2873D2E73617D00F5B43D /* FilterUpdateService.xpc */,
+				5AFE00000000000000000002 /* MediaService.xpc */,
 				BB792A9EC0684311ACB5C861 /* FilterUpdateAgent */,
 				F00100000000000000000003 /* FilterUpdateLoginItem.app */,
 				867CCA182F696EA200719EFE /* SafariPlus Extension.appex */,
@@ -567,6 +596,26 @@
 /* End PBXHeadersBuildPhase section */
 
 /* Begin PBXNativeTarget section */
+		5AFE00000000000000000005 /* MediaService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5AFE0000000000000000000B /* Build configuration list for PBXNativeTarget "MediaService" */;
+			buildPhases = (
+				5AFE00000000000000000006 /* Sources */,
+				5AFE00000000000000000007 /* Frameworks */,
+				5AFE00000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5AFE00000000000000000004 /* MediaService */,
+			);
+			name = MediaService;
+			productName = MediaService;
+			productReference = 5AFE00000000000000000002 /* MediaService.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
 		867CCA172F696EA200719EFE /* SafariPlus Extension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 867CCA332F696EA200719EFE /* Build configuration list for PBXNativeTarget "SafariPlus Extension" */;
@@ -825,6 +874,9 @@
 					867CCA172F696EA200719EFE = {
 						CreatedOnToolsVersion = 26.3;
 					};
+					5AFE00000000000000000005 = {
+						CreatedOnToolsVersion = 26.0;
+					};
 					C1A2873C2E73617D00F5B43D = {
 						CreatedOnToolsVersion = 26.0;
 					};
@@ -897,12 +949,20 @@
 				C1F16C162DE354FB0031E7EF /* Blocker Foreign */,
 				C1F16C2A2DE355150031E7EF /* Blocker Custom */,
 				C1A2873C2E73617D00F5B43D /* FilterUpdateService */,
+				5AFE00000000000000000005 /* MediaService */,
 				867CCA172F696EA200719EFE /* SafariPlus Extension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		5AFE00000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5F398FC94DF446C7A1A5A11F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1006,6 +1066,13 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		5AFE00000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0516AA17D052481D805BAE3E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1179,6 +1246,92 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		5AFE0000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MediaService/MediaService.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9RPGMR27AY;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MediaService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MediaService;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rtmo0.SafariPlus.MediaService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = NO;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		5AFE00000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MediaService/MediaService.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9RPGMR27AY;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MediaService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MediaService;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rtmo0.SafariPlus.MediaService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = NO;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
 		4A197C85937143978D7A5A52 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -2121,6 +2274,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		5AFE0000000000000000000B /* Build configuration list for PBXNativeTarget "MediaService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5AFE00000000000000000009 /* Debug */,
+				5AFE0000000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		867CCA332F696EA200719EFE /* Build configuration list for PBXNativeTarget "SafariPlus Extension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

@@ -1,0 +1,337 @@
+//
+//  MediaQueue.swift
+//  MediaService
+//
+//  Runs downloads two at a time and keeps the job list, which survives a
+//  service restart in jobs.json.
+//
+
+import Foundation
+import SafariPlusCore
+import os.log
+import XPC
+
+actor MediaQueue {
+    static let shared = MediaQueue()
+
+    private let log = Logger(subsystem: "com.rtmo0.SafariPlus.MediaService", category: "Queue")
+    private let maxConcurrent = 2
+    private let historyLimit = 100
+
+    private var jobs: [MediaJob] = []
+    private var running: [String: ProcessHandle] = [:]
+    private var loaded = false
+
+    private var historyURL: URL {
+        MediaTools.shared.supportDirectory.appendingPathComponent("media-jobs.json")
+    }
+
+    // MARK: Public API
+
+    func enqueue(_ request: MediaDownloadRequest) async -> String {
+        await loadIfNeeded()
+        let job = MediaJob(request: request)
+        jobs.insert(job, at: 0)
+        await save()
+        pump()
+        return job.id
+    }
+
+    func snapshot() async -> MediaServiceSnapshot {
+        await loadIfNeeded()
+        let tools = await MediaTools.shared.status
+        return MediaServiceSnapshot(jobs: jobs, tools: tools)
+    }
+
+    func cancel(_ id: String) async {
+        if let handle = running[id] {
+            handle.cancel()
+        } else {
+            update(id) { job in
+                guard job.state.isActive else { return }
+                job.state = .cancelled
+                job.finishedAt = Date()
+            }
+            await save()
+        }
+    }
+
+    func retry(_ id: String) async {
+        update(id) { job in
+            guard !job.state.isActive else { return }
+            job.state = .queued
+            job.progress = nil
+            job.error = nil
+            job.finishedAt = nil
+        }
+        await save()
+        pump()
+    }
+
+    func remove(_ id: String) async {
+        running[id]?.cancel()
+        jobs.removeAll { $0.id == id }
+        await save()
+    }
+
+    func clearFinished() async {
+        jobs.removeAll { !$0.state.isActive }
+        await save()
+    }
+
+    func outputPath(of id: String) -> String? {
+        jobs.first { $0.id == id }?.outputPath
+    }
+
+    // MARK: Scheduling
+
+    private func pump() {
+        while running.count < maxConcurrent,
+              let next = jobs.last(where: { $0.state == .queued && running[$0.id] == nil }) {
+            let handle = ProcessHandle()
+            running[next.id] = handle
+            if running.count == 1 { xpc_transaction_begin() }
+            Task { await self.run(next.id, handle: handle) }
+        }
+    }
+
+    private func finish(_ id: String) async {
+        running[id] = nil
+        if running.isEmpty { xpc_transaction_end() }
+        await save()
+        pump()
+    }
+
+    // MARK: One job
+
+    private func run(_ id: String, handle: ProcessHandle) async {
+        guard let job = jobs.first(where: { $0.id == id }) else { return await finish(id) }
+        let tools = MediaTools.shared
+
+        update(id) { $0.state = .preparingTools }
+        do {
+            try await tools.ensureReady()
+        } catch {
+            fail(id, error.localizedDescription)
+            return await finish(id)
+        }
+        if handle.isCancelled { return await cancelled(id) }
+
+        let outputFolder = folder(for: job.request)
+        do {
+            try FileManager.default.createDirectory(at: outputFolder, withIntermediateDirectories: true)
+        } catch {
+            fail(id, "Could not create \(outputFolder.path).")
+            return await finish(id)
+        }
+
+        let ytDlp = await tools.ytDlp
+        let arguments = YtDlpArguments.make(for: job.request, outputFolder: outputFolder,
+                                             toolsFolder: tools.binDirectory,
+                                             tempFolder: tools.supportDirectory.appendingPathComponent("MediaTemp"))
+        let environment = await tools.environment()
+        update(id) { $0.state = .downloading; $0.progress = 0 }
+
+        let errors = ErrorCollector()
+        let status: Int32
+        do {
+            status = try await ProcessRunner.stream(
+                ytDlp, arguments: arguments, environment: environment, handle: handle,
+                onStdout: { line in Task { await self.handleOutput(line, for: id) } },
+                onStderr: { line in errors.append(line) }
+            )
+        } catch {
+            fail(id, error.localizedDescription)
+            return await finish(id)
+        }
+        // Output lines are delivered through tasks; let them land before reading the job.
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        if handle.isCancelled { return await cancelled(id) }
+
+        guard status == 0, let path = jobs.first(where: { $0.id == id })?.outputPath,
+              FileManager.default.fileExists(atPath: path) else {
+            fail(id, errors.summary ?? "yt-dlp stopped with code \(status).")
+            return await finish(id)
+        }
+
+        if job.request.kind == .audio, job.request.addToMusic {
+            update(id) { $0.state = .addingToMusic; $0.progress = nil }
+            if let outcome = await MusicLibrary.add(path, playlist: job.request.playlist) {
+                update(id) { job in
+                    job.outputPath = outcome.path
+                    job.addedToMusic = true
+                    job.error = outcome.note
+                }
+            } else {
+                update(id) { $0.error = "The file was saved but could not be added to Music." }
+            }
+        }
+
+        update(id) { job in
+            job.state = .finished
+            job.progress = 1
+            job.speedBytesPerSecond = nil
+            job.finishedAt = Date()
+        }
+        log.info("Finished \(id, privacy: .public)")
+        await finish(id)
+    }
+
+    private func handleOutput(_ line: String, for id: String) {
+        if line.hasPrefix("SPTITLE ") {
+            let title = String(line.dropFirst("SPTITLE ".count))
+            update(id) { if $0.title == nil || $0.title == "NA" { $0.title = title } }
+        } else if line.hasPrefix("SPFILE ") {
+            let path = String(line.dropFirst("SPFILE ".count))
+            update(id) { $0.outputPath = path; $0.state = .converting }
+        } else if line.hasPrefix("SPPROG ") {
+            let fields = line.dropFirst("SPPROG ".count).split(separator: " ").map { Double($0) }
+            guard fields.count >= 4 else { return }
+            let done = fields[0]
+            let total = fields[1] ?? fields[2]
+            update(id) { job in
+                guard job.state == .downloading || job.state == .converting else { return }
+                if let done, let total, total > 0 {
+                    let fraction = min(1, done / total)
+                    job.progress = fraction
+                    job.state = fraction >= 1 ? .converting : .downloading
+                }
+                job.speedBytesPerSecond = fields[3]
+            }
+        }
+    }
+
+    private func folder(for request: MediaDownloadRequest) -> URL {
+        if let custom = request.outputFolder, !custom.isEmpty {
+            return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
+        }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        return request.kind == .audio
+            ? home.appendingPathComponent("Music/Safari+", isDirectory: true)
+            : home.appendingPathComponent("Movies/Safari+", isDirectory: true)
+    }
+
+    private func cancelled(_ id: String) async {
+        update(id) { job in
+            job.state = .cancelled
+            job.speedBytesPerSecond = nil
+            job.finishedAt = Date()
+        }
+        await finish(id)
+    }
+
+    private func fail(_ id: String, _ message: String) {
+        log.error("Job \(id, privacy: .public) failed: \(message, privacy: .public)")
+        update(id) { job in
+            job.state = .failed
+            job.error = message
+            job.speedBytesPerSecond = nil
+            job.finishedAt = Date()
+        }
+    }
+
+    private func update(_ id: String, _ change: (inout MediaJob) -> Void) {
+        guard let index = jobs.firstIndex(where: { $0.id == id }) else { return }
+        change(&jobs[index])
+    }
+
+    // MARK: Persistence
+
+    private func loadIfNeeded() async {
+        guard !loaded else { return }
+        loaded = true
+        _ = await MediaTools.shared.refreshStatus()
+        guard let data = try? Data(contentsOf: historyURL),
+              let saved = try? JSONDecoder().decode([MediaJob].self, from: data) else { return }
+        // Jobs that were running when the service stopped did not finish.
+        jobs = saved.map { job in
+            var job = job
+            if job.state.isActive {
+                job.state = .failed
+                job.error = "Interrupted. Use Retry to start again."
+            }
+            return job
+        }
+    }
+
+    private func save() async {
+        if jobs.count > historyLimit {
+            jobs = Array(jobs.prefix(historyLimit))
+        }
+        let url = historyURL
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(jobs) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+}
+
+/// Keeps yt-dlp's error lines; the last ERROR line is what the user needs.
+private final class ErrorCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+
+    func append(_ line: String) {
+        lock.lock(); defer { lock.unlock() }
+        lines.append(line)
+        if lines.count > 200 { lines.removeFirst(lines.count - 200) }
+    }
+
+    var summary: String? {
+        lock.lock(); defer { lock.unlock() }
+        if let error = lines.last(where: { $0.hasPrefix("ERROR:") }) {
+            return String(error.dropFirst("ERROR:".count)).trimmingCharacters(in: .whitespaces)
+        }
+        return lines.last
+    }
+}
+
+enum YtDlpArguments {
+    static func make(for request: MediaDownloadRequest, outputFolder: URL, toolsFolder: URL, tempFolder: URL) -> [String] {
+        var args = [
+            "--no-playlist",
+            "--newline",
+            "--progress",
+            "--no-simulate",
+            "--no-mtime",
+            "--embed-metadata",
+            "--embed-thumbnail",
+            "--convert-thumbnails", "jpg",
+            "--ffmpeg-location", toolsFolder.path,
+            "--paths", outputFolder.path,
+            "--paths", "temp:\(tempFolder.path)",
+            "--output", "%(title).180B.%(ext)s",
+            "--print", "before_dl:SPTITLE %(title)s",
+            "--print", "after_move:SPFILE %(filepath)s",
+            "--progress-template",
+            "download:SPPROG %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.speed)s",
+        ]
+        switch request.kind {
+        case .audio:
+            args += [
+                "--format", "bestaudio[ext=m4a]/bestaudio/best",
+                "--extract-audio",
+                "--audio-format", request.audioFormat.rawValue,
+                "--audio-quality", "0",
+                // Square cover art: cut the middle of the 16:9 thumbnail.
+                "--postprocessor-args",
+                "ThumbnailsConvertor+ffmpeg_o:-c:v mjpeg -qmin 1 -qscale:v 1 -vf crop=\"'if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'\"",
+                // Videos without music metadata: the channel stands in for the artist.
+                "--parse-metadata", "%(artist,creator,uploader,channel)s:%(meta_artist)s",
+            ]
+        case .video:
+            var sort = ["vcodec:h264", "acodec:aac"]
+            if let height = request.videoQuality.maxHeight {
+                sort.insert("res:\(height)", at: 0)
+            }
+            args += [
+                "--format", "bestvideo*+bestaudio/best",
+                "--format-sort", sort.joined(separator: ","),
+                "--merge-output-format", "mp4",
+            ]
+        }
+        args.append("--")
+        args.append(request.url)
+        return args
+    }
+}

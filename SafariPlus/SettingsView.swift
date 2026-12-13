@@ -460,6 +460,7 @@ struct SettingsView: View {
         case .general: generalPane
         case .protection: protectionPane
         case .websites: websitesPane
+        case .media: MediaSettingsPane()
         case .updates: updatesPane
         case .backup: backupPane
         case .advanced: advancedPane

@@ -340,5 +340,26 @@
         "example": "3"
       }
     }
+  },
+  "popup_media": {
+    "message": "Медиа"
+  },
+  "popup_media_audio": {
+    "message": "Аудио → Музыка"
+  },
+  "popup_media_video": {
+    "message": "Скачать видео"
+  },
+  "popup_media_sending": {
+    "message": "Передаю в Safari+…"
+  },
+  "popup_media_queued_audio": {
+    "message": "Загружаю. Трек появится в «Музыке»."
+  },
+  "popup_media_queued_video": {
+    "message": "Загружаю в «Фильмы › Safari+»."
+  },
+  "popup_media_failed": {
+    "message": "Safari+ не смог начать загрузку."
   }
 }

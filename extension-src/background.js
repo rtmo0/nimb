@@ -1828,6 +1828,7 @@
     return gpcSync;
   };
   const POPUP_ALLOWED_ACTIONS = new Set([
+    "downloadMedia",
     "logExtensionDiagnostic", "syncZapperRules", "getZapperRules",
     "getPopupState", "getBlockingPausedState", "getResumeRequestStatus", "resumeBlocking", "openApp",
     "getSiteDisabledState", "setSiteDisabledState", "setSiteZapperDisabled",

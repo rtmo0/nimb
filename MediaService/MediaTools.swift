@@ -1,0 +1,254 @@
+//
+//  MediaTools.swift
+//  MediaService
+//
+//  Installs and refreshes the command-line tools MediaService runs:
+//  yt-dlp (downloads), ffmpeg and ffprobe (merging, converting, cover art)
+//  and deno (the JavaScript runtime yt-dlp needs for YouTube). Every archive
+//  is checked against the SHA-256 its publisher lists next to it.
+//
+
+import CryptoKit
+import Foundation
+import SafariPlusCore
+import os.log
+
+enum MediaToolError: LocalizedError {
+    case download(String)
+    case checksum(String)
+    case unpack(String)
+    case missing(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .download(let name): "Could not download \(name)."
+        case .checksum(let name): "The checksum of \(name) does not match. The file was discarded."
+        case .unpack(let name): "Could not unpack \(name)."
+        case .missing(let name): "\(name) is not installed."
+        }
+    }
+}
+
+actor MediaTools {
+    static let shared = MediaTools()
+
+    private let log = Logger(subsystem: "com.rtmo0.SafariPlus.MediaService", category: "Tools")
+    private let fileManager = FileManager.default
+
+    let supportDirectory: URL
+    let binDirectory: URL
+    var ytDlp: URL { binDirectory.appendingPathComponent("yt-dlp") }
+    var ffmpeg: URL { binDirectory.appendingPathComponent("ffmpeg") }
+    var ffprobe: URL { binDirectory.appendingPathComponent("ffprobe") }
+    var deno: URL { binDirectory.appendingPathComponent("deno") }
+
+    private(set) var status = MediaToolsStatus()
+    private var installTask: Task<Void, Error>?
+
+    /// yt-dlp must keep up with site changes; it updates itself at most this often.
+    private let ytDlpUpdateInterval: TimeInterval = 24 * 60 * 60
+    private var stampURL: URL { supportDirectory.appendingPathComponent("tools-updated") }
+
+    private init() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        supportDirectory = base.appendingPathComponent("SafariPlus", isDirectory: true)
+        binDirectory = supportDirectory.appendingPathComponent("MediaTools", isDirectory: true)
+    }
+
+    // MARK: Status
+
+    func refreshStatus() async -> MediaToolsStatus {
+        var next = status
+        next.ytDlpVersion = isExecutable(ytDlp) ? await version(of: ytDlp, arguments: ["--version"]) : nil
+        next.ffmpegInstalled = isExecutable(ffmpeg) && isExecutable(ffprobe)
+        next.denoInstalled = isExecutable(deno)
+        next.lastUpdated = lastUpdate()
+        status = next
+        return next
+    }
+
+    private func version(of tool: URL, arguments: [String]) async -> String? {
+        guard let result = try? await ProcessRunner.run(tool, arguments: arguments, environment: environment()),
+              result.status == 0 else { return nil }
+        return result.stdout.split(separator: "\n").first.map { String($0).trimmingCharacters(in: .whitespaces) }
+    }
+
+    private func isExecutable(_ url: URL) -> Bool {
+        fileManager.isExecutableFile(atPath: url.path)
+    }
+
+    private func lastUpdate() -> Date? {
+        (try? fileManager.attributesOfItem(atPath: stampURL.path))?[.modificationDate] as? Date
+    }
+
+    /// The environment every tool runs with: our bin folder first, so yt-dlp finds deno and ffmpeg.
+    func environment() -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = ([binDirectory.path, "/usr/bin", "/bin", "/usr/sbin", "/sbin"]).joined(separator: ":")
+        env["LC_ALL"] = "en_US.UTF-8"
+        env["PYTHONIOENCODING"] = "utf-8"
+        return env
+    }
+
+    // MARK: Install and update
+
+    /// Installs whatever is missing and lets yt-dlp update itself once a day.
+    func ensureReady() async throws {
+        if let installTask { return try await installTask.value }
+        let missing = !isExecutable(ytDlp) || !isExecutable(ffmpeg) || !isExecutable(ffprobe) || !isExecutable(deno)
+        if missing {
+            try await install(force: false)
+            return
+        }
+        if let last = lastUpdate(), Date().timeIntervalSince(last) < ytDlpUpdateInterval { return }
+        // A failed self-update leaves the working copy in place.
+        _ = try? await ProcessRunner.run(ytDlp, arguments: ["--update"], environment: environment())
+        touchStamp()
+        _ = await refreshStatus()
+    }
+
+    /// Downloads every tool again (force) or only the missing ones.
+    func install(force: Bool) async throws {
+        if let installTask { return try await installTask.value }
+        let task = Task { try await performInstall(force: force) }
+        installTask = task
+        status.isUpdating = true
+        status.lastError = nil
+        defer {
+            installTask = nil
+            status.isUpdating = false
+        }
+        do {
+            try await task.value
+            touchStamp()
+            _ = await refreshStatus()
+        } catch {
+            status.lastError = error.localizedDescription
+            _ = await refreshStatus()
+            throw error
+        }
+    }
+
+    private func performInstall(force: Bool) async throws {
+        try fileManager.createDirectory(at: binDirectory, withIntermediateDirectories: true)
+
+        if force || !isExecutable(ytDlp) {
+            let base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/"
+            let file = try await download(URL(string: base + "yt-dlp_macos")!, name: "yt-dlp")
+            let sums = try await text(URL(string: base + "SHA2-256SUMS")!, name: "yt-dlp checksums")
+            try verify(file.location, expected: checksum(in: sums, for: "yt-dlp_macos"), name: "yt-dlp")
+            try place(file.location, at: ytDlp)
+        }
+        if force || !isExecutable(deno) {
+            let zip = "https://github.com/denoland/deno/releases/latest/download/deno-aarch64-apple-darwin.zip"
+            let file = try await download(URL(string: zip)!, name: "deno")
+            let sums = try await text(URL(string: zip + ".sha256sum")!, name: "deno checksum")
+            try verify(file.location, expected: checksum(in: sums, for: nil), name: "deno")
+            try await unzip(file.location, tool: "deno", to: deno)
+        }
+        for (tool, destination) in [("ffmpeg", ffmpeg), ("ffprobe", ffprobe)] where force || !isExecutable(destination) {
+            // The redirect resolves to a dated build; its checksum sits next to it.
+            let redirect = URL(string: "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/\(tool).zip")!
+            let file = try await download(redirect, name: tool)
+            let sums = try await text(file.finalURL.appendingPathExtension("sha256"), name: "\(tool) checksum")
+            try verify(file.location, expected: checksum(in: sums, for: nil), name: tool)
+            try await unzip(file.location, tool: tool, to: destination)
+        }
+    }
+
+    private func download(_ url: URL, name: String) async throws -> (location: URL, finalURL: URL) {
+        log.info("Downloading \(name, privacy: .public) from \(url.absoluteString, privacy: .public)")
+        do {
+            let (temp, response) = try await URLSession.shared.download(from: url)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                throw MediaToolError.download(name)
+            }
+            // The session deletes its file when this returns; keep a copy we own.
+            let kept = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try fileManager.moveItem(at: temp, to: kept)
+            return (kept, http.url ?? url)
+        } catch let error as MediaToolError {
+            throw error
+        } catch {
+            throw MediaToolError.download(name)
+        }
+    }
+
+    private func text(_ url: URL, name: String) async throws -> String {
+        do {
+            let (data, response) = try await URLSession.shared.data(from: url)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                  let string = String(data: data, encoding: .utf8) else { throw MediaToolError.download(name) }
+            return string
+        } catch let error as MediaToolError {
+            throw error
+        } catch {
+            throw MediaToolError.download(name)
+        }
+    }
+
+    /// The first SHA-256 on the line naming `file`, or in the text when `file` is nil.
+    private func checksum(in text: String, for file: String?) -> String? {
+        let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+        let candidates = file.map { name in lines.filter { $0.hasSuffix(" \(name)") || $0.hasSuffix("*\(name)") } } ?? lines
+        for line in candidates {
+            if let match = line.firstMatch(of: /[0-9a-fA-F]{64}/) {
+                return String(match.output).lowercased()
+            }
+        }
+        return nil
+    }
+
+    private func verify(_ file: URL, expected: String?, name: String) throws {
+        guard let expected else { throw MediaToolError.checksum(name) }
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        let actual = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        guard actual == expected else {
+            try? fileManager.removeItem(at: file)
+            throw MediaToolError.checksum(name)
+        }
+    }
+
+    private func unzip(_ archive: URL, tool: String, to destination: URL) async throws {
+        let folder = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer {
+            try? fileManager.removeItem(at: folder)
+            try? fileManager.removeItem(at: archive)
+        }
+        let result = try await ProcessRunner.run(
+            URL(fileURLWithPath: "/usr/bin/ditto"),
+            arguments: ["-x", "-k", archive.path, folder.path],
+            environment: environment()
+        )
+        guard result.status == 0 else { throw MediaToolError.unpack(tool) }
+        let enumerator = fileManager.enumerator(at: folder, includingPropertiesForKeys: nil)
+        while let item = enumerator?.nextObject() as? URL {
+            if item.lastPathComponent == tool {
+                try place(item, at: destination)
+                return
+            }
+        }
+        throw MediaToolError.unpack(tool)
+    }
+
+    private func place(_ file: URL, at destination: URL) throws {
+        if fileManager.fileExists(atPath: destination.path) {
+            try fileManager.removeItem(at: destination)
+        }
+        try fileManager.moveItem(at: file, to: destination)
+        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: destination.path)
+        // Files we download ourselves carry no quarantine flag, but clear it in case a copy did.
+        removexattr(destination.path, "com.apple.quarantine", 0)
+    }
+
+    private func touchStamp() {
+        try? fileManager.createDirectory(at: supportDirectory, withIntermediateDirectories: true)
+        fileManager.createFile(atPath: stampURL.path, contents: Data())
+        try? fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: stampURL.path)
+    }
+}

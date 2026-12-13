@@ -274,10 +274,18 @@
     "message": "Block Autoplay",
     "description": "Section title for the Block Autoplay controls in the popup; off by default."
   },
-  "popup_youtube_quality": { "message": "YouTube video quality" },
-  "popup_youtube_wifi": { "message": "Wi-Fi or Ethernet" },
-  "popup_youtube_mobile": { "message": "Cellular or hotspot" },
-  "popup_youtube_auto": { "message": "Auto" },
+  "popup_youtube_quality": {
+    "message": "YouTube video quality"
+  },
+  "popup_youtube_wifi": {
+    "message": "Wi-Fi or Ethernet"
+  },
+  "popup_youtube_mobile": {
+    "message": "Cellular or hotspot"
+  },
+  "popup_youtube_auto": {
+    "message": "Auto"
+  },
   "popup_autoplay_site": {
     "message": "Block autoplay on this site",
     "description": "Label for the per-site autoplay switch; overrides the global default either way."
@@ -347,5 +355,26 @@
         "example": "3"
       }
     }
+  },
+  "popup_media": {
+    "message": "Media"
+  },
+  "popup_media_audio": {
+    "message": "Audio to Music"
+  },
+  "popup_media_video": {
+    "message": "Download Video"
+  },
+  "popup_media_sending": {
+    "message": "Sending to Safari+…"
+  },
+  "popup_media_queued_audio": {
+    "message": "Downloading. The track will appear in Music."
+  },
+  "popup_media_queued_video": {
+    "message": "Downloading to Movies › Safari+."
+  },
+  "popup_media_failed": {
+    "message": "Safari+ could not start the download."
   }
 }

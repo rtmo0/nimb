@@ -462,6 +462,12 @@ extension AppDelegate: NSApplicationDelegate {
         // the queued update; pulling focus away from Safari for that is what
         // users complain about. Everything else still brings the app forward.
         if url.scheme?.lowercased() == "safariplus", url.host == "update-filters" { return }
+        // Downloads asked for from Safari's popup run in the background; the
+        // notification at the end is the only interruption.
+        if let media = MediaDownloadLink.parse(url) {
+            MediaDownloadManager.shared.enqueue(url: media.pageURL, kind: media.kind)
+            return
+        }
         NSApp.activate(ignoringOtherApps: true)
     }
 

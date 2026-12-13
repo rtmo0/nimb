@@ -293,6 +293,9 @@ public enum WebExtensionRequestHandler {
             case "openApp":
                 handleOpenApp(message: message!, context: context)
                 return
+            case "downloadMedia":
+                handleDownloadMedia(message: message!, context: context)
+                return
             case "getSiteFilterLists":
                 handleGetSiteFilterLists(message: message!, context: context)
                 return
@@ -948,6 +951,22 @@ public enum WebExtensionRequestHandler {
             "wakeAttempted": wake.attempted,
             "wakeSucceeded": wake.succeeded
         ])
+    }
+
+    /// Hands the page to Safari+ without bringing it forward; the app queues the download.
+    private static func handleDownloadMedia(message: [String: Any?], context: NSExtensionContext) {
+        let page = (message["url"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let kind = (message["kind"] as? String).flatMap(MediaKind.init(rawValue:)) ?? .audio
+        guard MediaDownloadLink.isDownloadablePage(page),
+              let target = MediaDownloadLink.url(for: page, kind: kind) else {
+            reply(context, ["ok": false, "error": "This page cannot be downloaded."])
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        NSWorkspace.shared.open(target, configuration: configuration) { _, error in
+            reply(context, ["ok": error == nil, "error": error.map { _ in "Could not open Safari+." }])
+        }
     }
 
     private static func handleOpenApp(message: [String: Any?], context: NSExtensionContext) {

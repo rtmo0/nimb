@@ -161,6 +161,18 @@
             </div>
         </div>
 
+        <div id="media-section" class="section" hidden>
+            <div class="label section-label">
+                <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.2V3.6l7-1.4v8.4"/><circle cx="4.3" cy="12.2" r="1.7"/><circle cx="11.3" cy="10.6" r="1.7"/></svg>
+                <span data-i18n="popup_media">Media</span>
+            </div>
+            <div class="button-row">
+                <button id="media-audio" class="btn btn-primary" type="button" data-i18n="popup_media_audio">Audio to Music</button>
+                <button id="media-video" class="btn btn-secondary" type="button" data-i18n="popup_media_video">Download Video</button>
+            </div>
+            <div id="media-status" class="hint" role="status" aria-live="polite" hidden></div>
+        </div>
+
         <div id="youtube-quality" class="section" hidden>
             <div class="label section-label" data-i18n="popup_youtube_quality">YouTube video quality</div>
             <label class="toggle-row"><span data-i18n="popup_youtube_wifi">Wi-Fi or Ethernet</span><select id="youtubeWifi"></select></label>

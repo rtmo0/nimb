@@ -2055,6 +2055,37 @@ async function showYouTubeQuality(siteHost) {
     section.dataset.ready = 'true';
 }
 
+// Media downloads: the native handler wakes Safari+ in the background, which
+// downloads with yt-dlp and adds audio to Music. The popup only confirms.
+async function setupMediaSection() {
+    const section = document.getElementById('media-section');
+    const status = document.getElementById('media-status');
+    if (!section || !status) return;
+    const tab = await getActiveTab().catch(() => null);
+    if (!hasUsableHttpUrl(tab) || !(await isMacPlatform())) return;
+    section.hidden = false;
+    const buttons = ['media-audio', 'media-video'].map((id) => document.getElementById(id)).filter(Boolean);
+    const start = async (kind) => {
+        buttons.forEach((button) => { button.disabled = true; });
+        status.hidden = false;
+        status.textContent = t('popup_media_sending', undefined, 'Sending to Safari+…');
+        try {
+            const response = await sendNativeMessage({ action: 'downloadMedia', url: tab.url, kind });
+            if (!response || response.ok !== true) throw new Error((response && response.error) || 'failed');
+            status.textContent = kind === 'audio'
+                ? t('popup_media_queued_audio', undefined, 'Downloading. The track will appear in Music.')
+                : t('popup_media_queued_video', undefined, 'Downloading to Movies › Safari+.');
+        } catch (error) {
+            console.error('[Safari+] Media download failed:', error);
+            status.textContent = t('popup_media_failed', undefined, 'Safari+ could not start the download.');
+            buttons.forEach((button) => { button.disabled = false; });
+        }
+    };
+    const [audioButton, videoButton] = buttons;
+    if (audioButton) audioButton.addEventListener('click', () => { start('audio'); });
+    if (videoButton) videoButton.addEventListener('click', () => { start('video'); });
+}
+
 function setupListeners() {
     const rulesToggle = document.getElementById('zapper-rules-toggle');
     const rulesContainer = document.getElementById('zapper-rules');
@@ -2938,6 +2969,7 @@ function followActiveTab() {
 document.addEventListener('DOMContentLoaded', () => {
     localizeStaticPopupText();
     setupListeners();
+    setupMediaSection().catch((error) => console.error('[Safari+] Media section failed:', error));
     followActiveTab();
     loadPopup();
 });
