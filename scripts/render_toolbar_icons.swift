@@ -3,28 +3,26 @@
 import AppKit
 
 // Run from the repository root: swift scripts/render_toolbar_icons.swift
-// Draws Safari's toolbar icon for Nimb: the app icon's planet inside its tilted
-// halo, as one opaque shape. Safari tints toolbar icons by their alpha mask, so
-// a gap is cut out of the planet where the halo passes in front of it, and the
-// disabled variant cuts a gap around a diagonal slash.
+// Draws Safari's toolbar icon for Nimb: the app icon's sun halo, as one opaque
+// shape: the sun, the ring around it and a streak of light through the sun.
+// Safari tints toolbar icons by their alpha mask, so the streak is fainter in
+// the alpha, and the disabled variant cuts a gap around a diagonal slash.
 let directory = URL(fileURLWithPath: "Nimb Extension/Resources/assets/images", isDirectory: true)
 let sizes = [16, 19, 32, 38, 48, 64, 96, 128, 256, 512]
 let canvas: CGFloat = 1024
 
-/// The halo: an ellipse tilted like the app icon's. `front` keeps only its
-/// lower half (in front of the planet), `false` the upper half, nil all of it.
-func halo(_ context: CGContext, width: CGFloat, front: Bool?) {
+/// A streak of light through the sun, tapering to a point at each end.
+func streak(_ context: CGContext, angle: CGFloat, length: CGFloat, width: CGFloat, alpha: CGFloat) {
     context.saveGState()
     context.translateBy(x: 512, y: 512)
-    context.rotate(by: 16 * .pi / 180) // y points up here: the same tilt as the app icon
-    if let front {
-        context.addRect(CGRect(x: -600, y: front ? -600 : 0, width: 1200, height: 600))
-        context.clip()
-    }
-    context.addEllipse(in: CGRect(x: -440, y: -140, width: 880, height: 280))
-    context.setLineWidth(width)
-    context.setLineCap(.round)
-    context.strokePath()
+    context.rotate(by: angle * .pi / 180)
+    context.setFillColor(CGColor(gray: 0, alpha: alpha))
+    context.move(to: CGPoint(x: -length, y: 0))
+    context.addLine(to: CGPoint(x: 0, y: width / 2))
+    context.addLine(to: CGPoint(x: length, y: 0))
+    context.addLine(to: CGPoint(x: 0, y: -width / 2))
+    context.closePath()
+    context.fillPath()
     context.restoreGState()
 }
 
@@ -33,11 +31,12 @@ func draw(disabled: Bool) -> CGImage {
                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     context.setFillColor(.black)
     context.setStrokeColor(.black)
-    context.fillEllipse(in: CGRect(x: 512 - 280, y: 512 - 280, width: 560, height: 560))
-    context.setBlendMode(.clear)
-    halo(context, width: 150, front: true)
-    context.setBlendMode(.normal)
-    halo(context, width: 64, front: nil)
+    // The halo ring.
+    context.setLineWidth(76)
+    context.strokeEllipse(in: CGRect(x: 512 - 430, y: 512 - 430, width: 860, height: 860))
+    // The sun, and its streak of light (y points up here: upper left to lower right).
+    context.fillEllipse(in: CGRect(x: 512 - 150, y: 512 - 150, width: 300, height: 300))
+    streak(context, angle: -28, length: 360, width: 90, alpha: 0.6)
     if disabled {
         context.setBlendMode(.clear)
         context.setLineCap(.round)
@@ -55,7 +54,7 @@ func write(_ image: CGImage, size: Int, name: String) throws {
     let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     context.interpolationQuality = .high
-    let inset: CGFloat = 40 // the halo reaches about 40...984
+    let inset: CGFloat = 44 // the ring reaches 44...980
     context.draw(image, in: CGRect(x: -CGFloat(size) * inset / (canvas - 2 * inset),
                                    y: -CGFloat(size) * inset / (canvas - 2 * inset),
                                    width: CGFloat(size) * canvas / (canvas - 2 * inset),

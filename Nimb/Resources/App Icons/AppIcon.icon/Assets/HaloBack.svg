@@ -1,8 +1,0 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <title>HaloBack</title>
-  <g transform="rotate(-16 512 512)" fill="none" stroke-linecap="round">
-    <path d="M 102 512 A 410 130 0 0 1 922 512" stroke="#E8A23F" stroke-width="52"/>
-    <path d="M 102 512 A 410 130 0 0 1 922 512" stroke="#FFD677" stroke-width="32"/>
-    <path d="M 102 512 A 410 130 0 0 1 922 512" stroke="#FFF4D2" stroke-width="12"/>
-  </g>
-</svg>
