@@ -2123,7 +2123,10 @@ async function setupAISection() {
         status.hidden = false;
         status.textContent = t('popup_ai_reading', undefined, 'Reading the page…');
         try {
-            const page = await browser.tabs.sendMessage(tab.id, { type: 'safariplus:page:extract' }, { frameId: 0 })
+            // Only the top frame answers; the plain call covers Safari builds without frameId.
+            const extract = { type: 'safariplus:page:extract' };
+            const page = await browser.tabs.sendMessage(tab.id, extract, { frameId: 0 })
+                .catch(() => browser.tabs.sendMessage(tab.id, extract))
                 .catch(() => null);
             const message = {
                 action: 'askAI',
