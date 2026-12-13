@@ -2413,6 +2413,7 @@ async function setupFocusSection() {
 // MARK: Keyboard — on/off for the page shortcuts in keyboard.js, and the list of them.
 
 const KEYBOARD_SETTINGS_KEY = 'safariplusKeyboardV1';
+const LINK_CLEANER_SETTINGS_KEY = 'safariplusLinkCleanerV1';
 
 async function setupKeyboardSection() {
     const section = document.getElementById('keyboard-section');
@@ -2424,6 +2425,14 @@ async function setupKeyboardSection() {
     toggle.addEventListener('change', () => {
         browser.storage.local.set({ [KEYBOARD_SETTINGS_KEY]: { enabled: toggle.checked } }).catch(() => {});
     });
+    const cleaner = document.getElementById('link-cleaner-toggle');
+    if (cleaner) {
+        const cleanerStored = await browser.storage.local.get(LINK_CLEANER_SETTINGS_KEY).catch(() => ({}));
+        cleaner.checked = cleanerStored?.[LINK_CLEANER_SETTINGS_KEY]?.enabled !== false;
+        cleaner.addEventListener('change', () => {
+            browser.storage.local.set({ [LINK_CLEANER_SETTINGS_KEY]: { enabled: cleaner.checked } }).catch(() => {});
+        });
+    }
 }
 
 async function setupMediaSection() {

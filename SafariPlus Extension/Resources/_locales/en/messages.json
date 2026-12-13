@@ -494,7 +494,7 @@
     }
   },
   "popup_keyboard": {
-    "message": "Keyboard"
+    "message": "Keyboard and Links"
   },
   "popup_keyboard_enable": {
     "message": "Shortcuts on web pages"
@@ -575,5 +575,11 @@
   },
   "focus_stop": {
     "message": "End Focus"
+  },
+  "popup_link_cleaner": {
+    "message": "Clean links before opening"
+  },
+  "popup_link_cleaner_hint": {
+    "message": "Removes tracking parameters and redirect wrappers from links you click or copy."
   }
 }

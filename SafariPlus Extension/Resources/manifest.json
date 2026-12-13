@@ -39,6 +39,7 @@
         },
         {
             "js": [
+                "link-cleaner.js",
                 "keyboard.js"
             ],
             "matches": [

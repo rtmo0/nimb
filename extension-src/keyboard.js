@@ -100,7 +100,8 @@
   };
 
   const copyAddress = async (markdown) => {
-    const url = window.location.href;
+    const raw = window.location.href;
+    const url = window.__safariPlusLinkCleaner?.cleanURL(raw) || raw;
     const title = (document.title || url).replace(/[\[\]]/g, (c) => `\\${c}`);
     const ok = await copyText(markdown ? `[${title}](${url})` : url);
     showToast(ok

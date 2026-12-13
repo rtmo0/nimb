@@ -275,7 +275,7 @@
         <details id="keyboard-section" class="section tabs-section" hidden>
             <summary class="label section-label">
                 <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4 7h.01M6.5 7h.01M9 7h.01M11.5 7h.01M5 10h6"/></svg>
-                <span data-i18n="popup_keyboard">Keyboard</span>
+                <span data-i18n="popup_keyboard">Keyboard and Links</span>
             </summary>
             <div class="row keyboard-toggle-row">
                 <div id="keyboard-title" class="label" data-i18n="popup_keyboard_enable">Shortcuts on web pages</div>
@@ -284,6 +284,14 @@
                     <span class="slider" aria-hidden="true"></span>
                 </label>
             </div>
+            <div class="row keyboard-toggle-row">
+                <div id="link-cleaner-title" class="label" data-i18n="popup_link_cleaner">Clean links before opening</div>
+                <label class="switch" for="link-cleaner-toggle">
+                    <input id="link-cleaner-toggle" type="checkbox" checked aria-labelledby="link-cleaner-title" />
+                    <span class="slider" aria-hidden="true"></span>
+                </label>
+            </div>
+            <div class="hint" data-i18n="popup_link_cleaner_hint">Removes tracking parameters and redirect wrappers from links you click or copy.</div>
             <ul class="keyboard-list">
                 <li><kbd>⌥F</kbd><span data-i18n="popup_kb_hints">Click a link by its hint</span></li>
                 <li><kbd>⌥⇧F</kbd><span data-i18n="popup_kb_hints_bg">Open a link in a background tab</span></li>
