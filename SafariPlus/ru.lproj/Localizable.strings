@@ -1552,3 +1552,8 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Menu Bar" = "Строка меню";
 "Show Safari+ in the Menu Bar" = "Показывать Safari+ в строке меню";
 "Blocking on or off, the Music player, downloads, the assistants and the search engine, one click away." = "Включение блокировки, плеер Музыки, загрузки, ассистенты и поисковая система — в один клик.";
+
+/* Video transcripts */
+"Reading the video's captions…" = "Читаю субтитры видео…";
+"No captions for this video: %@. The assistant reads the page instead." = "У видео нет субтитров: %@. Помощник читает страницу.";
+"Summarize this video: first the main idea in one or two sentences, then the key moments as a list with their times." = "Перескажи это видео: сначала главную мысль в одном-двух предложениях, затем ключевые моменты списком с их временем.";

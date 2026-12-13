@@ -41,6 +41,41 @@ public enum MediaServiceName {
     /// Replies with a JSON `AIStreamChunk`: the text since the last poll.
     func aiPoll(_ id: String, reply: @escaping (Data) -> Void)
     func aiCancel(_ id: String)
+
+    // Video transcripts (yt-dlp reads the captions)
+
+    /// Replies with a JSON `VideoTranscript`.
+    func videoTranscript(_ pageURL: String, reply: @escaping (Data) -> Void)
+}
+
+/// A video's captions as plain text, with a time mark at each paragraph.
+public struct VideoTranscript: Codable, Sendable, Equatable {
+    public var title: String
+    public var description: String
+    /// Language code of the captions used, such as "en" or "ru".
+    public var language: String
+    /// True when the captions were made by speech recognition, not by a person.
+    public var automatic: Bool
+    public var text: String
+    public var error: String?
+
+    public init(title: String = "", description: String = "", language: String = "", automatic: Bool = false, text: String = "", error: String? = nil) {
+        self.title = title
+        self.description = description
+        self.language = language
+        self.automatic = automatic
+        self.text = text
+        self.error = error
+    }
+
+    /// YouTube watch, shorts, live and youtu.be addresses.
+    public static func isVideoPage(_ string: String) -> Bool {
+        guard let url = URL(string: string), let host = url.host?.lowercased() else { return false }
+        if host == "youtu.be" { return url.path.count > 1 }
+        guard host == "youtube.com" || host.hasSuffix(".youtube.com") else { return false }
+        if url.path == "/watch" { return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "v" } == true }
+        return url.path.hasPrefix("/shorts/") || url.path.hasPrefix("/live/")
+    }
 }
 
 @frozen public enum MediaKind: String, Codable, Sendable, CaseIterable {

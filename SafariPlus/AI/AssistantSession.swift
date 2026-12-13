@@ -57,21 +57,61 @@ final class AssistantSession: ObservableObject {
 
     // MARK: Actions
 
+    /// True while yt-dlp reads a video's captions.
+    @Published private(set) var isLoadingTranscript = false
+    /// The page is a video and its captions are in `page.text`.
+    @Published private(set) var hasTranscript = false
+    @Published private(set) var transcriptNote: String?
+    private var transcriptTask: Task<Void, Never>?
+
     func open(_ context: AssistantPageContext) {
         task?.cancel()
+        transcriptTask?.cancel()
         page = context
         messages = []
         error = nil
         isResponding = false
+        hasTranscript = false
+        transcriptNote = nil
+        isLoadingTranscript = false
+        guard VideoTranscript.isVideoPage(context.url) else {
+            start(context)
+            return
+        }
+        // A video page's text is mostly comments; its captions say what the video does.
+        isLoadingTranscript = true
+        transcriptTask = Task { [weak self] in
+            let transcript = await AIServiceClient.shared.videoTranscript(context.url)
+            guard let self, !Task.isCancelled, self.page == context else { return }
+            self.isLoadingTranscript = false
+            var updated = context
+            if transcript.text.isEmpty {
+                self.transcriptNote = String(localized: "No captions for this video: \(transcript.error ?? "unknown reason"). The assistant reads the page instead.")
+            } else {
+                if !transcript.title.isEmpty { updated.title = transcript.title }
+                var body = ""
+                if !transcript.description.isEmpty { body += "Video description:\n\(transcript.description)\n\n" }
+                body += "Transcript (\(transcript.language)\(transcript.automatic ? ", automatic captions" : "")):\n\(transcript.text)"
+                updated.text = String(body.prefix(AssistantHandoff.maxTextLength))
+                self.page = updated
+                self.hasTranscript = true
+            }
+            self.start(updated)
+        }
+    }
+
+    private func start(_ context: AssistantPageContext) {
         let request = context.request.trimmingCharacters(in: .whitespacesAndNewlines)
         if !request.isEmpty {
             ask(request)
         } else if !context.selection.isEmpty {
             ask(String(localized: "Explain the selected text."))
         } else {
-            ask(QuickAction.summary.prompt)
+            ask(hasTranscript ? Self.videoSummaryPrompt : QuickAction.summary.prompt)
         }
     }
+
+    static let videoSummaryPrompt = String(localized: "Summarize this video: first the main idea in one or two sentences, then the key moments as a list with their times.")
 
     func ask(_ question: String) {
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -106,6 +146,8 @@ final class AssistantSession: ObservableObject {
 
     func stop() {
         task?.cancel()
+        transcriptTask?.cancel()
+        isLoadingTranscript = false
         isResponding = false
     }
 
@@ -133,6 +175,9 @@ final class AssistantSession: ObservableObject {
             pageWasShortened = true
         }
         text += "\n\n<page title=\"\(page.title)\" url=\"\(page.url)\">\n\(body)\n</page>"
+        if hasTranscript {
+            text += "\nThis page is a video; the page text is its transcript, with [m:ss] times. Give times when you point to a moment."
+        }
         if !page.selection.isEmpty {
             text += "\n\n<selection>\n\(page.selection)\n</selection>\nThe user selected this text on the page; questions are likely about it."
         }

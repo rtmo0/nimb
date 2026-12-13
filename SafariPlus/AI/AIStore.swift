@@ -277,6 +277,11 @@ final class AIServiceClient: @unchecked Sendable {
 
     private static let unreachable = String(localized: "Safari+ could not reach its helper service.")
 
+    func videoTranscript(_ pageURL: String) async -> VideoTranscript {
+        let data = await call(Data()) { proxy, reply in proxy.videoTranscript(pageURL) { reply($0) } }
+        return (try? JSONDecoder().decode(VideoTranscript.self, from: data)) ?? VideoTranscript(error: Self.unreachable)
+    }
+
     func status() async -> [AIAccountStatus] {
         let data = await call(Data()) { proxy, reply in proxy.aiStatus { reply($0) } }
         return (try? JSONDecoder().decode([AIAccountStatus].self, from: data)) ?? []

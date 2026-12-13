@@ -95,7 +95,7 @@ struct AssistantView: View {
                     Button(action.title) { session.ask(action.prompt) }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .disabled(session.page == nil || session.isResponding)
+                        .disabled(session.page == nil || session.isResponding || session.isLoadingTranscript)
                 }
                 Spacer(minLength: 0)
             }
@@ -126,6 +126,19 @@ struct AssistantView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
+                    if session.isLoadingTranscript {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Reading the video's captions…")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if let note = session.transcriptNote {
+                        Label(note, systemImage: "captions.bubble")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     if session.pageWasShortened {
                         Label("This model takes only the beginning of the page.", systemImage: "scissors")
                             .font(.caption)

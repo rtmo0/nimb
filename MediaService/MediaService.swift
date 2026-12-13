@@ -51,6 +51,12 @@ final class MediaService: NSObject, MediaServiceProtocol {
         }
     }
 
+    // MARK: Video transcripts
+
+    func videoTranscript(_ pageURL: String, reply: @escaping (Data) -> Void) {
+        Task { [encoder] in reply((try? encoder.encode(await VideoTranscriber.transcript(for: pageURL))) ?? Data()) }
+    }
+
     // MARK: AI by subscription
 
     func aiStatus(_ reply: @escaping (Data) -> Void) {
