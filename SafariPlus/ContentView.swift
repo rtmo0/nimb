@@ -315,6 +315,10 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: .safariPlusShowLogsRequest)) { _ in
                 showingLogs = true
             }
+            .onReceive(NotificationCenter.default.publisher(for: .safariPlusOpenAISettingsRequest)) { _ in
+                SettingsRouter.shared.pane = .ai
+                openSettings()
+            }
             .onReceive(NotificationCenter.default.publisher(for: .safariPlusOpenSiteOverridesRequest)) { note in
                 SettingsRouter.shared.showSiteOverrides(host: note.object as? String)
                 openSettings()

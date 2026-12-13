@@ -106,11 +106,18 @@ final class CallAssistantSession: ObservableObject {
             sourceID = meeting.id
         }
         if languages.isEmpty { languages = await LiveTranscriber.supportedLocales() }
+        if !languages.isEmpty, !languages.contains(where: { $0.identifier(.bcp47) == languageID }) {
+            let code = Locale(identifier: languageID).language.languageCode?.identifier
+            languageID = (languages.first { $0.language.languageCode?.identifier == code } ?? languages[0]).identifier(.bcp47)
+        }
         if translationLanguages.isEmpty {
-            var seen = Set<String>()
-            translationLanguages = await LanguageAvailability().supportedLanguages
-                .filter { seen.insert($0.minimalIdentifier).inserted }
-                .sorted { Self.languageName($0) < Self.languageName($1) }
+            let supported = Set(await LanguageAvailability().supportedLanguages.compactMap { $0.languageCode?.identifier })
+            translationLanguages = LiveTranscriber.callLanguageCodes
+                .filter(supported.contains)
+                .map { Locale.Language(identifier: $0) }
+        }
+        if !LiveTranscriber.callLanguageCodes.contains(translateTo) {
+            translateTo = Locale(identifier: languageID).language.languageCode?.identifier == "ru" ? "en" : "ru"
         }
     }
 

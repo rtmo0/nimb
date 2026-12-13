@@ -146,14 +146,37 @@ actor MediaTools {
             try verify(file.location, expected: checksum(in: sums, for: nil), name: "deno")
             try await unzip(file.location, tool: "deno", to: deno)
         }
-        for (tool, destination) in [("ffmpeg", ffmpeg), ("ffprobe", ffprobe)] where force || !isExecutable(destination) {
-            // The redirect resolves to a dated build; its checksum sits next to it.
-            let redirect = URL(string: "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/\(tool).zip")!
-            let file = try await download(redirect, name: tool)
-            let sums = try await text(file.finalURL.appendingPathExtension("sha256"), name: "\(tool) checksum")
+        let ffmpegTools = [("ffmpeg", ffmpeg), ("ffprobe", ffprobe)].filter { force || !isExecutable($0.1) }
+        // The site's "latest" redirects broke (ffprobe's returns 404), so the newest
+        // release build is read off its download page; its checksum sits next to it.
+        let page = ffmpegTools.isEmpty ? "" : try await text(URL(string: "https://ffmpeg.martin-riedl.de/")!, name: "ffmpeg builds")
+        for (tool, destination) in ffmpegTools {
+            guard let path = Self.ffmpegReleasePath(in: page, tool: tool),
+                  let url = URL(string: "https://ffmpeg.martin-riedl.de" + path) else {
+                throw MediaToolError.download(tool)
+            }
+            let file = try await download(url, name: tool)
+            let sums = try await text(url.appendingPathExtension("sha256"), name: "\(tool) checksum")
             try verify(file.location, expected: checksum(in: sums, for: nil), name: tool)
             try await unzip(file.location, tool: tool, to: destination)
         }
+    }
+
+    /// The newest Apple silicon release (not snapshot) build of `tool` on the
+    /// download page: /download/macos/arm64/<time>_<version>/<tool>.zip, where a
+    /// release's version starts with a digit and a snapshot's with "N-".
+    static func ffmpegReleasePath(in page: String, tool: String) -> String? {
+        let pattern = "/download/macos/arm64/([0-9]+)_[0-9][^/\"]*/\(tool)\\.zip"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let range = NSRange(page.startIndex..., in: page)
+        return regex.matches(in: page, range: range)
+            .compactMap { match -> (Int, String)? in
+                guard let whole = Range(match.range, in: page), let time = Range(match.range(at: 1), in: page),
+                      let stamp = Int(page[time]) else { return nil }
+                return (stamp, String(page[whole]))
+            }
+            .max { $0.0 < $1.0 }?
+            .1
     }
 
     private func download(_ url: URL, name: String) async throws -> (location: URL, finalURL: URL) {

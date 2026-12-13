@@ -2120,6 +2120,7 @@ async function setupAISection() {
     const tab = await getActiveTab().catch(() => null);
     if (!hasUsableHttpUrl(tab) || !hasTabId(tab)) return;
     section.hidden = false;
+    document.getElementById('ai-settings')?.addEventListener('click', () => { openAISettings(); });
     const input = document.getElementById('ai-question');
     const placeholder = t('popup_ai_placeholder', undefined, '');
     if (input && placeholder) input.placeholder = placeholder;
@@ -3949,6 +3950,16 @@ function setupPanes() {
         for (const pane of panes.values()) observer.observe(pane, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
     }
     refresh();
+}
+
+// Settings › AI in the app, where ChatGPT and Claude are signed in.
+async function openAISettings() {
+    const response = await sendNativeMessage({ action: 'openApp', destination: 'ai-settings' }).catch(() => null);
+    if (response && response.ok === true) {
+        window.close();
+        return;
+    }
+    await openSafariPlusApp('ai-settings');
 }
 
 // Call Assistant lives in the app: a floating panel opened by a safariplus link.

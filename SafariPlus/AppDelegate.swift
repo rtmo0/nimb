@@ -31,6 +31,7 @@ extension Notification.Name {
     static let safariPlusSetAppModeRequest = Notification.Name("safariPlusSetAppModeRequest")
     /// Deep-link from the Safari popover to Site Overrides (optional host string in `object`).
     static let safariPlusOpenSiteOverridesRequest = Notification.Name("safariPlusOpenSiteOverridesRequest")
+    static let safariPlusOpenAISettingsRequest = Notification.Name("safariPlusOpenAISettingsRequest")
 }
 
 
@@ -205,10 +206,10 @@ fileprivate func scheduleMessage(from status: SharedAutoUpdateManager.AutoUpdate
 
 extension AppDelegate: NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // A headless run hides its only window at launch; it quits itself when done.
-        // With its menu bar item, Safari+ stays running there.
-        !HeadlessLaunch.isHeadlessProcess
-            && !(UserDefaults.standard.object(forKey: MenuBarPreference.key) as? Bool ?? true)
+        // A headless run hides its only window at launch; it quits itself when
+        // done. Otherwise DockPresence decides: Safari+ leaves the Dock and quits
+        // once a download or an open assistant panel no longer needs it.
+        false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -292,6 +293,13 @@ extension AppDelegate: NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // 1.18.5 took Safari+ out of the menu bar by default; anyone who had it
+        // from the old default loses it once. Settings › General brings it back.
+        let menuBarMigration = "menuBar.defaultOff.v1"
+        if !UserDefaults.standard.bool(forKey: menuBarMigration) {
+            UserDefaults.standard.set(false, forKey: MenuBarPreference.key)
+            UserDefaults.standard.set(true, forKey: menuBarMigration)
+        }
         // A headless launch from the Safari extension (#528) must never show
         // a Dock icon or a window. Accessory policy has to be set before the
         // scene machinery creates the window.
@@ -306,6 +314,7 @@ extension AppDelegate: NSApplicationDelegate {
             return
         }
         Task { await ConcurrentLogManager.shared.logLaunch() }
+        DockPresence.shared.install()
         let mainWindowFrameRestorer = MainWindowFrameRestorer()
         mainWindowFrameRestorer.install(application: NSApp)
         self.mainWindowFrameRestorer = mainWindowFrameRestorer

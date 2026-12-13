@@ -54,7 +54,7 @@ struct safariPlusApp: App {
 
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @AppStorage(AppMode.storageKey) private var appMode: AppMode = .basic
-    @AppStorage(MenuBarPreference.key) private var showsMenuBarItem = true
+    @AppStorage(MenuBarPreference.key) private var showsMenuBarItem = false
 
     var body: some Scene {
         WindowGroup {
@@ -86,7 +86,7 @@ struct safariPlusApp: App {
                     handleIncomingURL(url)
                 }
                 .handlesExternalEvents(
-                    preferring: Set(["open", "site-overrides", "call-assistant", "subscribe", "abp:", "ubo:"]),
+                    preferring: Set(["open", "site-overrides", "call-assistant", "ai-settings", "subscribe", "abp:", "ubo:"]),
                     allowing: Set(["*"])
                 )
                 .alert("Restart Onboarding?", isPresented: $showingRestartConfirmation) {
@@ -100,7 +100,7 @@ struct safariPlusApp: App {
                     Text("This will remove all filters, userscripts, and preferences, then relaunch the onboarding flow.")
                 }
         }
-        .handlesExternalEvents(matching: Set(["open", "site-overrides", "call-assistant", "subscribe", "abp:", "ubo:"]))
+        .handlesExternalEvents(matching: Set(["open", "site-overrides", "call-assistant", "ai-settings", "subscribe", "abp:", "ubo:"]))
         // The macOS and iPadOS menu bars, and hardware-keyboard shortcuts.
         .commands {
             CommandGroup(after: .appInfo) {
@@ -212,6 +212,10 @@ struct safariPlusApp: App {
             return
         }
         guard url.scheme?.lowercased() == "safariplus" else { return }
+        if url.host == "ai-settings" {
+            NotificationCenter.default.post(name: .safariPlusOpenAISettingsRequest, object: nil)
+            return
+        }
         if url.host == "call-assistant" {
             CallPanelController.shared.show()
             NSApp.activate()

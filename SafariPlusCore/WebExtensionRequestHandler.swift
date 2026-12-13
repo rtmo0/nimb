@@ -1077,8 +1077,8 @@ public enum WebExtensionRequestHandler {
             if let host = (message["host"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !host.isEmpty {
                 components.queryItems = [URLQueryItem(name: "host", value: host)]
             }
-        } else if destination == "call-assistant" {
-            components.host = "call-assistant"
+        } else if destination == "call-assistant" || destination == "ai-settings" {
+            components.host = destination
         } else {
             components.host = "open"
         }

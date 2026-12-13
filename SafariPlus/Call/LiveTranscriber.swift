@@ -35,9 +35,15 @@ final class LiveTranscriber: @unchecked Sendable {
 
     static var isAvailable: Bool { SpeechTranscriber.isAvailable }
 
+    /// The call languages Safari+ offers: English and Russian, one locale each.
+    static let callLanguageCodes = ["en", "ru"]
+
     static func supportedLocales() async -> [Locale] {
-        await SpeechTranscriber.supportedLocales.sorted {
-            $0.identifier(.bcp47) < $1.identifier(.bcp47)
+        let supported = await SpeechTranscriber.supportedLocales
+        return callLanguageCodes.compactMap { code in
+            let matches = supported.filter { $0.language.languageCode?.identifier == code }
+            let preferred = code == "en" ? "en-US" : "ru-RU"
+            return matches.first { $0.identifier(.bcp47) == preferred } ?? matches.first
         }
     }
 

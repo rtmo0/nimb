@@ -40,7 +40,7 @@ struct SettingsView: View {
     @State private var showingBackupStatus = false
     @State private var showingBlockedCountWarning = false
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
-    @AppStorage(MenuBarPreference.key) private var showsMenuBarItem = true
+    @AppStorage(MenuBarPreference.key) private var showsMenuBarItem = false
 
     // Computed properties backed by protobuf
     private var autoUpdateEnabled: Bool {

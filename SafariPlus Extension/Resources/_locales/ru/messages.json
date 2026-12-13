@@ -696,5 +696,9 @@
   "popup_call_hint": {
     "message": "Расшифровка, перевод и подсказки во время звонка в Teams, Zoom, Telegram или в Safari — в отдельной плавающей панели. Модель выбирается там же.",
     "description": "Popup call assistant card"
+  },
+  "popup_ai_settings": {
+    "message": "Подключить ChatGPT или Claude ›",
+    "description": "Popup link to AI settings"
   }
 }
