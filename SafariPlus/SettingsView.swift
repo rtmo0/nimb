@@ -9,6 +9,7 @@ struct SettingsView: View {
     var onSwitchAppMode: ((AppMode) -> Void)? = nil
     @ObservedObject private var dataManager = ProtobufDataManager.shared
     @ObservedObject private var zapperRuleManager = ZapperRuleManager.shared
+    @ObservedObject private var appUpdater = AppUpdater.shared
     @AppStorage(AppMode.storageKey) private var appMode: AppMode = .basic
     @State private var showAllListsSwitch = UserDefaults.standard.string(forKey: AppMode.storageKey) == AppMode.advanced.rawValue
     @State private var cosmeticFilteringEnabled = CosmeticFilteringPreference.isEnabled()
@@ -19,12 +20,9 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let autoUpdateIntervalPresets: [Double] = [1, 2, 4, 6, 12, 24, 48, 72, 168]
-    static let reportIssueURL = URL(string: "https://github.com/rtmo0/safari-plus/issues/new?template=bug-report.yml")!
-    static let featureRequestURL = URL(string: "https://github.com/rtmo0/safari-plus/issues/new?template=feature-request.yml")!
+    static let reportIssueURL = URL(string: "https://github.com/rtmo0/safari-plus/issues/new")!
     static let sourceCodeURL = URL(string: "https://github.com/rtmo0/safari-plus")!
-    private static let privacyPolicyURL = URL(string: "https://github.com/rtmo0/safari-plus/blob/main/PRIVACY_POLICY.md")!
-    static let faqURL = URL(string: "https://github.com/rtmo0/safari-plus#faq")!
-    static let contactURL = URL(string: "https://discord.gg/5kmuEbwsut")!
+    static let faqURL = URL(string: "https://github.com/rtmo0/safari-plus#readme")!
     @State private var nextScheduleLine = String(localized: "Waiting")
     /// Short form of the schedule for the Next Update pill.
     @State private var nextUpdateValue = String(localized: "Waiting")
@@ -788,6 +786,11 @@ struct SettingsView: View {
                         as? String ?? "Unknown"
                 )
             }
+            Toggle("Automatically Check for Updates", isOn: $appUpdater.automaticallyChecksForUpdates)
+            CompatibleLabeledContent("Updates") {
+                Button("Check for Updates…") { appUpdater.checkForUpdates() }
+                    .disabled(!appUpdater.canCheckForUpdates)
+            }
             aboutLinkRow("FAQ", destination: Self.faqURL)
             Button {
                 presentMacHelpAndSupportMenu()
@@ -799,7 +802,6 @@ struct SettingsView: View {
             if appMode == .advanced {
                 aboutLinkRow("Source Code", destination: Self.sourceCodeURL)
             }
-            aboutLinkRow("Privacy Policy", destination: Self.privacyPolicyURL)
         } header: {
             sectionHeader(.about)
         }
@@ -819,8 +821,6 @@ struct SettingsView: View {
         let menu = NSMenu()
         for (title, symbol, url) in [
             (String(localized: "Report an Issue"), "exclamationmark.triangle", Self.reportIssueURL),
-            (String(localized: "Request a Feature"), "lightbulb", Self.featureRequestURL),
-            (String(localized: "Discord"), "bubble.left", Self.contactURL),
         ] {
             let item = NSMenuItem(title: title, action: #selector(MacURLMenuTarget.open(_:)), keyEquivalent: "")
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)

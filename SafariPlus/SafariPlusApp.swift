@@ -65,6 +65,7 @@ struct safariPlusApp: App {
                         return
                     }
                     appDelegate.filterManager = filterManager
+                    AppUpdater.shared.startIfNeeded()
                     if appDelegate.hasPendingApplyNotification {
                         appDelegate.hasPendingApplyNotification = false
                         NotificationCenter.default.post(name: .applySafariPlusChangesNotification, object: nil)
@@ -108,6 +109,9 @@ struct safariPlusApp: App {
                     .keyboardShortcut(",", modifiers: .command)
             }
             CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    AppUpdater.shared.checkForUpdates()
+                }
                 Button("Restart Onboarding") {
                     showingRestartConfirmation = true
                 }
@@ -163,8 +167,6 @@ struct safariPlusApp: App {
             CommandGroup(replacing: .help) {
                 Link("FAQ", destination: SettingsView.faqURL)
                 Link("Report Issues", destination: SettingsView.reportIssueURL)
-                Link("Request a Feature", destination: SettingsView.featureRequestURL)
-                Link("Contact Us", destination: SettingsView.contactURL)
                 Link("Source Code", destination: SettingsView.sourceCodeURL)
             }
             CommandMenu("Updates") {

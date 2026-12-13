@@ -19,6 +19,7 @@
 		C1A41C6C2DE08AD30056F63D /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C1A41C6B2DE08AD30056F63D /* Cocoa.framework */; };
 		C1A41C762DE08AD30056F63D /* Blocker Ads.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C1A41C692DE08AD30056F63D /* Blocker Ads.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C1E44F382E4CBA9300F58897 /* SwiftProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = C1E44F372E4CBA9300F58897 /* SwiftProtobuf */; };
+		5A9E00000000000000000003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 5A9E00000000000000000002 /* Sparkle */; };
 		C1F16BF02DE354C30031E7EF /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C1A41C6B2DE08AD30056F63D /* Cocoa.framework */; };
 		C1F16BFA2DE354C30031E7EF /* Blocker Security.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C1F16BEF2DE354C30031E7EF /* Blocker Security.appex */; platformFilters = (macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C1F16C042DE354E40031E7EF /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C1A41C6B2DE08AD30056F63D /* Cocoa.framework */; };
@@ -420,6 +421,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C1A41C4D2DE089C50056F63D /* SafariPlusCore.framework in Frameworks */,
+				5A9E00000000000000000003 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -656,6 +658,9 @@
 				C1A41C2F2DE0897C0056F63D /* SafariPlus */,
 			);
 			name = SafariPlus;
+			packageProductDependencies = (
+				5A9E00000000000000000002 /* Sparkle */,
+			);
 			productName = SafariPlus;
 			productReference = C1A41C2D2DE0897C0056F63D /* SafariPlus.app */;
 			productType = "com.apple.product-type.application";
@@ -875,6 +880,7 @@
 			packageReferences = (
 				C1A41C532DE08A040056F63D /* XCLocalSwiftPackageReference "Packages/filter-engine" */,
 				C1E44F362E4CBA9300F58897 /* XCRemoteSwiftPackageReference "swift-protobuf" */,
+				5A9E00000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C1A41C2E2DE0897C0056F63D /* Products */;
@@ -2241,6 +2247,14 @@
 				minimumVersion = 1.35.0;
 			};
 		};
+		5A9E00000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -2253,6 +2267,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C1E44F362E4CBA9300F58897 /* XCRemoteSwiftPackageReference "swift-protobuf" */;
 			productName = SwiftProtobuf;
+		};
+		5A9E00000000000000000002 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A9E00000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
