@@ -655,5 +655,27 @@
   },
   "popup_clip_obsidian_done": {
     "message": "Opened in Obsidian."
+  },
+  "popup_captions": {
+    "message": "Translate subtitles"
+  },
+  "popup_captions_hint": {
+    "message": "Turn on subtitles in the player. Apple Translation on this Mac shows them in your language above the originals."
+  },
+  "captions_download": {
+    "message": "Download $VALUE$ in System Settings › General › Language & Region › Translation Languages.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "captions_unavailable": {
+    "message": "Translation $VALUE$ is not available.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

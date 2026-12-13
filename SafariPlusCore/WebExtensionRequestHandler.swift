@@ -299,6 +299,27 @@ public enum WebExtensionRequestHandler {
             case "askAI":
                 handleAskAI(message: message!, context: context)
                 return
+            case "translateText":
+                let texts = ((message?["texts"] as? [Any]) ?? []).compactMap { $0 as? String }.prefix(20).map { String($0.prefix(2_000)) }
+                let contextText = String(((message?["context"] as? String) ?? "").prefix(2_000))
+                let target = message?["target"] as? String
+                guard !texts.isEmpty else {
+                    reply(context, ["ok": false, "error": "Nothing to translate."])
+                    return
+                }
+                Task {
+                    let result = await PageTranslator.shared.translate(Array(texts), context: contextText, target: target)
+                    reply(context, [
+                        "ok": result.error == nil,
+                        "texts": result.texts,
+                        "source": result.source,
+                        "target": result.target,
+                        "same": result.same,
+                        "needsDownload": result.needsDownload,
+                        "error": result.error,
+                    ])
+                }
+                return
             case "clipToNotes", "clipToObsidian":
                 let title = String(((message?["title"] as? String) ?? "").prefix(500))
                 let url = String(((message?["url"] as? String) ?? "").prefix(4_000))

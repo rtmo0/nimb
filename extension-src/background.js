@@ -1948,6 +1948,18 @@
       }
       message = {...message, url:sender.url, pageURL:sender.url, isTopFrame:sender.frameId === 0};
     }
+    if (message?.action === 'safariplus:translateCaptions') {
+      // Captions go to Apple's Translation on this Mac, through the native handler.
+      if (!sender?.tab || !Array.isArray(message.texts)) return;
+      const texts = message.texts.filter((text) => typeof text === 'string' && text.trim()).slice(0, 20).map((text) => text.slice(0, 2000));
+      if (!texts.length) return { ok: false };
+      return sendPriorityNativeMessage({
+        action: 'translateText',
+        texts,
+        context: typeof message.context === 'string' ? message.context.slice(0, 2000) : '',
+        target: typeof message.target === 'string' ? message.target : ''
+      });
+    }
     if (message?.action === 'safariplus:openLinkInBackground') {
       // Keyboard link hints: open next to the page, without leaving it.
       if (sender?.frameId !== 0 || !sender.tab || typeof message.url !== 'string') return;

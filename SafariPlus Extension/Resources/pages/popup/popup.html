@@ -361,6 +361,14 @@
             <div class="label section-label" data-i18n="popup_youtube_quality">YouTube video quality</div>
             <label class="toggle-row"><span data-i18n="popup_youtube_wifi">Wi-Fi or Ethernet</span><select id="youtubeWifi"></select></label>
             <label class="toggle-row"><span data-i18n="popup_youtube_mobile">Cellular or hotspot</span><select id="youtubeMobile"></select></label>
+            <div class="row keyboard-toggle-row">
+                <div id="captions-title" class="label" data-i18n="popup_captions">Translate subtitles</div>
+                <label class="switch" for="captions-toggle">
+                    <input id="captions-toggle" type="checkbox" aria-labelledby="captions-title" />
+                    <span class="slider" aria-hidden="true"></span>
+                </label>
+            </div>
+            <div class="hint" data-i18n="popup_captions_hint">Turn on subtitles in the player. Apple Translation on this Mac shows them in your language above the originals.</div>
         </div>
 
         <div id="userscript-commands" class="section" hidden></div>

@@ -640,5 +640,27 @@
   },
   "popup_clip_obsidian_done": {
     "message": "Открыто в Obsidian."
+  },
+  "popup_captions": {
+    "message": "Переводить субтитры"
+  },
+  "popup_captions_hint": {
+    "message": "Включите субтитры в плеере. Apple Translation на этом Mac покажет их на вашем языке над оригиналом."
+  },
+  "captions_download": {
+    "message": "Загрузите языки $VALUE$ в Системных настройках › Основные › Язык и регион › Языки перевода.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "captions_unavailable": {
+    "message": "Перевод $VALUE$ недоступен.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

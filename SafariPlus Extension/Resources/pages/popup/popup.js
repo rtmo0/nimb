@@ -2052,6 +2052,12 @@ async function showYouTubeQuality(siteHost) {
         select.value = String(prefs[key] || 0);
         select.onchange = () => browser.storage.local.set({ [key]: Number(select.value) });
     }
+    const captions = document.getElementById('captions-toggle');
+    if (captions) {
+        const stored = await browser.storage.local.get('safariplusCaptionsV1').catch(() => ({}));
+        captions.checked = stored?.safariplusCaptionsV1?.enabled === true;
+        captions.onchange = () => browser.storage.local.set({ safariplusCaptionsV1: { enabled: captions.checked } });
+    }
     section.dataset.ready = 'true';
 }
 
