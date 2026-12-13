@@ -164,7 +164,6 @@ struct AutoUpdateAndLocksSuite {
     // MARK: - 1. FilterUpdateWorkLifetime
 
     private static func testWorkLifetime() async {
-        #if os(macOS)
         let log = EventLog(), gate = Gate()
         FilterUpdateWorkLifetime.start(
             acknowledge: { log.record("ack") }, begin: { log.record("begin") }, end: { log.record("end") }
@@ -174,7 +173,6 @@ struct AutoUpdateAndLocksSuite {
         for _ in 0..<200 where log.snapshot().last != "end" { try? await Task.sleep(nanoseconds: 10_000_000) }
         expectEqual(log.snapshot(), ["begin", "ack", "published", "end"], "ends after publication")
         await withCheckedContinuation { cont in FilterUpdateWorkLifetime.start { cont.resume() } }
-        #endif
     }
 
     // MARK: - 2. FilterUpdatePopupStatus

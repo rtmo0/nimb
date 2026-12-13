@@ -3,21 +3,13 @@ import SwiftUI
 /// On macOS, info opens in a popover, so its action sheets must come from the
 /// window. On iOS info is already a sheet and presents its own.
 func macOSWindowAction<Action>(_ route: @escaping (Action) -> Void) -> ((Action) -> Void)? {
-    #if os(macOS)
     route
-    #else
-    nil
-    #endif
 }
 
 extension View {
     @ViewBuilder
     func infoPopoverAnchor(_ id: AnyHashable?, capturesClicks: Bool = true) -> some View {
-        #if os(macOS)
         if let id { modifier(InfoPopoverAnchor(id: id, capturesClicks: capturesClicks)) } else { self }
-        #else
-        self
-        #endif
     }
 
     @ViewBuilder
@@ -27,11 +19,7 @@ extension View {
         onDismiss: @escaping () -> Void = {},
         @ViewBuilder content: @escaping (Item) -> Info
     ) -> some View {
-        #if os(macOS)
         modifier(InfoPresentationModifier(item: item, arrowEdge: arrowEdge, onDismiss: onDismiss, info: content))
-        #else
-        sheet(item: item, onDismiss: onDismiss, content: content)
-        #endif
     }
 
     @ViewBuilder
@@ -39,15 +27,10 @@ extension View {
         isPresented: Binding<Bool>, arrowEdge: Edge,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
-        #if os(macOS)
         modifier(ModalPopoverModifier(isPresented: isPresented, arrowEdge: arrowEdge, popoverContent: content))
-        #else
-        popover(isPresented: isPresented, arrowEdge: arrowEdge, content: content)
-        #endif
     }
 }
 
-#if os(macOS)
 import AppKit
 
 /// Which info anchor shows its popover. Tokens name one anchor view, not an
@@ -484,4 +467,3 @@ final class PopoverWindowShieldView: NSView {
     }
     deinit { stopMonitoring() }
 }
-#endif

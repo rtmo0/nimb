@@ -42,7 +42,6 @@ struct RegionalLanguagePickerView: View {
     }
 
     var body: some View {
-        #if os(macOS)
         HStack {
             Text("Languages")
             Spacer()
@@ -51,19 +50,6 @@ struct RegionalLanguagePickerView: View {
             Button("Edit…") { isChoosing = true }
                 .popover(isPresented: $isChoosing) { list }
         }
-        #else
-        Button { isChoosing = true } label: {
-            HStack {
-                Text("Languages").foregroundStyle(.primary)
-                Spacer()
-                Text(verbatim: summary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                RowDisclosureChevron()
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .sheet(isPresented: $isChoosing) { list }
-        #endif
     }
 
     private var list: some View {
@@ -96,7 +82,6 @@ struct RegionalLanguageList: View {
 
     @ViewBuilder
     private var content: some View {
-        #if os(macOS)
         VStack(spacing: 0) {
         TextField("Search languages", text: $query, prompt: Text("Search languages"))
             .textFieldStyle(.roundedBorder)
@@ -106,26 +91,11 @@ struct RegionalLanguageList: View {
         list
         }
         .frame(width: 320, height: 400)
-        #else
-        CompatibleNavigationStack {
-        list
-            .searchable(text: $query, prompt: Text("Search languages"))
-            .searchKeepsBarCompat()
-            .navigationTitle(Text("Languages"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-        #endif
     }
 
     private var list: some View {
         List(visible) { language in
             Button {
-                Haptics.play(.toggle)
                 if selectedLanguages.contains(language.code) {
                     selectedLanguages.remove(language.code)
                 } else {

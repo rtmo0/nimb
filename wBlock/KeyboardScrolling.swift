@@ -8,15 +8,10 @@ import SwiftUI
 extension View {
     @ViewBuilder
     func keyboardScrollingCompat() -> some View {
-        #if os(macOS)
         background(KeyboardScrollMonitor())
-        #else
-        self
-        #endif
     }
 }
 
-#if os(macOS)
 import AppKit
 
 private struct KeyboardScrollMonitor: NSViewRepresentable {
@@ -156,4 +151,3 @@ private extension NSView {
         return false
     }
 }
-#endif

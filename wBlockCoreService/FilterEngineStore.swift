@@ -46,12 +46,6 @@ enum FilterEngineStore {
         FilterArtifactStorage.excludeFromBackup(directory)
         try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(legacyDirectoryName))
 
-        #if os(iOS)
-        // Holding an app group flock across suspension gets the process killed
-        // (0xDEAD10CC).
-        let shield = SuspensionShield(reason: "wBlock engine publish")
-        defer { shield.release() }
-        #endif
 
         // Always record the latest request token before checking whether disk
         // already matches so an in-flight older publish cannot overwrite us.

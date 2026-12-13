@@ -216,7 +216,6 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-#if os(macOS)
 struct CodeMirrorTextEditor: NSViewRepresentable {
     let controller: CodeMirrorEditorController
     var isEditable: Bool
@@ -234,25 +233,6 @@ struct CodeMirrorTextEditor: NSViewRepresentable {
         update(webView, coordinator: context.coordinator)
     }
 }
-#elseif os(iOS)
-struct CodeMirrorTextEditor: UIViewRepresentable {
-    let controller: CodeMirrorEditorController
-    var isEditable: Bool
-    var isLineWrappingEnabled: Bool
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(controller: controller)
-    }
-
-    func makeUIView(context: Context) -> WKWebView {
-        makeWebView(with: context.coordinator)
-    }
-
-    func updateUIView(_ webView: WKWebView, context: Context) {
-        update(webView, coordinator: context.coordinator)
-    }
-}
-#endif
 
 private extension CodeMirrorTextEditor {
     func makeWebView(with coordinator: Coordinator) -> WKWebView {
@@ -270,29 +250,8 @@ private extension CodeMirrorTextEditor {
         // WebKit paints its own white page background before codemirror.html
         // renders, which flashes on first open in dark mode (#672). Make the
         // view transparent and keep it invisible until the editor is ready.
-        #if os(macOS)
         webView.setValue(false, forKey: "drawsBackground")
         webView.alphaValue = 0
-        #elseif os(iOS)
-        webView.isOpaque = false
-        webView.backgroundColor = .clear
-        // The under-page layer is what WebKit paints white before the
-        // document loads; clearing backgroundColor alone leaves it.
-        webView.underPageBackgroundColor = .clear
-        webView.alpha = 0
-        let scrollView = webView.scrollView
-        scrollView.contentInsetAdjustmentBehavior = .never
-        scrollView.backgroundColor = .clear
-        scrollView.bounces = false
-        scrollView.bouncesZoom = false
-        scrollView.alwaysBounceVertical = false
-        scrollView.alwaysBounceHorizontal = false
-        scrollView.showsVerticalScrollIndicator = false
-        scrollView.showsHorizontalScrollIndicator = false
-        scrollView.minimumZoomScale = 1
-        scrollView.maximumZoomScale = 1
-        scrollView.pinchGestureRecognizer?.isEnabled = false
-        #endif
 
         webView.navigationDelegate = coordinator
         webView.allowsBackForwardNavigationGestures = false
@@ -368,13 +327,8 @@ extension CodeMirrorTextEditor {
 
         private func revealWebView() {
             guard let webView else { return }
-            #if os(macOS)
             guard webView.alphaValue < 1 else { return }
             webView.alphaValue = 1
-            #else
-            guard webView.alpha < 1 else { return }
-            UIView.animate(withDuration: 0.12) { webView.alpha = 1 }
-            #endif
         }
 
         func undo() {

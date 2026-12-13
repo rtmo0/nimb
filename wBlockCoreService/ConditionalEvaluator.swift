@@ -114,9 +114,6 @@ public enum ConditionalEvaluator {
         // wbe supports both AdGuard and uBO syntax. Unknown flags are false.
         switch expr {
         case "true", "adguard", "adguard_ext_safari", "env_safari", "ext_ublock": return true
-        #if os(iOS)
-        case "env_mobile": return true
-        #endif
         default: return false
         }
     }

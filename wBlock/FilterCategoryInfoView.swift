@@ -93,9 +93,7 @@ struct FilterCategoryInfoView: View {
             .buttonStyle(.borderedProminent)
             .frame(maxWidth: .infinity)
         }
-        #if os(macOS)
         .frame(width: 420)
-        #endif
     }
 }
 

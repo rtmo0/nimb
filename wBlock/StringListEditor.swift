@@ -97,19 +97,8 @@ extension View {
             // A Form draws a field's title as a label at the leading edge,
             // so the title only serves as the placeholder.
             .labelsHidden()
-            #if os(iOS)
-            .textFieldStyle(.plain)
-            .keyboardType(.URL)
-            .textInputAutocapitalization(.never)
-            .padding(12)
-            // The system fill a search field draws, relative to what is behind
-            // it: a material vanished in a sheet's group (#1096), and the
-            // quaternary label gray read as a dark slab on white cells.
-            .background(Color.groupFill, in: RoundedRectangle(cornerRadius: 8))
-            #else
             // The system bezel; a padded gray fill read as a slab, not a field.
             .textFieldStyle(.roundedBorder)
-            #endif
     }
 }
 

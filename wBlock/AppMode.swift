@@ -5,7 +5,7 @@ import wBlockCoreService
 /// Pure presentation mode for wBlock (#404).
 ///
 /// Stored device-locally in `UserDefaults.standard` (never in the shared app
-/// group, iCloud Sync payload, or local backups). Switching modes never mutates
+/// group or local backups). Switching modes never mutates
 /// filter lists or userscripts.
 enum AppMode: String, CaseIterable, Identifiable, Sendable {
     /// Default streamlined layout; raw value stays `"basic"` for stored
@@ -134,7 +134,6 @@ enum OnboardingFlowStep: Int, CaseIterable, Identifiable, Sendable {
     case regional
     case annoyances
     case userscripts
-    case sync
     case setup
 
     var id: Int { rawValue }
@@ -145,29 +144,23 @@ struct OnboardingFlowState: Equatable, Sendable {
     var step: OnboardingFlowStep = .quickReview
     var hasAdvancedOnlySelections: Bool = false
     var extrasAvailable: Bool = false
-    var cloudKitAvailable: Bool = false
 
     func activeSteps() -> [OnboardingFlowStep] {
-        Self.activeSteps(mode: mode, extrasAvailable: extrasAvailable, cloudKitAvailable: cloudKitAvailable)
+        Self.activeSteps(mode: mode, extrasAvailable: extrasAvailable)
     }
 
     static func activeSteps(
         mode: AppMode,
-        extrasAvailable: Bool,
-        cloudKitAvailable: Bool
+        extrasAvailable: Bool
     ) -> [OnboardingFlowStep] {
         switch mode {
         case .basic:
             var steps: [OnboardingFlowStep] = [.quickReview]
             if extrasAvailable { steps.append(.extras) }
-            if cloudKitAvailable { steps.append(.sync) }
             steps.append(.setup)
             return steps
         case .advanced:
-            var steps: [OnboardingFlowStep] = [.regional, .annoyances, .userscripts]
-            if cloudKitAvailable { steps.append(.sync) }
-            steps.append(.setup)
-            return steps
+            return [.regional, .annoyances, .userscripts, .setup]
         }
     }
 }
@@ -177,7 +170,7 @@ enum OnboardingFlowEvent: Equatable, Sendable {
     case advance
     case retreat
     case setAdvancedOnlySelections(Bool)
-    case updateCapabilities(extrasAvailable: Bool, cloudKitAvailable: Bool)
+    case updateCapabilities(extrasAvailable: Bool)
 }
 
 enum OnboardingFlowReducer {
@@ -209,16 +202,13 @@ enum OnboardingFlowReducer {
             if next.mode == .advanced {
                 next.hasAdvancedOnlySelections = selected
             }
-        case let .updateCapabilities(extrasAvailable, cloudKitAvailable):
+        case let .updateCapabilities(extrasAvailable):
             next.extrasAvailable = extrasAvailable
-            next.cloudKitAvailable = cloudKitAvailable
             let steps = next.activeSteps()
             if !steps.contains(next.step) {
                 switch next.step {
                 case .extras:
                     next.step = .quickReview
-                case .sync:
-                    next.step = .setup
                 default:
                     next.step = steps.first ?? .quickReview
                 }

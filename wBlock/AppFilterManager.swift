@@ -474,11 +474,6 @@ class AppFilterManager: ObservableObject {
                   !self.isApplyInFlight,
                   !self.pausedComponents.contains(.filters)
             else { return }
-            #if targetEnvironment(simulator)
-            // Leave edits pending rather than presenting an unavoidable failure on every launch.
-            let slots = await SafariExtensionSetupSupport.contentBlockerSlotStates()
-            guard !Task.isCancelled, !SafariExtensionSetupSupport.simulatorLoaderUnavailable(slots) else { return }
-            #endif
             // Applying pending edits must not double as an update check; only explicit
             // updates, URL migrations, and the auto-update scheduler refresh lists on disk.
             await self.performFilterUpdate(
@@ -637,11 +632,7 @@ class AppFilterManager: ObservableObject {
         self.loader = FilterListLoader()
         self.filterUpdater = FilterListUpdater(loader: self.loader)
 
-        #if os(macOS)
             self.currentPlatform = .macOS
-        #else
-            self.currentPlatform = .iOS
-        #endif
 
         self.pausedComponents = BlockingPauseStore.pausedComponents()
         self.isBlockingPaused = !self.pausedComponents.isEmpty
@@ -732,10 +723,8 @@ class AppFilterManager: ObservableObject {
     }()
 
     private func registerFilterUpdateRequestObserver() {
-        #if os(macOS)
         // In a headless launch the AppDelegate consumes the request itself.
         if HeadlessLaunch.isHeadlessProcess { return }
-        #endif
         _ = Self.filterUpdateRequestRelay
         filterUpdateRequestObserver = NotificationCenter.default.addObserver(
             forName: .wBlockFilterUpdateRequest,
@@ -778,7 +767,6 @@ class AppFilterManager: ObservableObject {
         resetOnboardingUserDefaults()
         UpgradeStateStore.reset()
         markFreshInstallMigrationsComplete(preservingPendingHandover: false)
-        CloudSyncManager.shared.resetLocalSyncState()
         await dataManager.resetToDefaultData(preservingOnboardingCompletion: true)
         await resetForOnboarding()
         await ZapperRuleManager.shared.refreshNow()
@@ -1187,11 +1175,7 @@ class AppFilterManager: ObservableObject {
         let signatureMismatch = storedSignature != currentSignature
         let needsRebuild = hasURLMigrations || selectedDeprecatedListWasRemoved || foldedCustomCopies
             || handedOverSelections || changedDefaults || migratedAnnoyances || signatureMismatch
-        #if os(macOS)
         let isHeadless = HeadlessLaunch.isHeadlessProcess
-        #else
-        let isHeadless = false
-        #endif
         let isAdvancedMode = UserDefaults.standard.string(forKey: AppMode.storageKey) == AppMode.advanced.rawValue
         let startupAction = UpgradeStateStore.startupPendingAction(
             hasCompletedOnboarding: dataManager.hasCompletedOnboarding,

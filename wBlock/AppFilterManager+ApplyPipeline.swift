@@ -1,9 +1,6 @@
 import CryptoKit
 import SwiftUI
 import wBlockCoreService
-#if os(iOS)
-import UIKit
-#endif
 
 /// Cooperative cancel flag for the in-flight apply. Expiration callbacks set
 /// this off the MainActor so checkpoints can unwind and drop app-group file
@@ -31,34 +28,6 @@ private enum ApplyCancellation {
     }
 }
 
-#if os(iOS)
-@MainActor
-private final class ApplyBackgroundTaskHandle {
-    private let application: UIApplication
-    private var identifier: UIBackgroundTaskIdentifier = .invalid
-
-    init(application: UIApplication) {
-        self.application = application
-    }
-
-    @discardableResult
-    func start(name: String, onExpiration: @escaping @Sendable () -> Void) -> Bool {
-        identifier = application.beginBackgroundTask(withName: name) { [weak self] in
-            onExpiration()
-            Task { @MainActor in
-                self?.end()
-            }
-        }
-        return identifier != .invalid
-    }
-
-    func end() {
-        guard identifier != .invalid else { return }
-        application.endBackgroundTask(identifier)
-        identifier = .invalid
-    }
-}
-#endif
 
 extension AppFilterManager {
     // MARK: - Helper Methods
@@ -218,20 +187,8 @@ extension AppFilterManager {
         guard ApplyCancellation.isCancelled || Task.isCancelled else {
             return false
         }
-        #if os(iOS)
-        // An apply cut short by suspension did not fail, so the next launch may retry the upgrade rebuild.
-        await failApplyRun(
-            logMessage: LocalizedStrings.text(
-                "Apply cancelled to release file locks before suspension",
-                comment: "Apply pipeline suspension cancel"
-            ),
-            marksUpgradeFailed: false
-        )
-        return true
-        #else
         await unwindApplyAfterUserCancel()
         return true
-        #endif
     }
 
     // MARK: - Delegated methods
@@ -259,7 +216,6 @@ extension AppFilterManager {
         // An auto-update run in this process holds no lease on iOS; this claim
         // is what keeps the two from rebuilding the same targets at once.
         await SharedAutoUpdateManager.shared.beginForegroundWork()
-        #if os(macOS)
         // Keep FilterUpdateAgent from rebuilding the same targets mid-apply.
         // Await without blocking the main actor; refuse the apply if ownership
         // cannot be obtained before the bounded deadline.
@@ -284,7 +240,6 @@ extension AppFilterManager {
             return false
         }
         defer { withExtendedLifetime(lease) {} }
-        #endif
         defer {
             isApplyInFlight = false
             // Store notifications that arrived during the apply were skipped. One reconcile
@@ -306,22 +261,7 @@ extension AppFilterManager {
         let applyTask = Task {
             await work()
         }
-        #if os(iOS)
-        let shield = SuspensionShield(reason: "wBlock apply") {
-            ApplyCancellation.cancel()
-            applyTask.cancel()
-        }
-        let backgroundTask = ApplyBackgroundTaskHandle(application: .shared)
-        backgroundTask.start(name: "wBlock apply") {
-            ApplyCancellation.cancel()
-            applyTask.cancel()
-        }
-        defer { shield.release() }
-        defer { backgroundTask.end() }
         await applyTask.value
-        #else
-        await applyTask.value
-        #endif
         return true
     }
 
@@ -801,11 +741,7 @@ extension AppFilterManager {
             self.applyProgressViewModel.updatePhaseCompletion(reading: true, converting: false)
         }
 
-        #if os(iOS)
-        let isConversionCancelled: @Sendable () -> Bool = { ApplyCancellation.isCancelled || Task.isCancelled }
-        #else
         let isConversionCancelled: @Sendable () -> Bool = { Task.isCancelled }
-        #endif
         let compilationRequests = platformTargets.map { targetInfo in
             SharedAutoUpdateManager.TargetCompilationRequest(
                 target: targetInfo,
@@ -825,9 +761,6 @@ extension AppFilterManager {
 
         _ = await SharedAutoUpdateManager.compileTargets(compilationRequests, interactive: true) { completion in
             conversionCompletions[completion.target] = completion
-            #if os(iOS)
-            if ApplyCancellation.isCancelled || Task.isCancelled { return }
-            #endif
             guard let conversionResult = completion.outcome else { return }
             let targetInfo = completion.target
             let blockerName = targetInfo.displayName
@@ -1336,7 +1269,6 @@ extension AppFilterManager {
         if normalized.isEmpty {
             let result = await resumeBlocking()
             await ConcurrentLogManager.shared.operation("resume-result", fields: ["result": result ? "succeeded" : "failed"], level: result ? .info : .error)
-            Haptics.play(result ? .resumed : .failure)
             return result
         }
 
@@ -1418,7 +1350,6 @@ extension AppFilterManager {
             await failClosedAfterStartedPauseTransition()
         }
         if !succeeded {
-            Haptics.play(.failure)
         }
         await ConcurrentLogManager.shared.operation("pause-result", fields: ["result": succeeded ? "succeeded" : "failed", "started": String(started), "components": String(BlockingPauseStore.pausedComponents().rawValue)], level: succeeded ? .info : .error)
         return succeeded

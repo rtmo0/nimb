@@ -8,15 +8,8 @@
 import SwiftUI
 import Combine
 import os.log
-#if os(macOS)
 import Cocoa
 import wBlockCoreService
-#elseif os(iOS)
-import UIKit
-import UserNotifications
-import BackgroundTasks
-import wBlockCoreService
-#endif
 
 // Define the notification name globally or in a shared place
 extension Notification.Name {
@@ -39,44 +32,6 @@ extension Notification.Name {
     /// Deep-link from the Safari popover to Site Overrides (optional host string in `object`).
     static let wBlockOpenSiteOverridesRequest = Notification.Name("wBlockOpenSiteOverridesRequest")
 }
-#if os(iOS)
-private struct UncheckedSendableBox<Value>: @unchecked Sendable {
-    let value: Value
-}
-
-@MainActor
-private final class BackgroundTaskHandle {
-    private let application: UIApplication
-    private var identifier: UIBackgroundTaskIdentifier = .invalid
-
-    init(application: UIApplication) {
-        self.application = application
-    }
-
-    @discardableResult
-    func start(name: String) -> Bool {
-        identifier = application.beginBackgroundTask(withName: name) { [weak self] in
-            os_log("Background task expired: %{public}@", type: .error, name)
-            Task { @MainActor in
-                self?.end()
-            }
-        }
-
-        if identifier == .invalid {
-            os_log("Failed to begin background task: %{public}@", type: .error, name)
-            return false
-        }
-
-        return true
-    }
-
-    func end() {
-        guard identifier != .invalid else { return }
-        application.endBackgroundTask(identifier)
-        identifier = .invalid
-    }
-}
-#endif
 
 
 @MainActor
@@ -107,7 +62,6 @@ class AppDelegate: NSObject {
     /// Time threshold (in seconds) for considering an update "due soon"
     private let dueSoonThresholdSeconds: TimeInterval = 300 // 5 minutes
 
-    #if os(macOS)
     /// Percentage of interval used for scheduler tolerance (0.0-1.0)
     private let schedulerTolerancePercentage: Double = 0.2 // 20%
     /// Maximum tolerance in hours regardless of interval
@@ -124,13 +78,7 @@ class AppDelegate: NSObject {
     private var autoUpdateSaveObserver: AnyCancellable?
     private var lastObservedLaunchAgentDesiredState: Bool?
     private var mainWindowFrameRestorer: MainWindowFrameRestorer?
-    #endif
 
-    #if os(iOS)
-    private let backgroundTaskIdentifier = "com.alexanderskula.wblock.filter-update"
-    private let backgroundProcessingIdentifier = "com.alexanderskula.wblock.filter-processing"
-
-    #endif
 
     nonisolated static func shouldDeferForegroundCatchUp(skipReason: String) -> Bool {
         skipReason == "awaiting_app_upgrade" || skipReason == "foreground_apply"
@@ -174,9 +122,7 @@ private extension AppDelegate {
         forceWhenOverdue: Bool,
         logSchedule: Bool
     ) {
-        #if os(macOS)
         guard !HeadlessLaunch.isHeadlessProcess else { return }
-        #endif
         guard !BlockingPauseStore.isPaused(.filters) else { return }
 
         // The catch-up recompiles every list. At the UI's inherited priority it
@@ -228,22 +174,6 @@ private extension AppDelegate {
     }
 }
 
-#if os(iOS)
-/// Claims the single completion a background task may report. Synchronous, so the
-/// expiration handler can claim and complete without waiting on other work.
-private final class BGTaskCompletionState: @unchecked Sendable {
-    private let lock = NSLock()
-    private var didComplete = false
-
-    func claimCompletion() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !didComplete else { return false }
-        didComplete = true
-        return true
-    }
-}
-#endif
 
 // MARK: - Shared helper for schedule log formatting (platform-agnostic)
 fileprivate func scheduleMessage(from status: SharedAutoUpdateManager.AutoUpdateStatus) -> String {
@@ -273,7 +203,6 @@ fileprivate func scheduleMessage(from status: SharedAutoUpdateManager.AutoUpdate
     return message
 }
 
-#if os(macOS)
 extension AppDelegate: NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         // A headless run hides its only window at launch; it quits itself when done.
@@ -323,9 +252,7 @@ extension AppDelegate: NSApplicationDelegate {
 
     @MainActor
     private func flushPendingSavesBeforeTerminate() -> NSApplication.TerminateReply {
-        let needsFilterFlush = filterManager?.pendingSaveTask != nil
-        let needsCloudFlush = CloudSyncManager.shared.hasPendingUpload
-        guard needsFilterFlush || needsCloudFlush else {
+        guard filterManager?.pendingSaveTask != nil else {
             return .terminateNow
         }
         finishTerminationAfterFlushing(applyFirst: false)
@@ -340,25 +267,7 @@ extension AppDelegate: NSApplicationDelegate {
             }
             await filterManager?.flushPendingSaveNow()
             _ = await ProtobufDataManager.shared.saveDataImmediately()
-            guard CloudSyncManager.shared.hasPendingUpload else {
-                NSApp.reply(toApplicationShouldTerminate: true)
-                return
-            }
-            var replied = false
-            let replyOnce: @MainActor () -> Void = {
-                guard !replied else { return }
-                replied = true
-                NSApp.reply(toApplicationShouldTerminate: true)
-            }
-            let timeoutTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                replyOnce()
-            }
-            Task { @MainActor in
-                await CloudSyncManager.shared.flushPendingUploadIfNeeded()
-                timeoutTask.cancel()
-                replyOnce()
-            }
+            NSApp.reply(toApplicationShouldTerminate: true)
         }
     }
 
@@ -558,397 +467,4 @@ extension AppDelegate: NSApplicationDelegate {
 
 }
 
-#endif
 
-#if os(iOS)
-extension AppDelegate: UIApplicationDelegate {
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Back app-group file locks with a real UIApplication background task on iOS
-        // so RunningBoard does not suspend the app while an App Group flock is held (0xdead10cc).
-        let appBox = UncheckedSendableBox(value: application)
-        SuspensionGuard.installProcessActivityProvider { body in
-            let stateLock = NSLock()
-            var taskID: UIBackgroundTaskIdentifier = .invalid
-            var expiring = false
-            var ended = false
-            let endTask: @Sendable (_ fromExpiration: Bool) -> Void = { fromExpiration in
-                stateLock.lock()
-                if !fromExpiration && expiring {
-                    stateLock.unlock()
-                    return
-                }
-                let id = taskID
-                guard !ended else { stateLock.unlock(); return }
-                ended = true
-                taskID = .invalid
-                stateLock.unlock()
-                guard id != .invalid else { return }
-                appBox.value.endBackgroundTask(id)
-            }
-            let id = appBox.value.beginBackgroundTask(withName: "wBlock app group lock") {
-                stateLock.lock()
-                expiring = true
-                stateLock.unlock()
-                DispatchQueue.global(qos: .userInitiated).async {
-                    body(true)
-                    endTask(true)
-                }
-            }
-            stateLock.lock()
-            if ended {
-                stateLock.unlock()
-                if id != .invalid { appBox.value.endBackgroundTask(id) }
-                return
-            }
-            taskID = id
-            stateLock.unlock()
-            DispatchQueue.global(qos: .userInitiated).async {
-                body(id == .invalid)
-                endTask(id == .invalid)
-            }
-        }
-
-        UNUserNotificationCenter.current().delegate = self
-        Task { await ConcurrentLogManager.shared.logLaunch() }
-
-        // Register background tasks for filter updates (refresh + processing)
-        registerBackgroundTasks()
-
-        // Scene-based SwiftUI apps never receive the app-level active and
-        // background delegate callbacks, only their notifications (#891).
-        let center = NotificationCenter.default
-        center.addObserver(self, selector: #selector(appDidBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
-        center.addObserver(self, selector: #selector(appDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
-
-        // Schedule only after the persisted interval and due date have loaded.
-        Task { @MainActor in
-            await rescheduleBackgroundTasks(reason: "Launch")
-        }
-        PortraitOrientationLock.apply()
-        return true
-    }
-
-    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        PortraitOrientationLock.mask
-    }
-
-    @objc private func appDidBecomeActive() {
-        // Run opportunistic updates only when app is active (not during background launches).
-        runForegroundAutoUpdate(trigger: "BecomeActive", forceWhenOverdue: true, logSchedule: true)
-    }
-    
-    @objc private func appDidEnterBackground() {
-        // Run rescheduling, log persistence, and protobuf/iCloud flush inside ONE
-        // background task so no untracked Task holds an App Group FileLock after
-        // the background task ends (0xdead10cc).
-        flushDataForBackgroundTransition(reason: "EnterBackground", reschedule: true)
-    }
-
-    func applicationWillTerminate(_ application: UIApplication) {
-        flushDataForBackgroundTransition(reason: "Terminate", reschedule: false)
-    }
-
-    // MARK: - Background Task Management
-
-    @MainActor
-    private func flushDataForBackgroundTransition(reason: String, reschedule: Bool) {
-        let application = UIApplication.shared
-
-        let backgroundTask = BackgroundTaskHandle(application: application)
-        let didStartBackgroundTask = backgroundTask.start(name: "wBlock background flush: \(reason)")
-
-        Task { @MainActor in
-            var ended = false
-            let endOnce: @MainActor () -> Void = {
-                guard !ended else { return }
-                ended = true
-                if didStartBackgroundTask {
-                    backgroundTask.end()
-                }
-            }
-
-            if reschedule {
-                await rescheduleBackgroundTasks(reason: reason)
-            }
-            await filterManager?.flushPendingSaveNow()
-            let didSave = await ProtobufDataManager.shared.saveDataImmediately()
-            if !didSave {
-                os_log("Failed to flush protobuf data during %{public}@", type: .error, reason)
-            }
-            await ConcurrentLogManager.shared.persistNow()
-            guard CloudSyncManager.shared.hasPendingUpload else {
-                endOnce()
-                return
-            }
-            let timeoutTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                endOnce()
-            }
-            Task { @MainActor in
-                await CloudSyncManager.shared.flushPendingUploadIfNeeded()
-                timeoutTask.cancel()
-                endOnce()
-            }
-        }
-    }
-
-    private func registerBackgroundTasks() {
-        let refreshRegistered = BGTaskScheduler.shared.register(forTaskWithIdentifier: backgroundTaskIdentifier, using: nil) { task in
-            guard let refreshTask = task as? BGAppRefreshTask else {
-                os_log(
-                    "Unexpected BGTask type for %{public}@ (%{public}@)",
-                    type: .error,
-                    self.backgroundTaskIdentifier,
-                    String(describing: type(of: task))
-                )
-                task.setTaskCompleted(success: false)
-                return
-            }
-            self.handleBackgroundFilterUpdate(task: refreshTask)
-        }
-        if !refreshRegistered {
-            os_log("Failed to register BG task identifier %{public}@", type: .error, backgroundTaskIdentifier)
-        }
-
-        let processingRegistered = BGTaskScheduler.shared.register(forTaskWithIdentifier: backgroundProcessingIdentifier, using: nil) { task in
-            guard let processingTask = task as? BGProcessingTask else {
-                os_log(
-                    "Unexpected BGTask type for %{public}@ (%{public}@)",
-                    type: .error,
-                    self.backgroundProcessingIdentifier,
-                    String(describing: type(of: task))
-                )
-                task.setTaskCompleted(success: false)
-                return
-            }
-            self.handleBackgroundProcessingUpdate(task: processingTask)
-        }
-        if !processingRegistered {
-            os_log("Failed to register BG task identifier %{public}@", type: .error, backgroundProcessingIdentifier)
-        }
-    }
-
-    @MainActor
-    private func scheduleBackgroundFilterUpdate() async {
-        let request = BGAppRefreshTaskRequest(identifier: backgroundTaskIdentifier)
-        await scheduleBackgroundUpdate(request: request, kind: .appRefresh)
-    }
-
-    @MainActor
-    private func scheduleBackgroundProcessingUpdate() async {
-        let request = BGProcessingTaskRequest(identifier: backgroundProcessingIdentifier)
-        request.requiresNetworkConnectivity = true
-        request.requiresExternalPower = false // Don't require power - be more aggressive
-        await scheduleBackgroundUpdate(request: request, kind: .processing)
-    }
-
-    @MainActor
-    private func scheduleBackgroundUpdate(request: BGTaskRequest, kind: AutoUpdateDiagnosticTaskKind) async {
-        let data = ProtobufDataManager.shared
-        await data.waitUntilLoaded()
-        guard data.isAutoUpdateScheduleActive else {
-            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: request.identifier)
-            Task { await ConcurrentLogManager.shared.operation("background-cancel", fields: ["task": request.identifier, "reason": "auto-update-disabled"]) }
-            return
-        }
-        let now = Date()
-        var dueDate = BackgroundUpdateSchedule.earliestBeginDate(
-            now: now,
-            intervalHours: configuredAutoUpdateIntervalHours(),
-            nextEligibleTime: data.autoUpdateNextEligibleTime,
-            lastCheckTime: data.autoUpdateLastCheckTime
-        )
-        // Avoid a tight 60-second BGTask spin while waiting for the user to open 4.0 once.
-        if !SharedAutoUpdateManager.appHasAppliedCurrentVersion() {
-            dueDate = max(dueDate, now.addingTimeInterval(3600))
-        }
-        let delaySeconds = dueDate.timeIntervalSince(now)
-        request.earliestBeginDate = dueDate
-        let scheduleFields = ["task": request.identifier, "dueUnix": String(dueDate.timeIntervalSince1970),
-                              "delaySeconds": String(max(0, delaySeconds)), "intervalHours": String(configuredAutoUpdateIntervalHours())]
-        Task { await ConcurrentLogManager.shared.operation("background-schedule", fields: scheduleFields) }
-        do {
-            // Submitting the same identifier replaces the pending request.
-            // Cancelling first would lose it if submission failed.
-            #if compiler(>=6.4)
-            if #available(iOS 27.0, *) {
-                try await BGTaskScheduler.shared.submitTaskRequest(request)
-            } else {
-                try BGTaskScheduler.shared.submit(request)
-            }
-            #else
-            try BGTaskScheduler.shared.submit(request)
-            #endif
-            Task { await ConcurrentLogManager.shared.operation("background-submit", fields: ["task": request.identifier, "result": "submitted"]) }
-            if kind == .processing {
-                os_log("Background processing task scheduled successfully (delay: %.1f hrs)", type: .info, delaySeconds / 3600)
-            } else {
-                os_log("Background filter update task scheduled successfully (delay: %.1f hrs)", type: .info, delaySeconds / 3600)
-            }
-            await ProtobufDataManager.shared.recordAutoUpdateTaskScheduleAttempt(
-                kind,
-                result: .submitted
-            )
-        } catch let error as NSError {
-            let details = taskScheduleFailureDetails(for: error)
-            Task { await ConcurrentLogManager.shared.operation("background-submit", fields: ["task": request.identifier, "result": "failed", "domain": error.domain, "code": String(error.code)], level: .error) }
-            os_log("Failed to schedule %{public}@: %{public}@", type: .error, request.identifier, details.message)
-            await ProtobufDataManager.shared.recordAutoUpdateTaskScheduleAttempt(
-                kind,
-                result: details.result,
-                error: details.message
-            )
-        }
-    }
-    
-    private func taskScheduleFailureDetails(for error: NSError) -> (result: AutoUpdateDiagnosticResult, message: String) {
-        guard error.domain == BGTaskScheduler.errorDomain else { return (.submitFailed, error.localizedDescription) }
-        switch BGTaskScheduler.Error.Code(rawValue: error.code) {
-        case .unavailable: return (.unavailable, "Background tasks unavailable")
-        case .tooManyPendingTaskRequests: return (.tooManyPending, "Too many pending tasks")
-        case .notPermitted: return (.schedulerError, "Background task not permitted: " + error.localizedDescription)
-        default: return (.schedulerError, error.localizedDescription)
-        }
-    }
-
-    /// The run's budget. Inside a BGTask `backgroundTimeRemaining` reads as a huge value, so it
-    /// only tightens the budget when it is a real, small number.
-    @MainActor
-    private func backgroundAutoUpdateDeadline(kind: AutoUpdateDiagnosticTaskKind) -> Date {
-        let budget: TimeInterval = kind == .processing ? 180 : 25
-        var deadline = Date().addingTimeInterval(budget)
-        let remaining = UIApplication.shared.backgroundTimeRemaining
-        if remaining.isFinite, remaining < 600 {
-            deadline = min(deadline, Date().addingTimeInterval(max(0, remaining - 3)))
-        }
-        return deadline
-    }
-
-    @MainActor
-    private func backgroundAutoUpdatePolicy(
-        kind: AutoUpdateDiagnosticTaskKind,
-        trigger: String
-    ) -> SharedAutoUpdateManager.AutoUpdateExecutionPolicy {
-        return .background(
-            trigger: trigger,
-            deadline: backgroundAutoUpdateDeadline(kind: kind),
-            allowsFullRebuild: kind == .processing
-        )
-    }
-
-    private func diagnosticResult(
-        for outcome: SharedAutoUpdateManager.AutoUpdateRunOutcome
-    ) -> AutoUpdateDiagnosticResult {
-        switch outcome {
-        case .completed(_), .skipped(_):
-            return .completed
-        case .cancelled:
-            return .timedOut
-        case .deferred(_):
-            return .deferred
-        case .failed(_), .overLimit(_):
-            return .failed
-        @unknown default:
-            return .failed
-        }
-    }
-
-    private func handleBackgroundFilterUpdate(task: BGAppRefreshTask) {
-        handleBackgroundTask(task, kind: .appRefresh, trigger: "BGAppRefreshTask")
-    }
-
-    private func handleBackgroundProcessingUpdate(task: BGProcessingTask) {
-        handleBackgroundTask(task, kind: .processing, trigger: "BGProcessingTask")
-    }
-
-    private func handleBackgroundTask(_ task: BGTask, kind: AutoUpdateDiagnosticTaskKind, trigger: String) {
-        let taskLabel = task.identifier
-        os_log("%{public}@ started", type: .info, taskLabel)
-        let completionState = BGTaskCompletionState()
-        let updateTask = Task {
-            let policy = self.backgroundAutoUpdatePolicy(kind: kind, trigger: trigger)
-            await self.rescheduleBackgroundTasks(reason: trigger)
-            guard !Task.isCancelled else { return }
-            await ProtobufDataManager.shared.recordAutoUpdateTaskStart(kind)
-            // Refresh and processing can arrive together. Respect a completed
-            // check and resume partial runs without rechecking fresh lists.
-            let outcome = await SharedAutoUpdateManager.shared.maybeRunAutoUpdate(trigger: trigger, policy: policy)
-            let success = outcome.isSuccessfulForBackgroundTask
-            let result = diagnosticResult(for: outcome)
-
-            switch outcome {
-            case .completed(_), .skipped(_):
-                os_log("%{public}@ completed successfully", type: .info, taskLabel)
-            case let .deferred(phase):
-                os_log("%{public}@ deferred at %{public}@", type: .info, taskLabel, phase)
-            case let .failed(message):
-                os_log("%{public}@ failed: %{public}@", type: .error, taskLabel, message)
-            case .overLimit(let message):
-                os_log("%{public}@ over limit: %{public}@", type: .error, taskLabel, message)
-            case .cancelled:
-                os_log("%{public}@ cancelled", type: .default, taskLabel)
-            @unknown default:
-                os_log("%{public}@ failed with an unknown outcome", type: .error, taskLabel)
-            }
-
-            guard completionState.claimCompletion() else { return }
-            await ProtobufDataManager.shared.recordAutoUpdateTaskCompletion(kind, result: result)
-            // Finish rescheduling and its AutoUpdateStateStore FileLock writes BEFORE
-            // telling iOS the BGTask is done so suspension cannot hit 0xdead10cc.
-            await self.rescheduleBackgroundTasks(reason: trigger)
-            task.setTaskCompleted(success: success)
-        }
-
-        task.expirationHandler = {
-            os_log("%{public}@ expired", type: .default, taskLabel)
-            updateTask.cancel()
-            // Do not open App Group FileLocks after setTaskCompleted(success: false):
-            // iOS suspends the process immediately and kills any holder with 0xdead10cc.
-            // Any stale isRunning flag self-heals on the next foreground/background run.
-            guard completionState.claimCompletion() else { return }
-            task.setTaskCompleted(success: false)
-        }
-    }
-
-    /// Re-schedules BGTaskScheduler requests using the protobuf-backed settings once loaded.
-    @MainActor
-    private func rescheduleBackgroundTasks(reason: String) async {
-        await ProtobufDataManager.shared.waitUntilLoaded()
-
-        let enabled = ProtobufDataManager.shared.isAutoUpdateScheduleActive
-        if !enabled {
-            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: backgroundTaskIdentifier)
-            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: backgroundProcessingIdentifier)
-            os_log("Auto-update disabled; canceled background tasks (%{public}@)", type: .info, reason)
-            return
-        }
-
-        await scheduleBackgroundFilterUpdate()
-        await scheduleBackgroundProcessingUpdate()
-        os_log("Rescheduled background tasks (%{public}@)", type: .info, reason)
-    }
-}
-
-extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
-    func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                didReceive response: UNNotificationResponse,
-                                withCompletionHandler completionHandler: @escaping () -> Void) {
-        let userInfo = response.notification.request.content.userInfo
-
-        if let actionType = userInfo["action_type"] as? String, actionType == "apply_wblock_changes" {
-            if filterManager != nil {
-                NotificationCenter.default.post(name: .applyWBlockChangesNotification, object: nil)
-            } else {
-                hasPendingApplyNotification = true
-            }
-        }
-        completionHandler()
-    }
-
-    func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                willPresent notification: UNNotification,
-                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([]) // Don't show alert if app is open, or choose .banner, .list, .sound
-    }
-}
-#endif

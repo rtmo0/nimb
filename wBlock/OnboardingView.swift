@@ -1,11 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import wBlockCoreService
-#if os(iOS)
-import UIKit
-#elseif os(macOS)
 import AppKit
-#endif
 
 struct OnboardingView: View {
     typealias OnboardingStep = OnboardingFlowStep
@@ -26,13 +22,6 @@ struct OnboardingView: View {
     @State private var regionalFilters: [FilterList] = []
     @State private var hasManuallyEditedRegionalSelection = false
     @State private var selectedAnnoyances = AnnoyanceChoice.recommended
-    @State private var wantsCloudSync: Bool = false
-    @State private var hasProbedRemoteConfig: Bool = false
-    @State private var remoteConfigUpdatedAtText: String?
-    @State private var showRemoteConfigPrompt: Bool = false
-    /// Start Fresh at the iCloud prompt: turning sync on replaces the iCloud setup.
-    @State private var startsFreshInICloud = false
-    @State private var isAdoptingRemoteConfig: Bool = false
     @State private var hasSeededUserscriptSelection = false
     @State private var manuallySelectedUserscripts: Set<String> = []
     @State private var manuallyDeselectedBaselineUserscripts: Set<String> = []
@@ -55,23 +44,9 @@ struct OnboardingView: View {
     @ObservedObject var filterManager: AppFilterManager
     
     static let selectedLanguagesDefaultsKey = "onboardingSelectedLanguages"
-    private static let cloudSyncEnabledDefaultsKey = "cloudSyncEnabled"
     private static let englishLanguageCode = "en"
     private static let otherLanguagesCode = "other"
 
-    #if os(iOS)
-    private static let iosAppIconImage: UIImage? = {
-        guard
-            let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
-            let primary = icons["CFBundlePrimaryIcon"] as? [String: Any],
-            let files = primary["CFBundleIconFiles"] as? [String],
-            let iconName = files.last
-        else {
-            return nil
-        }
-        return UIImage(named: iconName)
-    }()
-    #endif
 
     // Helper to look up canonical filter metadata from filterManager instead of loading separately
     private func foreignFilterMetadata(for url: String) -> FilterList? {
@@ -101,7 +76,6 @@ struct OnboardingView: View {
 
         _selectedRegionalFilters = State(initialValue: [])
         _regionalFilters = State(initialValue: [])
-        _wantsCloudSync = State(initialValue: defaults.bool(forKey: Self.cloudSyncEnabledDefaultsKey))
     }
     private let sharedDefaults: UserDefaults
     @Environment(\.dismiss) private var dismiss
@@ -202,30 +176,13 @@ struct OnboardingView: View {
         .padding(.vertical)
         .environment(\.selectableRowUsesSwitch, true)
         .interactiveDismissDisabled(!hasCompletedOnboarding)
-    #if os(macOS)
         // Clamp sheet height to host window so footer buttons never hang off-screen.
         .macSheetSize(width: 470, idealHeight: 680)
         .environment(\.controlActiveState, .active)
-    #endif
-    #if os(iOS)
-        .background(
-            LinearGradient(
-                colors: [
-                    Color(.systemBackground),
-                    Color(.systemBackground),
-                    Color.accentColor.opacity(0.07)
-                ],
-                startPoint: .top,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
-        )
-    #endif
         .onAppear {
             if restoredFromBackup { step = .setup }
             syncStoredCriticalSetupState()
             updateRegionalRecommendations(for: selectedLanguages)
-            probeForExistingICloudSetupIfNeeded()
             userScriptManager.prefetchDefaultUserScriptMetadataIfNeeded()
             seedSelectedUserscriptsIfNeeded()
             syncBaselineUserscriptSelection()
@@ -260,9 +217,6 @@ struct OnboardingView: View {
             guard let enabled else { return }
             detectedScriptsExtensionEnabled = enabled
             if enabled { hasEnabledAdvanced = true }
-        }
-        .onChangeCompat(of: wantsCloudSync) { _, wantsSync in
-            if wantsSync { probeForExistingICloudSetupIfNeeded() }
         }
         .onChangeCompat(of: selectedLanguages) { _, newValue in
             hasManuallyEditedRegionalSelection = false
@@ -299,31 +253,12 @@ struct OnboardingView: View {
         } message: {
             Text(backupRestoreError ?? "")
         }
-        .alert("Use existing iCloud setup?", isPresented: $showRemoteConfigPrompt) {
-            Button("Use iCloud Setup") {
-                Task { await adoptRemoteICloudSetup() }
-            }
-            Button("Start Fresh", role: .cancel) { startsFreshInICloud = true }
-        } message: {
-            if let remoteConfigUpdatedAtText {
-                Text(
-                    LocalizedStrings.format(
-                        "An existing wBlock configuration was found in iCloud (%@). Would you like to adopt it, or start fresh and upload your current setup?",
-                        comment: "Onboarding iCloud setup adoption prompt",
-                        remoteConfigUpdatedAtText
-                    )
-                )
-            } else {
-                Text("An existing wBlock configuration was found in iCloud. Would you like to adopt it, or start fresh and upload your current setup?")
-            }
-        }
     }
 
     private var activeOnboardingSteps: [OnboardingStep] {
         OnboardingFlowState.activeSteps(
             mode: chosenMode,
-            extrasAvailable: userScriptManager.userScripts.contains { visibleScript($0, featured: true) },
-            cloudKitAvailable: CloudSyncManager.shared.isCloudKitAvailable
+            extrasAvailable: userScriptManager.userScripts.contains { visibleScript($0, featured: true) }
         )
     }
 
@@ -336,8 +271,7 @@ struct OnboardingView: View {
             mode: chosenMode,
             step: step,
             hasAdvancedOnlySelections: hasAdvancedOnly,
-            extrasAvailable: !featuredIDs.isEmpty,
-            cloudKitAvailable: CloudSyncManager.shared.isCloudKitAvailable
+            extrasAvailable: !featuredIDs.isEmpty
         )
     }
 
@@ -346,19 +280,11 @@ struct OnboardingView: View {
     }
 
     private var onboardingCardRadius: CGFloat {
-        #if os(iOS)
-        20
-        #else
         18
-        #endif
     }
 
     private var onboardingCardFill: some ShapeStyle {
-        #if os(macOS)
         Color.groupFill
-        #else
-        Material.regularMaterial
-        #endif
     }
 
     private var onboardingDividerLeadingInset: CGFloat {
@@ -419,8 +345,6 @@ struct OnboardingView: View {
             annoyancesStep
         case .userscripts:
             userscriptsStep
-        case .sync:
-            syncStep
         case .setup:
             setupStep
         }
@@ -429,40 +353,6 @@ struct OnboardingView: View {
     @ViewBuilder
     private var onboardingFooter: some View {
         if step == .quickReview {
-            #if os(iOS)
-            VStack(spacing: 10) {
-                Button {
-                    chosenMode = .basic
-                    advanceToNextStep()
-                } label: {
-                    Text("Continue")
-                        .frame(maxWidth: .infinity)
-                }
-                .primaryActionButtonStyle()
-                .disabled(footerButtonDisabled)
-                .keyboardShortcut(.defaultAction)
-
-                Button {
-                    enterAdvancedOnboarding()
-                } label: {
-                    Text("Choose Filter Lists Myself")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.accentColor)
-                        .padding(.vertical, 2)
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    showingBackupImporter = true
-                } label: {
-                    Text(String(localized: "Restore from backup…"))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 2)
-                }
-                .buttonStyle(.plain)
-            }
-            #else
             VStack(spacing: 10) {
                 Button {
                     enterAdvancedOnboarding()
@@ -492,7 +382,6 @@ struct OnboardingView: View {
                     .keyboardShortcut(.defaultAction)
                 }
             }
-            #endif
         } else {
             HStack(spacing: 12) {
                 if !restoredFromBackup {
@@ -581,29 +470,10 @@ struct OnboardingView: View {
     private var quickReviewStep: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(spacing: 10) {
-                #if os(macOS)
                 Image(nsImage: NSApp.applicationIconImage ?? NSImage())
                     .resizable()
                     .scaledToFit()
                     .frame(width: 56, height: 56)
-                #else
-                if let appIcon = Self.iosAppIconImage {
-                    Image(uiImage: appIcon)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 60, height: 60)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                        )
-                } else {
-                    Image(systemName: "shield.lefthalf.filled")
-                        .font(.system(size: 44))
-                        .foregroundStyle(Color.accentColor)
-                        .symbolRenderingMode(.hierarchical)
-                }
-                #endif
 
                 VStack(spacing: 4) {
                     Text("Welcome to wBlock")
@@ -670,9 +540,7 @@ struct OnboardingView: View {
                             ))
                             .labelsHidden()
                             .toggleStyle(.switch)
-                            #if os(macOS)
                             .controlSize(.small)
-                            #endif
                             .fixedSize()
                         }
                         .padding(.horizontal, 12)
@@ -752,9 +620,7 @@ struct OnboardingView: View {
             ))
             .labelsHidden()
             .toggleStyle(.switch)
-            #if os(macOS)
             .controlSize(.small)
-            #endif
             .fixedSize()
         }
         .padding(.horizontal, 12)
@@ -867,18 +733,6 @@ struct OnboardingView: View {
         }
     }
 
-    private var syncStep: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Sync your filter selections, custom lists, userscripts, and whitelist across devices.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            cloudSyncCard
-        }
-        .padding(.top, 4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private var setupRingStatus: SafariHealthStatus {
         let blockerBools = detectedContentBlockerStates.isEmpty
             ? setupHealth.blockerSlots.map(\.isEnabled)
@@ -968,32 +822,19 @@ struct OnboardingView: View {
                             .frame(width: 20, alignment: .trailing)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            #if os(macOS)
                             Text("Safari → Settings → Extensions")
                                 .font(.subheadline)
                                 .fontWeight(.medium)
                             Text("Enable all 5 Content Blocker extensions")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            #else
-                            Text("Settings → Apps → Safari → Extensions")
-                                .font(.subheadline)
-                                .fontWeight(.medium)
-                            Text("Enable all 5 Content Blocker extensions")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            #endif
                         }
 
                         Spacer()
 
                         Toggle("", isOn: contentBlockerSetupBinding)
                             .labelsHidden()
-                            #if os(macOS)
                             .toggleStyle(.checkbox)
-                            #else
-                            .toggleStyle(.switch)
-                            #endif
                             .disabled(isRefreshingContentBlockers)
                     }
 
@@ -1048,11 +889,7 @@ struct OnboardingView: View {
 
                         Toggle("", isOn: advancedSetupBinding)
                             .labelsHidden()
-                            #if os(macOS)
                             .toggleStyle(.checkbox)
-                            #else
-                            .toggleStyle(.switch)
-                            #endif
                             .disabled(isRefreshingScriptsExtensionState)
                     }
                 }
@@ -1060,19 +897,10 @@ struct OnboardingView: View {
             .padding(14)
             .liquidGlassCompat(cornerRadius: onboardingCardRadius)
 
-            #if os(macOS)
             Text("Already done this? Just check the boxes above.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
-            #else
-            Text(simulatorLoaderUnavailable
-                ? "This simulator can’t check Safari content blockers. You can save your choices without applying them to Safari."
-                : "Already done this? Toggle the switches above.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
-            #endif
         }
     }
 
@@ -1312,13 +1140,6 @@ struct OnboardingView: View {
         await dataManager.setHasSetAllWebsitesPermission(hasEnabledAdvanced)
         UserDefaults.standard.set(chosenMode.rawValue, forKey: AppMode.storageKey)
 
-        if !restoredFromBackup {
-            if wantsCloudSync && startsFreshInICloud {
-                CloudSyncManager.shared.enableReplacingRemote()
-            } else {
-                CloudSyncManager.shared.setEnabled(wantsCloudSync)
-            }
-        }
         filterManager.markFreshInstallMigrationsComplete(preservingPendingHandover: restoredFromBackup)
         guard await dataManager.setHasCompletedOnboarding(true) else { return }
         restoredFromBackup = false
@@ -1365,64 +1186,6 @@ struct OnboardingView: View {
         await userScriptManager.setEnabledScripts(withIDs: selectedScriptIDs)
     }
 
-    private func probeForExistingICloudSetupIfNeeded() {
-        guard !hasProbedRemoteConfig else { return }
-        guard !hasCompletedOnboarding else { return }
-
-        hasProbedRemoteConfig = true
-
-        Task {
-            let probe = await CloudSyncManager.shared.probeRemoteConfig()
-            // Ask again when sync is turned on, so a failed check never reads as an empty iCloud.
-            if probe.error != nil { hasProbedRemoteConfig = false }
-            guard probe.exists else { return }
-
-            if let updatedAt = probe.updatedAt {
-                let formatter = LocalizedFormatting.relativeDateTimeFormatter(unitsStyle: .short)
-                let date = Date(timeIntervalSince1970: updatedAt)
-                remoteConfigUpdatedAtText = String.localizedStringWithFormat(
-                    NSLocalizedString("last updated %@", comment: "Remote config update timestamp"),
-                    formatter.localizedString(for: date, relativeTo: Date())
-                )
-            } else {
-                remoteConfigUpdatedAtText = nil
-            }
-
-            showRemoteConfigPrompt = true
-        }
-    }
-
-    @MainActor
-    private func adoptRemoteICloudSetup() async {
-        guard !isAdoptingRemoteConfig else { return }
-        isAdoptingRemoteConfig = true
-        defer { isAdoptingRemoteConfig = false }
-
-        wantsCloudSync = true
-
-        filterManager.prepareApplyRunState()
-        filterManager.showingApplyProgressSheet = true
-        CloudSyncManager.shared.setEnabled(true, startSync: false)
-
-        let applied = await CloudSyncManager.shared.downloadAndApplyLatestRemoteConfig(
-            trigger: "Onboarding-AdoptRemote"
-        )
-
-        guard applied else {
-            filterManager.isLoading = false
-            filterManager.showingApplyProgressSheet = false
-            filterManager.applyProgressViewModel.cancelProgressRun()
-            CloudSyncManager.shared.setEnabled(false, startSync: false)
-            wantsCloudSync = false
-            return
-        }
-        UserDefaults.standard.set(chosenMode.rawValue, forKey: AppMode.storageKey)
-        filterManager.markFreshInstallMigrationsComplete(preservingPendingHandover: false)
-        guard await dataManager.setHasCompletedOnboarding(true) else { return }
-        dismiss()
-        NotificationCenter.default.post(name: .wBlockSelectTabRequest, object: 0)
-        NotificationCenter.default.post(name: .wBlockScrollFiltersToTopRequest, object: nil)
-    }
 
     private func updateRegionalRecommendations(for languages: Set<String>) {
         guard !filterManager.filterLists.isEmpty else { return }
@@ -1475,32 +1238,6 @@ struct OnboardingView: View {
         } else {
             selectedRegionalFilters.removeAll()
         }
-    }
-
-    private var cloudSyncCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label {
-                Text("iCloud Sync")
-                    .font(.headline)
-            } icon: {
-                Image(systemName: "icloud")
-                    .foregroundStyle(Color.accentColor)
-            }
-
-            HStack {
-                Text("Sync across devices")
-                Spacer()
-                Toggle("Sync across devices", isOn: $wantsCloudSync)
-                    .toggleStyle(.switch)
-                    #if os(macOS)
-                    .controlSize(.small)
-                    #endif
-                    .labelsHidden()
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(onboardingCardFill, in: RoundedRectangle(cornerRadius: onboardingCardRadius, style: .continuous))
     }
 
     private func resolvedLanguages(for filter: FilterList) -> Set<String> {

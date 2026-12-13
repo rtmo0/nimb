@@ -20,27 +20,19 @@ final class CompilationScope: @unchecked Sendable {
     /// compile holds the plan's parsed lists plus its own output.
     static func targetCapacity(interactive: Bool) -> Int {
         let info = ProcessInfo.processInfo
-        #if os(macOS)
         let roomy = interactive
             && info.physicalMemory >= 16 << 30
             && info.activeProcessorCount >= 8
             && info.thermalState.rawValue <= ProcessInfo.ThermalState.fair.rawValue
             && !info.isLowPowerModeEnabled
         return roomy ? 5 : 3
-        #else
-        return info.physicalMemory <= 4 << 30 ? 1 : 2
-        #endif
     }
 
     /// Whether the engine keeps each list's parse between applies, so a plan
     /// after an edit parses only the changed list. Phones and Macs with 4 GB or
     /// less drop it when their apply ends, as they drop the rest of the plan.
     static let keepsParsedLists: Bool = {
-        #if os(macOS)
         return ProcessInfo.processInfo.physicalMemory > 4 << 30
-        #else
-        return false
-        #endif
     }()
 
     deinit {

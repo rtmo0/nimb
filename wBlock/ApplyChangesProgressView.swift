@@ -98,11 +98,6 @@ struct ApplyChangesProgressView: View {
             if displayedMode == .review {
                 reviewToolbar
             }
-            #if os(iOS)
-            // Before iOS 18 an iPad form sheet ignores the fitted detent and keeps
-            // its fixed size, so pin the content to the top instead of centering it.
-            Spacer(minLength: 0)
-            #endif
         }
         .frame(maxWidth: .infinity, maxHeight: fillsAvailableHeight ? .infinity : nil, alignment: .top)
         .applySheetPresentationCompat(
@@ -113,15 +108,11 @@ struct ApplyChangesProgressView: View {
         .onPreferenceChange(ApplySheetHeightsKey.self) { measuredHeights = $0 }
         .interactiveDismissDisabled(isDismissDisabled)
         .sheet(isPresented: $showingLogs) {
-            #if os(iOS)
-            LogsView { showingLogs = false }
-            #else
             SheetContainer {
                 SheetHeader(title: "Logs") { showingLogs = false }
                 LogsView()
             }
             .macSheetSize(width: 700, idealHeight: 500)
-            #endif
         }
         .onChangeCompat(of: viewModel.state.mode) { _, newMode in
             if newMode != .progress { displayedMode = newMode }
@@ -134,7 +125,6 @@ struct ApplyChangesProgressView: View {
                 seedReviewSelection()
             }
         }
-        #if os(macOS)
         .background {
             // Sheets normally close with Escape; Cmd+W is the reflex users
             // reach for, so let it dismiss the sheet too unless an apply is
@@ -151,8 +141,6 @@ struct ApplyChangesProgressView: View {
             .accessibilityHidden(true)
         }
         .background(FinishedResultDismissal(isActive: displayedMode == .result) { isPresented = false })
-        #endif
-        #if os(macOS)
         .frame(
             minWidth: displayedMode == .review ? 560 : 460,
             idealWidth: displayedMode == .review ? 560 : 460,
@@ -161,7 +149,6 @@ struct ApplyChangesProgressView: View {
             idealHeight: fillsAvailableHeight ? 560 : nil,
             maxHeight: 640
         )
-        #endif
     }
 
     @ViewBuilder
@@ -255,9 +242,7 @@ struct ApplyChangesProgressView: View {
 
     private var reviewToolbar: some View {
         SheetBottomToolbar {
-            #if os(macOS)
             Spacer()
-            #endif
             Button {
                 Task { await startSelectedUpdates() }
             } label: {
@@ -521,11 +506,7 @@ struct ApplyChangesProgressView: View {
     /// The review is a grouped form, so its header and button share the
     /// form's gray instead of sitting on white bands above and below it.
     private var sheetFill: SheetFill {
-        #if os(iOS)
-        return .grouped
-        #else
         return .clear
-        #endif
     }
 
     private var headerTitle: String {
@@ -549,25 +530,12 @@ private extension View {
     /// iOS sheet actions span the sheet; macOS buttons keep their natural width.
     @ViewBuilder
     func sheetActionWidth() -> some View {
-        #if os(iOS)
-        self.frame(maxWidth: .infinity)
-        #else
         self
-        #endif
     }
 
     @ViewBuilder
     func updateAndApplyButtonStyle() -> some View {
-        #if os(iOS)
-        if #available(iOS 26.0, *) {
-            self.buttonStyle(.glassProminent)
-                .controlSize(.large)
-        } else {
-            self.primaryActionButtonStyle()
-        }
-        #else
         self.primaryActionButtonStyle()
-        #endif
     }
 }
 
@@ -592,7 +560,6 @@ private extension View {
     }
 }
 
-#if os(macOS)
 /// Return, Space, or a click outside the view it backs closes a finished
 /// apply's sheet or banner, the way a tap outside closes them on iOS.
 struct FinishedResultDismissal: NSViewRepresentable {
@@ -642,5 +609,4 @@ struct FinishedResultDismissal: NSViewRepresentable {
         }
     }
 }
-#endif
 

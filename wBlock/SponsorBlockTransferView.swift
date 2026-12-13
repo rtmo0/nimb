@@ -80,9 +80,7 @@ private struct SponsorBlockTransferView: View {
             SheetHeader(title: "SponsorBlock Backups", isLoading: busy) { dismiss() }
             form
         }
-        #if os(macOS)
         .frame(width: 520, height: 420)
-        #endif
         .interactiveDismissDisabled(busy)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {

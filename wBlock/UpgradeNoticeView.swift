@@ -100,23 +100,6 @@ struct UpgradeNoticeView: View {
                 .padding(SheetDesign.contentHorizontalPadding)
             }
             SheetBottomToolbar {
-                #if os(iOS)
-                VStack(spacing: 10) {
-                    Button {
-                        UpgradeNotice.markSeen()
-                        dismiss()
-                    } label: {
-                        Text("Got It").frame(maxWidth: .infinity)
-                    }
-                    .primaryActionButtonStyle()
-
-                    Button(action: switchToAlternateMode) {
-                        Text(alternateModeLabel).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                }
-                #else
                 Button(action: switchToAlternateMode) {
                     Text(alternateModeLabel).frame(maxWidth: .infinity)
                 }
@@ -129,11 +112,8 @@ struct UpgradeNoticeView: View {
                 }
                 .primaryActionButtonStyle()
                 .keyboardShortcut(.defaultAction)
-                #endif
             }
         }
-        #if os(macOS)
         .macSheetSize(width: 480, idealHeight: 560)
-        #endif
     }
 }

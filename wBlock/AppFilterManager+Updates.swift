@@ -115,7 +115,6 @@ extension AppFilterManager {
             } else {
                 applyProgressViewModel.presentReview()
                 showingApplyProgressSheet = true
-                Haptics.play(.found)
                 statusDescription = totalUpdates == 1
                     ? LocalizedStrings.text("Found 1 update available.", comment: "Single update found status")
                     : LocalizedStrings.format(
@@ -130,7 +129,6 @@ extension AppFilterManager {
             } else {
                 showingNoUpdatesAlert = true
             }
-            Haptics.play(.upToDate)
             statusDescription = LocalizedStrings.text("No updates available.", comment: "No updates status")
             Task {
                 await ConcurrentLogManager.shared.info(

@@ -65,15 +65,7 @@ struct StatCard: View {
                         .accessibilityHidden(true)
                     HStack(spacing: 4) {
                         Text(LocalizedStringKey({
-                            #if os(iOS)
-                            switch title {
-                            case "Next Update": "Updates"
-                            case "iCloud Sync": "iCloud"
-                            default: title
-                            }
-                            #else
                             title
-                            #endif
                         }()))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -112,11 +104,7 @@ struct StatCard: View {
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background {
-            #if os(iOS)
-            cardShape.fill(Color(UIColor.secondarySystemGroupedBackground))
-            #else
             cardShape.fill(Color.groupFill)
-            #endif
         }
         .contentShape(cardShape)
     }

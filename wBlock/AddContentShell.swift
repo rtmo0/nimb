@@ -24,11 +24,6 @@ struct AddContentSheet<Mode: AddContentMode, Content: View>: View {
     @ViewBuilder let content: (Mode) -> Content
 
     var body: some View {
-        #if os(iOS)
-        tabs
-        .interactiveDismissDisabled(isLoading)
-        .largeSheetPresentationCompat()
-        #else
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline).padding([.horizontal, .top], SheetDesign.contentHorizontalPadding)
             Picker(selection: $mode) {
@@ -56,42 +51,13 @@ struct AddContentSheet<Mode: AddContentMode, Content: View>: View {
         // A fixed size; the grouped form scrolls inside it (#971).
         .frame(width: 560, height: 520)
         .interactiveDismissDisabled(isLoading)
-        #endif
     }
 
-    #if os(iOS)
-    private var tabs: some View {
-        TabView(selection: $mode) {
-            ForEach(Array(Mode.allCases)) { mode in
-                page(mode)
-                    .tabItem { Label(mode.localizedTitle, systemImage: mode.systemImage) }
-                    .tag(mode)
-            }
-        }
-    }
-    #endif
 
     @ViewBuilder
     private func page(_ mode: Mode) -> some View {
-        #if os(iOS)
-        CompatibleNavigationStack {
-            Form { content(mode) }
-                .groupedFormStyleCompat()
-                .disabled(isLoading)
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    // Branch inside the item: ToolbarContentBuilder can't before iOS 16.
-                    ToolbarItem(placement: .cancellationAction) {
-                        if let onBack { backButton(onBack) } else { cancelButton }
-                    }
-                    ToolbarItem(placement: .confirmationAction) { submitButton }
-                }
-        }
-        #else
         CompatibleGroupedForm { content(mode) }
             .disabled(isLoading)
-        #endif
     }
 
     private func backButton(_ action: @escaping () -> Void) -> some View {
@@ -120,11 +86,7 @@ struct AddContentNote: View {
             if let text { Text(text).foregroundStyle(.secondary) }
             if let error { Text(error).foregroundStyle(.orange) }
         }
-        #if os(macOS)
         .font(.caption)
-        #else
-        .font(.footnote)
-        #endif
     }
 }
 
@@ -147,15 +109,9 @@ struct AddContentMetadataFields: View {
         TextField("Name", text: $name, prompt: Text("Name"))
             .labelsHidden()
             .disableAutocorrection(true)
-            #if os(iOS)
-            .textInputAutocapitalization(.words)
-            #endif
         TextField("Description", text: $description, prompt: Text("Description"))
             .labelsHidden()
             .disableAutocorrection(true)
-            #if os(iOS)
-            .textInputAutocapitalization(.sentences)
-            #endif
         ContentCategoryPicker(selection: $category, categories: categories, categoryName: categoryName)
         if let annoyanceTopic, category == .annoyances {
             AnnoyanceTopicPicker(selection: annoyanceTopic)
@@ -195,22 +151,6 @@ struct MetadataEditSheet<Content: View>: View {
 
     var body: some View {
         Group {
-            #if os(iOS)
-            CompatibleNavigationStack {
-                form
-                    .navigationTitle(LocalizedStringKey(title))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { dismiss() }.disabled(isSaving)
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(action: onSave) { AddContentSubmitLabel(title: "Save", isLoading: isSaving) }
-                                .disabled(!canSave || isSaving)
-                        }
-                    }
-            }
-            #else
             SheetContainer {
                 SheetHeader(title: title, isLoading: isSaving) { dismiss() }
                 form
@@ -223,7 +163,6 @@ struct MetadataEditSheet<Content: View>: View {
                 }
             }
             .frame(width: 460, height: 360)
-            #endif
         }
         .interactiveDismissDisabled(isSaving)
     }
@@ -337,11 +276,7 @@ struct AddContentSourceSection<Content: View, Footer: View>: View {
     }
 }
 
-#if os(macOS)
 private let textEditorTextInsets = EdgeInsets(top: 0, leading: 5, bottom: 0, trailing: 5)
-#else
-private let textEditorTextInsets = EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)
-#endif
 
 /// The add button keeps its title's size while working: the title stays in
 /// layout, hidden, under a small spinner (#921).
@@ -392,22 +327,11 @@ struct AddContentURLInput: View {
                     .font(.body)
                     .autocorrectionDisabled()
                     .focused($isFocused)
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.URL)
-                    #endif
                 if text.isEmpty {
                     placeholder
                         .font(.body)
-                        #if os(iOS)
-                        .foregroundStyle(Color(uiColor: .placeholderText))
-                        #else
                         .foregroundStyle(Color(nsColor: .placeholderTextColor))
-                        #endif
                         .padding(.horizontal, 5)
-                        #if os(iOS)
-                        .padding(.vertical, 8)
-                        #endif
                         .allowsHitTesting(false)
                 }
             }
@@ -419,15 +343,9 @@ struct AddContentURLInput: View {
             // of line with the bulk and text editors; the placeholder names it.
             TextField(label, text: $text, prompt: placeholder)
                 .labelsHidden()
-                #if os(macOS)
                 .textFieldStyle(.roundedBorder)
-                #endif
                 .autocorrectionDisabled()
                 .focused($isFocused)
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.URL)
-                #endif
         }
         if isBulk {
             Button(action: onImportFile) {
@@ -473,13 +391,9 @@ extension View {
     /// border to read as editable; iOS Form rows already provide that.
     @ViewBuilder
     func addContentEditorBox() -> some View {
-        #if os(macOS)
         self
             .padding(4)
             .background(Color(nsColor: .textBackgroundColor))
             .overlay(Rectangle().stroke(Color(nsColor: .separatorColor), lineWidth: 1))
-        #else
-        self
-        #endif
     }
 }

@@ -14,15 +14,9 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        #if os(macOS)
         CompatibleGroupedForm { content() }
             .toggleStyle(MacTrailingSwitchToggleStyle())
             .environment(\.isInSettingsForm, true)
-        #else
-        List { content() }
-            .unifiedTabListStyle()
-            .environment(\.isInSettingsForm, true)
-        #endif
     }
 }
 
@@ -32,11 +26,7 @@ struct SettingsPage<Content: View>: View {
 /// site's as they animated (#1096); there the rows change at once. An iOS
 /// list animates its rows cleanly.
 func withSiteRowAnimation(_ body: () -> Void) {
-    #if os(iOS)
-    withMotion(.fade, body)
-    #else
     body()
-    #endif
 }
 
 /// A titled, rounded group for settings sheets and pages, so every control
@@ -96,11 +86,7 @@ extension View {
     /// plain switch style draws it right after the label.
     @ViewBuilder
     func settingsSwitch() -> some View {
-        #if os(macOS)
         toggleStyle(MacTrailingSwitchToggleStyle())
-        #else
-        toggleStyle(.switch)
-        #endif
     }
 
     /// A shape background instead of cornerRadius: the latter clips, and on

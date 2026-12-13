@@ -1,4 +1,3 @@
-#if os(macOS)
 import Cocoa
 
 @MainActor
@@ -154,4 +153,3 @@ final class MainWindowFrameRestorer: NSObject {
         isRestoring = false
     }
 }
-#endif

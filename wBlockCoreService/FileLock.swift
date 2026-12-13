@@ -155,32 +155,7 @@ public final class SuspensionGuard: @unchecked Sendable {
     /// instead, or concurrently, when suspension is imminent.
     public typealias BeginActivity = @Sendable (_ body: @escaping @Sendable (_ expired: Bool) -> Void) -> Void
 
-    #if os(iOS)
-    private static let providerLock = NSLock()
-    nonisolated(unsafe) private static var customProcessActivityProvider: BeginActivity?
-
-    /// Allows the iOS host app to back `SuspensionGuard.shared` with
-    /// `UIApplication.beginBackgroundTask` instead of `performExpiringActivity`,
-    /// which RunningBoard can still suspend across in a UIApplication process (0xdead10cc).
-    public static func installProcessActivityProvider(_ provider: @escaping BeginActivity) {
-        providerLock.lock()
-        customProcessActivityProvider = provider
-        providerLock.unlock()
-    }
-
-    static let shared: SuspensionGuard? = SuspensionGuard { body in
-        providerLock.lock()
-        let custom = customProcessActivityProvider
-        providerLock.unlock()
-        if let custom {
-            custom(body)
-        } else {
-            ProcessInfo.processInfo.performExpiringActivity(withReason: "wBlock app group lock", using: body)
-        }
-    }
-    #else
     static let shared: SuspensionGuard? = nil
-    #endif
 
     /// Default start wait for non-blocking `tryLock()` calls and shields.
     private static let defaultStartTimeout: TimeInterval = 1

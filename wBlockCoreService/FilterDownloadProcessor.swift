@@ -9,11 +9,7 @@ public struct FilterListTooLargeError: Error, Equatable {
     public static let maxRules = 1_000_000
     /// Rules all selected lists may add up to before Apply refuses, well
     /// past real setups and short of what the device's memory can't hold.
-    #if os(iOS)
-    public static let maxApplyRules = 2_000_000
-    #else
     public static let maxApplyRules = 4_000_000
-    #endif
     /// Nil when the body was refused by size before its rules were counted.
     public let ruleCount: Int?
 }

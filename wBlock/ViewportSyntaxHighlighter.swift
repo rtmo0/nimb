@@ -14,15 +14,9 @@
 
 import SwiftUI
 
-#if os(macOS)
 import AppKit
 typealias HighlightPlatformColor = NSColor
 typealias HighlightPlatformTextView = NSTextView
-#else
-import UIKit
-typealias HighlightPlatformColor = UIColor
-typealias HighlightPlatformTextView = UITextView
-#endif
 
 /// Colors per zero-based line index. The rules viewer uses these as foreground
 /// classification colors; syntax editors may use them as background markers.
@@ -170,33 +164,18 @@ final class ViewportSyntaxHighlighter {
     }
 
     private static func storage(of textView: HighlightPlatformTextView) -> NSTextStorage? {
-        #if os(macOS)
         return textView.textStorage
-        #else
-        return textView.textStorage
-        #endif
     }
 
     /// Character range for the text on screen, computed through hit testing
     /// so it works with TextKit 1 and TextKit 2 alike.
     private static func visibleCharacterRange(of textView: HighlightPlatformTextView, length: Int) -> NSRange {
-        #if os(macOS)
         let rect = textView.visibleRect
         let inset = textView.textContainerInset
         let topLeft = NSPoint(x: rect.minX + inset.width, y: rect.minY + inset.height)
         let bottomLeft = NSPoint(x: rect.minX + inset.width, y: rect.maxY)
         let start = textView.characterIndexForInsertion(at: topLeft)
         let end = textView.characterIndexForInsertion(at: bottomLeft)
-        #else
-        let bounds = textView.bounds
-        let inset = textView.textContainerInset
-        let topLeft = CGPoint(x: bounds.minX + inset.left, y: bounds.minY + inset.top)
-        let bottomLeft = CGPoint(x: bounds.minX + inset.left, y: bounds.maxY)
-        let startPosition = textView.closestPosition(to: topLeft) ?? textView.beginningOfDocument
-        let endPosition = textView.closestPosition(to: bottomLeft) ?? textView.endOfDocument
-        let start = textView.offset(from: textView.beginningOfDocument, to: startPosition)
-        let end = textView.offset(from: textView.beginningOfDocument, to: endPosition)
-        #endif
         let lower = max(0, min(start, end, length))
         let upper = max(lower, min(max(start, end), length))
         return NSRange(location: lower, length: upper - lower)

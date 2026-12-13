@@ -137,10 +137,6 @@ actor ConcurrentLogManager {
     static let shared = ZapperRuleManager()
     func refresh() {}
 }
-enum PortraitOrientationLock {
-    static let storageKey = "unused-backup-test-portrait"
-    static let isEnabled = false
-}
 enum AppAppearance: String {
     case system
     static let storageKey = "unused-backup-test-appearance"

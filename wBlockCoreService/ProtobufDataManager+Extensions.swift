@@ -260,15 +260,9 @@ extension ProtobufDataManager {
     }
 
     private static func safariIsAtLeast(major: Int, minor: Int = 0) -> Bool {
-        #if os(macOS)
         let version = Bundle(path: "/Applications/Safari.app")?
             .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         return version.compare("\(major).\(minor)", options: .numeric) != .orderedAscending
-        #else
-        return ProcessInfo.processInfo.isOperatingSystemAtLeast(
-            OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0)
-        )
-        #endif
     }
 
     /// Safari 17 added DNR `regexSubstitution` for user regex redirects.

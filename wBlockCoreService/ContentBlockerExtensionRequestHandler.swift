@@ -19,11 +19,7 @@ import UniformTypeIdentifiers
 public enum ContentBlockerExtensionRequestHandler {
     /// Convenience entry point that handles platform detection, target lookup, and fallback.
     public static func handleRequest(with context: NSExtensionContext) {
-        #if os(iOS)
-        let platform: Platform = .iOS
-        #else
         let platform: Platform = .macOS
-        #endif
 
         let bundleIdentifier = Bundle.main.bundleIdentifier ?? "Unknown"
         guard let targetInfo = ContentBlockerTargetManager.shared.targetInfo(forBundleIdentifier: bundleIdentifier, platform: platform) else {

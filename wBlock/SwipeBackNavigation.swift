@@ -9,24 +9,15 @@ import SwiftUI
 extension View {
     @ViewBuilder
     func swipeBackNavigationCompat() -> some View {
-        #if os(macOS)
         modifier(MacSwipeBackNavigation())
-        #else
-        self
-        #endif
     }
 
     @ViewBuilder
     func swipeBackRootCompat() -> some View {
-        #if os(macOS)
         background(SwipeBackRootSnapshotMonitor())
-        #else
-        self
-        #endif
     }
 }
 
-#if os(macOS)
 import AppKit
 
 /// Pure state machine governing horizontal back-swipe detection and live
@@ -630,4 +621,3 @@ final class SwipeBackMonitorView: NSView {
         removeOverlay()
     }
 }
-#endif

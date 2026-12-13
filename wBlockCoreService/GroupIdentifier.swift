@@ -6,9 +6,7 @@
 //
 
 import Foundation
-#if os(macOS)
 import Security
-#endif
 
 
 /// GroupIdentifier provides access to the app group identifier used for sharing
@@ -42,11 +40,7 @@ public final class GroupIdentifier: @unchecked Sendable {
     /// have a patchable Info.plist on disk, so the signing entitlements are the
     /// source of truth when choosing the runtime group identifier.
     private init() {
-        #if os(macOS)
         let resolvedValue = Self.resolvedMacOSGroupIdentifier()
-        #else
-        let resolvedValue = Self.baseGroupIdentifier
-        #endif
         value = resolvedValue
         sharedDefaults = UserDefaults(suiteName: resolvedValue)
         sharedContainerURL = FileManager.default.containerURL(
@@ -71,7 +65,6 @@ public final class GroupIdentifier: @unchecked Sendable {
 
     private static let baseGroupIdentifier = "group.skula.wBlock"
 
-    #if os(macOS)
     private static func resolvedMacOSGroupIdentifier() -> String {
         if let identifier = teamPrefixedApplicationGroupFromSigningEntitlements() {
             return identifier
@@ -108,5 +101,4 @@ public final class GroupIdentifier: @unchecked Sendable {
         let teamPrefixedSuffix = ".\(baseGroupIdentifier)"
         return applicationGroups.first { $0.hasSuffix(teamPrefixedSuffix) }
     }
-    #endif
 }

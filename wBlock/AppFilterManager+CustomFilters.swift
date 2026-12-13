@@ -45,8 +45,6 @@ extension AppFilterManager {
             return
         }
 
-        CloudSyncManager.shared.clearDeletedCustomListURL(url.absoluteString)
-
         let newName = Self.singleLineUserMetadata(name)
         let trimmedDescription = description.map(Self.singleLineUserMetadata)
         let newFilter = FilterList(
@@ -360,10 +358,6 @@ extension AppFilterManager {
     }
 
     func removeCustomFilterList(_ filter: FilterList, recordDeletion: Bool = true) {
-        if filter.isCustom && recordDeletion {
-            CloudSyncManager.shared.recordDeletedCustomListURL(filter.url.absoluteString)
-        }
-
         let removedIDs = filterLists.compactMap { existing -> UUID? in
             guard existing.id == filter.id || (existing.isCustom && existing.url == filter.url) else {
                 return nil

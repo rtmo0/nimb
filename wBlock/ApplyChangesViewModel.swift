@@ -287,7 +287,6 @@ class ApplyChangesViewModel: ObservableObject {
             state.statusMessage = statusMessage
         }
         if announcesOutcome {
-            Haptics.play(state.resultNeedsAttention ? .warning : .success)
             announcesOutcome = false
         }
     }
@@ -305,7 +304,6 @@ class ApplyChangesViewModel: ObservableObject {
             state.phases = phases
         }
         if announcesOutcome {
-            Haptics.play(.failure)
             announcesOutcome = false
         }
     }

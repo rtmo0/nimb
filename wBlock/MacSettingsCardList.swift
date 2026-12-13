@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 /// A switch pinned to the trailing edge of its row, the layout a grouped Form
@@ -16,4 +15,3 @@ struct MacTrailingSwitchToggleStyle: ToggleStyle {
     }
 }
 
-#endif

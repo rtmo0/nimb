@@ -15,16 +15,9 @@ enum SafariVersionDetection {
     }
 
     static var current: (major: UInt16, minor: UInt16) {
-        #if os(macOS)
         if #available(macOS 26, *) { return (26, 0) }
         if #available(macOS 13.3, *) { return (16, 4) }
         if #available(macOS 13, *) { return (16, 0) }
         return (15, 4)
-        #else
-        if #available(iOS 26, *) { return (26, 0) }
-        if #available(iOS 16.4, *) { return (16, 4) }
-        if #available(iOS 16, *) { return (16, 0) }
-        return (15, 4)
-        #endif
     }
 }

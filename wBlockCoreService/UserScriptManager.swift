@@ -9,9 +9,7 @@ import Combine
 import CryptoKit
 import Foundation
 import os.log
-#if os(macOS)
 import SafariServices
-#endif
 
 public enum UserScriptImportError: LocalizedError {
     case unsupportedType
@@ -143,7 +141,6 @@ public class UserScriptManager: ObservableObject {
         // Safari exposes the unsolicited app -> extension message channel only on
         // macOS. Keep this single mutation hook in the manager so every supported
         // native path shares the same invalidation contract when connected.
-        #if os(macOS)
         guard SafariProcessAvailability.isSafariOrTechnologyPreviewRunning else {
             os_log(.info, "Skipped Safari userscript cache invalidation: Safari is not running")
             return
@@ -157,7 +154,6 @@ public class UserScriptManager: ObservableObject {
                 os_log("Failed to invalidate Safari userscript cache: %{public}@", type: .error, error.localizedDescription)
             }
         }
-        #endif
     }
 
     @Published public var userScripts: [UserScript] = [] {

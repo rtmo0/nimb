@@ -72,13 +72,8 @@ struct CopyURLButton: View {
 
     var body: some View {
         Button {
-            #if os(iOS)
-            UIPasteboard.general.string = url.absoluteString
-            #elseif os(macOS)
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(url.absoluteString, forType: .string)
-            #endif
-            Haptics.play(.tap)
             withMotion(.micro) { copied = true }
             resetTask?.cancel()
             resetTask = Task {
@@ -358,7 +353,6 @@ struct InfoMetadataRow: View {
     }
 }
 
-#if os(macOS)
 /// Sizes to its content up to a cap in the first layout pass. A measured
 /// height fed back through state reached the popover a frame late, so AppKit
 /// opened it at a placeholder size and slid it diagonally to refit (#916).
@@ -367,4 +361,3 @@ extension View {
         frame(maxHeight: 640).fixedSize(horizontal: false, vertical: true)
     }
 }
-#endif

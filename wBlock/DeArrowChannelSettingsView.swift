@@ -27,8 +27,6 @@ struct DeArrowChannelSettingsView: View {
             }
             .padding(SheetDesign.contentHorizontalPadding)
         }
-        #if os(macOS)
         .frame(minWidth: 480, idealWidth: 520, minHeight: 320, idealHeight: 420)
-        #endif
     }
 }

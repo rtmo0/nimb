@@ -27,7 +27,6 @@ struct WBlockBackup: Codable, Sendable {
     var autoUpdateFiltersDisabled: Bool?
     var autoUpdateUserScriptsDisabled: Bool?
     var autoUpdateIntervalHours: Double?
-    var lockPortraitOrientation: Bool?
     var appearance: String?
     var cosmeticFilteringEnabled: Bool?
     var cosmeticFilteringSites: CosmeticFilteringPreference.Sites?
@@ -237,7 +236,6 @@ struct WBlockBackup: Codable, Sendable {
         autoUpdateFiltersDisabled: Bool? = nil,
         autoUpdateUserScriptsDisabled: Bool? = nil,
         autoUpdateIntervalHours: Double? = nil,
-        lockPortraitOrientation: Bool? = nil,
         appearance: String? = nil,
         cosmeticFilteringEnabled: Bool? = nil,
         cosmeticFilteringSites: CosmeticFilteringPreference.Sites? = nil,
@@ -268,7 +266,6 @@ struct WBlockBackup: Codable, Sendable {
         self.autoUpdateFiltersDisabled = autoUpdateFiltersDisabled
         self.autoUpdateUserScriptsDisabled = autoUpdateUserScriptsDisabled
         self.autoUpdateIntervalHours = autoUpdateIntervalHours
-        self.lockPortraitOrientation = lockPortraitOrientation
         self.appearance = appearance
         self.cosmeticFilteringEnabled = cosmeticFilteringEnabled
         self.cosmeticFilteringSites = cosmeticFilteringSites
@@ -286,7 +283,7 @@ struct WBlockBackup: Codable, Sendable {
         case version, createdAt, appVersion, filterSelections, customFilterLists
         case whitelistedDomains, filterDisabledDomains, noAutoplayEnabled, noAutoplayAllowedSites, noAutoplayBlockedSites
         case userScriptsDisabledSites, zapperRules, disabledZapperDomains, userScripts
-        case autoUpdateEnabled, autoUpdateFiltersDisabled, autoUpdateUserScriptsDisabled, autoUpdateIntervalHours, lockPortraitOrientation, appearance
+        case autoUpdateEnabled, autoUpdateFiltersDisabled, autoUpdateUserScriptsDisabled, autoUpdateIntervalHours, appearance
         case cosmeticFilteringEnabled, cosmeticFilteringSites, tubeCleanerFeatures, tubeCleanerDeArrow, playerCleanerFeatures
         case darkReaderFollowsSystemAppearance, globalPrivacyControlEnabled
         case filtersShowEnabledOnly, userScriptsShowEnabledOnly, regexRedirectRules
@@ -312,7 +309,6 @@ struct WBlockBackup: Codable, Sendable {
         autoUpdateFiltersDisabled = try container.decodeIfPresent(Bool.self, forKey: .autoUpdateFiltersDisabled)
         autoUpdateUserScriptsDisabled = try container.decodeIfPresent(Bool.self, forKey: .autoUpdateUserScriptsDisabled)
         autoUpdateIntervalHours = try container.decodeIfPresent(Double.self, forKey: .autoUpdateIntervalHours)
-        lockPortraitOrientation = try container.decodeIfPresent(Bool.self, forKey: .lockPortraitOrientation)
         appearance = try container.decodeIfPresent(String.self, forKey: .appearance)
         cosmeticFilteringEnabled = try container.decodeIfPresent(Bool.self, forKey: .cosmeticFilteringEnabled)
         cosmeticFilteringSites = try container.decodeIfPresent(CosmeticFilteringPreference.Sites.self, forKey: .cosmeticFilteringSites)
@@ -646,7 +642,6 @@ enum BackupManager {
             autoUpdateFiltersDisabled: filterManager.dataManager.autoUpdateFiltersDisabled,
             autoUpdateUserScriptsDisabled: filterManager.dataManager.autoUpdateUserScriptsDisabled,
             autoUpdateIntervalHours: filterManager.dataManager.autoUpdateIntervalHours,
-            lockPortraitOrientation: PortraitOrientationLock.isEnabled,
             appearance: UserDefaults.standard.string(forKey: AppAppearance.storageKey),
             cosmeticFilteringEnabled: CosmeticFilteringPreference.isEnabled(),
             cosmeticFilteringSites: CosmeticFilteringPreference.sites(),
@@ -772,12 +767,6 @@ enum BackupManager {
         for dropped in originalLists where dropped.isCustom && !keptIDs.contains(dropped.id) {
             filterManager.removeCustomFilterList(dropped)
         }
-        for entry in backup.customFilterLists where !entry.isUnavailable {
-            let url = PersistedFilterURL.resolve(entry.url).url
-            if let filter = currentLists.first(where: { $0.isCustom && FilterListURLSupport.isSameList($0.url, url) }) {
-                CloudSyncManager.shared.clearDeletedCustomListURL(filter.url.absoluteString)
-            }
-        }
 
         // 3. Restore whitelist
         await filterManager.dataManager.setWhitelistedDomains(backup.whitelistedDomains)
@@ -834,9 +823,6 @@ enum BackupManager {
         }
         if let hours = backup.autoUpdateIntervalHours {
             await filterManager.dataManager.setAutoUpdateIntervalHours(hours)
-        }
-        if let lockPortrait = backup.lockPortraitOrientation {
-            UserDefaults.standard.set(lockPortrait, forKey: PortraitOrientationLock.storageKey)
         }
         if let appearance = backup.appearance, AppAppearance(rawValue: appearance) != nil {
             UserDefaults.standard.set(appearance, forKey: AppAppearance.storageKey)

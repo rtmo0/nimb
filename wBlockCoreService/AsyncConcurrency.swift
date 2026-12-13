@@ -42,11 +42,7 @@ public func boundedConcurrentForEach<Item: Sendable, Result: Sendable>(
     if let maxConcurrent {
         limit = max(1, maxConcurrent)
     } else {
-        #if os(macOS)
         limit = 3
-        #else
-        limit = 2
-        #endif
     }
 
     var iterator = items.makeIterator()

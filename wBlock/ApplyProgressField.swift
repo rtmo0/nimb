@@ -65,12 +65,10 @@ struct ProgressBanners<Leading: View>: ViewModifier {
                         .frame(maxWidth: 440)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        #if os(macOS)
                         // The system's control background sets the card apart from the gray rows under it.
                         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
                         .background(FinishedResultDismissal(isActive: dismiss != nil) { dismiss?() })
-                        #endif
                         .liquidGlassCompat(cornerRadius: 16)
                         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         // Keep taps on the card from reaching the content underneath.

@@ -141,7 +141,6 @@ struct BasicFiltersView: View {
     }
 
     private func removeAlsoOnFilter(_ filter: FilterList) {
-        Haptics.play(.tap)
         var next = rememberedAlsoOnFilterIDs
         next.remove(filter.id)
         saveRememberedAlsoOnFilterIDs(next)
@@ -239,21 +238,12 @@ struct BasicFiltersView: View {
                 }
             )
         }
-        #if os(iOS)
-        .sheet(isPresented: $showingLanguagesSheet) {
-            RegionalLanguageList(
-                selectedLanguages: languageSelectionBinding,
-                options: languageOptions
-            )
-        }
-        #else
         .infoPresentation(item: languagesPopoverItem) { _ in
             RegionalLanguageList(
                 selectedLanguages: languageSelectionBinding,
                 options: languageOptions
             )
         }
-        #endif
         .onAppear {
             storedLanguageCodes = Self.readStoredLanguageCodes()
             syncRememberedAlsoOnFilterIDs()
@@ -283,30 +273,13 @@ struct BasicFiltersView: View {
 
     @ViewBuilder
     private var basicFiltersContainer: some View {
-        #if os(iOS)
-        List {
-            basicFiltersSections
-        }
-        .unifiedTabListStyle()
-        .modifier(BasicFiltersTopMarginCompat())
-        .refreshable {
-            guard !filterManager.isLoading else { return }
-            // Let the pull-to-refresh control dismiss immediately so the
-            // Hero's progress ring is the single indicator during refresh.
-            Task {
-                await filterManager.checkForUpdates(scope: .filters, presentation: .refresh, autoApply: true)
-            }
-        }
-        #else
         CompatibleGroupedForm {
             basicFiltersSections
         }
-        #endif
     }
 
     @ViewBuilder
     private var basicFiltersSections: some View {
-        #if os(macOS)
         // Render Hero and Core Trio in a section header on macOS so grouped Form
         // does not wrap them in an outer card box (card-in-a-card).
         Section {
@@ -330,33 +303,6 @@ struct BasicFiltersView: View {
                 stackedCoreRows
             }
         }
-        #else
-        if dynamicTypeSize.isAccessibilitySize {
-            Section {
-                heroSection
-                    .background(ScrollOffsetTracker())
-                    .frame(maxWidth: .infinity)
-                    .background(ListRowHeightSync(invalidationKey: heroRowLayoutKey, isVisible: isHeroVisible))
-                    .unifiedTabCardSectionRow()
-            }
-
-            Section {
-                stackedCoreRows
-            }
-        } else {
-            Section {
-                VStack(spacing: 16) {
-                    heroSection
-                        .background(ScrollOffsetTracker())
-                        .frame(maxWidth: .infinity)
-
-                    coreTrioSection
-                }
-                .background(ListRowHeightSync(invalidationKey: heroRowLayoutKey, isVisible: isHeroVisible))
-                .unifiedTabCardSectionRow()
-            }
-        }
-        #endif
 
         annoyancesSection
 
@@ -376,15 +322,10 @@ struct BasicFiltersView: View {
                 ? String(localized: "Filters are up to date.")
                 : nil,
             onTapHero: {
-                #if os(macOS)
                 showingHeroPopover = true
-                #else
-                onOpenHealthDetail()
-                #endif
             },
             onAction: onHealthAction
         )
-        #if os(macOS)
         .modalPopover(isPresented: $showingHeroPopover, arrowEdge: .bottom) {
             SafariHealthDetailView(
                 filterManager: filterManager,
@@ -395,7 +336,6 @@ struct BasicFiltersView: View {
                 showsStatusHeader: false
             )
         }
-        #endif
         .modifier(HeroScrollVisibilityCompat(onVisibilityChange: updateHeroVisibility))
     }
 
@@ -615,7 +555,6 @@ struct BasicFiltersView: View {
             : NSLocalizedString("Off", comment: "Stricter blocking inactive value")
 
         return Button {
-            Haptics.play(.toggle)
             withMotion(.layout) {
                 showStricterBlocking.toggle()
             }
@@ -936,11 +875,7 @@ struct BasicFiltersView: View {
     // MARK: - Chrome Helpers
 
     private var cardBackground: Color {
-        #if os(iOS)
-        Color(uiColor: .secondarySystemGroupedBackground)
-        #else
         Color.groupFill
-        #endif
     }
 }
 
@@ -966,20 +901,9 @@ struct BasicBundlePeekView: View {
     }
 
     var body: some View {
-        #if os(macOS)
         peekBody
             .padding(16)
             .frame(width: 360)
-        #else
-        ScrollView {
-            peekBody
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(SheetDesign.contentHorizontalPadding)
-        }
-        .scrollBounceBasedOnSizeCompat()
-        .opaqueSheetBackgroundCompat()
-        .expandableInfoSheetPresentationCompat(isExpanded: $showAllLists)
-        #endif
     }
 
     private var peekBody: some View {
@@ -1031,7 +955,6 @@ struct BasicBundlePeekView: View {
                 if state == .partlyOn {
                     Divider().padding(.leading, 12)
                     Button {
-                        Haptics.play(.tap)
                         onResetToRecommended()
                     } label: {
                         HStack {
@@ -1097,7 +1020,6 @@ struct BasicBundlePeekView: View {
                 }
             }
         }
-        #if os(macOS)
         if lists.count > 4 {
             ScrollView {
                 rows
@@ -1107,9 +1029,6 @@ struct BasicBundlePeekView: View {
         } else {
             rows
         }
-        #else
-        rows
-        #endif
     }
 
     private func inlineScopedRow(_ filter: FilterList, showsRecommendedBadges: Bool) -> some View {
@@ -1152,9 +1071,7 @@ struct BasicBundlePeekView: View {
             ))
             .labelsHidden()
             .toggleStyle(.switch)
-            #if os(macOS)
             .controlSize(.small)
-            #endif
             .fixedSize()
         }
         .padding(.vertical, 7)
@@ -1196,19 +1113,9 @@ struct ScopedBundleListsSheet: View {
     }
 
     var body: some View {
-        #if os(macOS)
         sheetBody
             .padding(16)
             .frame(width: 360)
-        #else
-        ScrollView {
-            sheetBody
-                .padding(SheetDesign.contentHorizontalPadding)
-        }
-        .scrollBounceBasedOnSizeCompat()
-        .opaqueSheetBackgroundCompat()
-        .modifier(AlsoOnSheetDetentsCompat())
-        #endif
     }
 
     private var sheetBody: some View {
@@ -1241,7 +1148,6 @@ struct ScopedBundleListsSheet: View {
             }
             .padding(.horizontal, 6)
 
-            #if os(macOS)
             if liveFilters.count > 5 {
                 ScrollView {
                     rows
@@ -1253,10 +1159,6 @@ struct ScopedBundleListsSheet: View {
                 rows
                     .padding(.horizontal, -6)
             }
-            #else
-            rows
-                .padding(.horizontal, -6)
-            #endif
         }
     }
 
@@ -1315,9 +1217,7 @@ struct ScopedBundleListsSheet: View {
             ))
             .labelsHidden()
             .toggleStyle(.switch)
-            #if os(macOS)
             .controlSize(.small)
-            #endif
             .fixedSize()
         }
         .padding(.vertical, 7)
@@ -1347,165 +1247,6 @@ struct ScopedBundleListsSheet: View {
     }
 }
 
-#if os(iOS)
-private struct BasicFiltersTopMarginCompat: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 17.0, *) {
-            content.contentMargins(.top, 0, for: .scrollContent)
-        } else {
-            content
-        }
-    }
-}
-
-private struct AlsoOnSheetDetentsCompat: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 16.0, *) {
-            content
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        } else {
-            content
-        }
-    }
-}
-
-/// Keeps a SwiftUI `List` cell's `UICollectionView` self-sizing height in sync
-/// when its content height changes while scrolled offscreen (for example, when
-/// `ProtectionHero` grows from a 1-line "Protected" subtitle to a 2-line
-/// "Applying Filters…" subtitle after toggling a switch while scrolled down).
-private struct ListRowHeightSync<Key: Equatable>: UIViewRepresentable {
-    let invalidationKey: Key
-    let isVisible: Bool
-
-    func makeUIView(context: Context) -> ProbeView {
-        ProbeView()
-    }
-
-    func updateUIView(_ uiView: ProbeView, context: Context) {
-        uiView.update(isVisible: isVisible, keyChanged: context.coordinator.record(invalidationKey))
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
-
-    final class Coordinator {
-        private var lastKey: Key?
-
-        func record(_ key: Key) -> Bool {
-            defer { lastKey = key }
-            guard let lastKey else { return false }
-            return lastKey != key
-        }
-    }
-
-    final class ProbeView: UIView {
-        private var isVisible = true
-        private var needsRelayoutWhenVisible = false
-        private var isRelayoutScheduled = false
-        private var lastAttemptedContentHeight: CGFloat = -1
-        private var lastAttemptedCellHeight: CGFloat = -1
-
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            isUserInteractionEnabled = false
-            backgroundColor = .clear
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) {
-            fatalError("init(coder:) has not been implemented")
-        }
-
-        func update(isVisible: Bool, keyChanged: Bool) {
-            self.isVisible = isVisible
-            if keyChanged {
-                lastAttemptedContentHeight = -1
-                lastAttemptedCellHeight = -1
-                if !isVisible || window == nil {
-                    needsRelayoutWhenVisible = true
-                }
-            }
-            if isVisible && window != nil {
-                relayoutCellIfNeeded()
-            }
-        }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            if window != nil {
-                relayoutCellIfNeeded()
-            }
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            if window != nil {
-                relayoutCellIfNeeded()
-            }
-        }
-
-        private func relayoutCellIfNeeded() {
-            guard window != nil,
-                  let cell = ancestor(of: UICollectionViewCell.self),
-                  let collectionView = ancestor(of: UICollectionView.self) else {
-                return
-            }
-            let contentHeight = bounds.height
-            let cellHeight = cell.bounds.height
-            let hasSizeMismatch = contentHeight > 0 && cellHeight > 0
-                && abs(contentHeight - cellHeight) > 0.5
-            guard needsRelayoutWhenVisible || hasSizeMismatch else { return }
-            guard isVisible || collectionView.visibleCells.contains(cell) else { return }
-
-            if !needsRelayoutWhenVisible,
-               abs(contentHeight - lastAttemptedContentHeight) < 0.5,
-               abs(cellHeight - lastAttemptedCellHeight) < 0.5 {
-                return
-            }
-
-            needsRelayoutWhenVisible = false
-            lastAttemptedContentHeight = contentHeight
-            lastAttemptedCellHeight = cellHeight
-
-            guard !isRelayoutScheduled else { return }
-            isRelayoutScheduled = true
-
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.isRelayoutScheduled = false
-                guard self.window != nil,
-                      let cell = self.ancestor(of: UICollectionViewCell.self),
-                      let collectionView = self.ancestor(of: UICollectionView.self),
-                      self.isVisible || collectionView.visibleCells.contains(cell) else {
-                    return
-                }
-                UIView.performWithoutAnimation {
-                    cell.contentView.invalidateIntrinsicContentSize()
-                    cell.invalidateIntrinsicContentSize()
-                    if let indexPath = collectionView.indexPath(for: cell),
-                       let contextType = type(of: collectionView.collectionViewLayout).invalidationContextClass as? UICollectionViewLayoutInvalidationContext.Type {
-                        let context = contextType.init()
-                        context.invalidateItems(at: [indexPath])
-                        collectionView.collectionViewLayout.invalidateLayout(with: context)
-                    }
-                    collectionView.performBatchUpdates(nil)
-                }
-            }
-        }
-
-        private func ancestor<T: UIView>(of type: T.Type) -> T? {
-            var current: UIView? = superview
-            while let view = current {
-                if let match = view as? T { return match }
-                current = view.superview
-            }
-            return nil
-        }
-    }
-}
-#endif
 
 // MARK: - Scroll Tracking
 

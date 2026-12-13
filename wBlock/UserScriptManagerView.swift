@@ -40,11 +40,7 @@ extension FilterListCategory {
     }
 }
 
-#if os(iOS)
-import UIKit
-#elseif os(macOS)
 import AppKit
-#endif
 
 private struct UserScriptListItem: Identifiable, Hashable {
     let id: UUID
@@ -322,44 +318,6 @@ struct UserScriptManagerView: View {
     private var userScriptContent: some View {
         let byCategory = Dictionary(grouping: displayedScripts, by: \.displayCategory)
         let sections = displayedScriptSections(from: byCategory)
-        #if os(iOS)
-        List {
-            if !scripts.isEmpty {
-                Section {
-                    statsCardsView
-                        .unifiedTabCardSectionRow()
-                }
-            }
-
-            if scripts.isEmpty {
-                Section {
-                    emptyStateView
-                        .padding(.vertical, 40)
-                }
-            } else if sections.isEmpty {
-                Section {
-                    noSearchResultsView
-                        .padding(.vertical, 40)
-                }
-            } else {
-                ForEach(sections) { scriptSection in
-                    ContentListSection { displaySectionHeader(scriptSection) } content: {
-                        scriptRows(scriptSection)
-                    }
-                }
-            }
-        }
-        .unifiedTabListStyle()
-        .topScrollEdgeEffectCompat()
-        .refreshable {
-            await onRefresh()
-        }
-        .searchableCompat(
-            text: $searchText,
-            isPresented: $showSearch,
-            prompt: "Search scripts"
-        )
-        #else
         MacReorderableList(
             sections: scripts.isEmpty || sections.isEmpty ? [] : macScriptSections(from: byCategory),
             header: scripts.isEmpty ? nil : AnyView(statsCardsView.padding(.horizontal, 20).padding(.top, 20)),
@@ -396,10 +354,8 @@ struct UserScriptManagerView: View {
                 }
             }
         }
-        #endif
     }
 
-    #if os(macOS)
     private func macScriptSections(
         from byCategory: [UserScriptDisplayCategory: [UserScriptListItem]]
     ) -> [MacListSection] {
@@ -435,7 +391,6 @@ struct UserScriptManagerView: View {
         return true
     }
 
-    #endif
 
     private var scriptsToolbar: some ViewModifier {
         ListActionsToolbar(
@@ -471,11 +426,9 @@ struct UserScriptManagerView: View {
             }
         } label: {
             Label("Add Userscript or Userstyle", systemImage: "plus")
-                #if os(macOS)
                 // A toolbar menu draws its glyph lighter than a button does;
                 // this matches Filters' Add (#1092).
                 .font(.body.weight(.medium))
-                #endif
         }
         // AppKit gives a toolbar menu with an arrow a bubble of its own, apart
         // from Show Enabled Only (#1091).
@@ -504,7 +457,6 @@ struct UserScriptManagerView: View {
         }
     }
 
-    #if os(macOS)
     private func handleDrop(providers: [NSItemProvider]) -> Bool {
         guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }) else {
             return false
@@ -553,7 +505,6 @@ struct UserScriptManagerView: View {
 
         return true
     }
-    #endif
 
     private func displaySectionHeader(_ section: UserScriptDisplaySection) -> some View {
         ListCategoryHeader(title: section.title)
@@ -625,7 +576,6 @@ struct UserScriptManagerView: View {
     private var statsCardsView: some View {
         StatsCardsView {
             Button {
-                Haptics.play(.toggle)
                 showOnlyEnabled.toggle()
                 ProtobufDataManager.shared.setUserScriptShowEnabledOnly(showOnlyEnabled)
             } label: {
@@ -642,7 +592,6 @@ struct UserScriptManagerView: View {
             .accessibilityAddTraits(showOnlyEnabled ? .isSelected : [])
             .accessibilityHint(Text(showOnlyEnabled ? "Show all scripts" : "Show enabled scripts only"))
 
-            #if os(macOS)
             StatCard(
                 title: "Scripts",
                 value: totalScriptsCount.formatted(),
@@ -656,13 +605,6 @@ struct UserScriptManagerView: View {
                     icon: "paintbrush"
                 )
             }
-            #else
-            StatCard(
-                title: totalStylesCount > 0 ? "Total" : "Scripts",
-                value: scripts.count.formatted(),
-                icon: totalStylesCount > 0 ? "square.stack.3d.up" : "doc.text"
-            )
-            #endif
         }
     }
 
@@ -683,9 +625,6 @@ struct UserScriptManagerView: View {
                 if script.isBeta {
                     Badge(text: "Beta", color: .orange)
                 }
-                #if os(iOS)
-                RowDisclosureChevron()
-                #endif
             }
 
             if !script.localizedDisplayDescription.isEmpty {
@@ -754,26 +693,6 @@ struct UserScriptManagerView: View {
         return HStack(alignment: .center, spacing: 10) {
             // Keep the iOS info button on the text block so it matches Standard mode's
             // press highlight without intercepting switch or inline-picker taps.
-            #if os(iOS)
-            VStack(alignment: .leading, spacing: 4) {
-                Button {
-                    // Defer to avoid race with context menu dismissal on iOS.
-                    DispatchQueue.main.async {
-                        selectedScriptInfo = SelectedUserScript(id: script.id, action: .info)
-                    }
-                } label: {
-                    HStack(spacing: 0) {
-                        scriptTextDetails
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-
-                scriptInlineControls
-            }
-            #else
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
                     scriptTextDetails
@@ -789,7 +708,6 @@ struct UserScriptManagerView: View {
                 selectedScriptInfo = SelectedUserScript(id: script.id, action: .info)
             }
             .contentShape(.interaction, Rectangle())
-            #endif
 
             if !script.isLocal && (downloadingScriptIDs.contains(script.id) || !script.isDownloaded) {
                 ContentDownloadControl(
@@ -811,16 +729,8 @@ struct UserScriptManagerView: View {
         }
         .id(script.id)
         .disabled(isApplying)
-        #if os(macOS)
         .contextMenu { scriptMenuItems(script) }
         .padding(16)
-        #else
-        // iOS keeps one control flush right. The chevron by the title says
-        // the row opens; the Info sheet lists every action, and long press
-        // is a shortcut to the same actions.
-        .contextMenu { scriptMenuItems(script) }
-
-        #endif
     }
 
     @ViewBuilder
@@ -1008,9 +918,6 @@ struct UserScriptInfoView: View {
     @State private var isLoading = true
     @State private var showingMetadataEditor = false
     @State private var showingSource = false
-    #if os(iOS)
-    @State private var isExpanded = false
-    #endif
 
     init(
         scriptId: UUID,
@@ -1042,14 +949,7 @@ struct UserScriptInfoView: View {
     }
 
     private var showsAllDetails: Bool {
-        #if os(iOS)
-        if #available(iOS 16.0, *) {
-            return isExpanded
-        }
         return true
-        #else
-        return true
-        #endif
     }
 
     // Persisted metadata is already available; disk hydration only enriches it.
@@ -1101,9 +1001,7 @@ struct UserScriptInfoView: View {
                         infoContent(for: script)
                     }
                 }
-                #if os(macOS)
                 .frame(width: 460)
-                #endif
             } else {
                 VStack(spacing: 0) {
                     InfoSheetHeader { EmptyView() } onDismiss: { dismiss() }
@@ -1116,17 +1014,9 @@ struct UserScriptInfoView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                #if os(macOS)
                 .frame(width: 460)
-                #endif
             }
         }
-        #if os(iOS)
-        .expandableInfoSheetPresentationCompat(
-            isExpanded: $isExpanded,
-            allowsCompactScroll: selectedTab != .info
-        )
-        #endif
         .onChangeCompat(of: initialTab) { _, tab in
             let hasPatterns = !isCompactMode && !(liveScript?.matches.isEmpty ?? true)
             let hasFallbacks = !isCompactMode && (liveScript.map { !Self.fallbackURLs(for: $0).isEmpty } ?? false)
@@ -1266,14 +1156,6 @@ struct UserScriptInfoView: View {
                 actionList(for: script)
                     .transition(.opacity)
             } else {
-                #if os(iOS)
-                InfoSheetExpandButton {
-                    withMotion(.layout) {
-                        isExpanded = true
-                    }
-                }
-                .transition(.asymmetric(insertion: .opacity, removal: .identity))
-                #endif
             }
         }
         .motion(.layout, value: showsAllDetails)
@@ -1382,9 +1264,7 @@ struct UserScriptContentView: View {
             } else if isLoadingContent {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    #if os(macOS)
                     .macSheetSize(width: 1000, idealHeight: 700)
-                    #endif
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "doc.text")
@@ -1447,11 +1327,7 @@ private struct UserScriptSourceSheet: View {
                 Divider()
                 CodeMirrorTextEditor(controller: editorController, isEditable: false, isLineWrappingEnabled: wrapsLines)
             }
-            #if os(macOS)
             .macSheetSize(width: 1000, idealHeight: 700)
-            #else
-            .sourceSheetPresentationCompat()
-            #endif
         }
     }
 }
@@ -1497,10 +1373,6 @@ private struct UserScriptMetadataSheet: View {
                 TextField("Homepage", text: $editedHomepage, prompt: Text("Homepage"))
                     .labelsHidden()
                     .disableAutocorrection(true)
-                    #if os(iOS)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    #endif
             } footer: {
                 if let validationMessage { Text(validationMessage).foregroundStyle(.red) }
             }
@@ -1774,14 +1646,12 @@ struct AddUserScriptView: View {
         ) { mode in
             modeContent(mode)
         }
-        #if os(macOS)
         .onAppear {
             urlFieldFocused = addMode == .url
         }
         .onChangeCompat(of: addMode) { _, newValue in
             urlFieldFocused = newValue == .url
         }
-        #endif
         .onChangeCompat(of: urlInput) { _, newValue in
             // Do not rewrite the field while typing: collapsing lines here ate the
             // Return key, which made bulk entry impossible (#642). Paste and
@@ -2008,7 +1878,6 @@ struct AddUserScriptView: View {
     }
 
     private func finishAdding() {
-        Haptics.play(.success)
         onScriptAdded()
         dismiss()
     }
@@ -2039,7 +1908,6 @@ struct AddUserScriptView: View {
                         await MainActor.run {
                             urlImportError = message
                             isAdding = false
-                            Haptics.play(.failure)
                         }
                         return
                     }
@@ -2073,7 +1941,6 @@ struct AddUserScriptView: View {
                     await MainActor.run {
                         fileImportError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                         isAdding = false
-                        Haptics.play(.failure)
                     }
                 } else {
                     await MainActor.run {
@@ -2135,7 +2002,6 @@ struct AddUserScriptView: View {
                 await MainActor.run {
                     editorImportError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                     isAdding = false
-                    Haptics.play(.failure)
                 }
             } else {
                 await ConcurrentLogManager.shared.info(.userScript, LocalizedStrings.text("Added userscript from editor"))

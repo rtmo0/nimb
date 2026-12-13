@@ -546,7 +546,6 @@ struct SiteOverridesView: View {
                 Spacer(minLength: 8)
                 if case .zapperRule(let selector) = line.action {
                     Button {
-                        Haptics.play(.tap)
                         editingZapperRule = EditingZapperRule(domain: entry.domain, selector: selector)
                     } label: {
                         Image(systemName: "pencil")
@@ -561,7 +560,6 @@ struct SiteOverridesView: View {
                     .accessibilityValue(line.title)
                 }
                 Button {
-                    Haptics.play(.tap)
                     removeLine(line, on: entry.domain)
                 } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -936,7 +934,6 @@ struct SiteOverridesView: View {
                 autoplayOverride: current.autoplayOverride
             )
             await apply(next, to: domain)
-            Haptics.play(.success)
         }
     }
 
@@ -974,7 +971,6 @@ struct SiteOverridesView: View {
             )
             await apply(next, to: domain)
             expandedDomains.insert(domain)
-            Haptics.play(.success)
         }
     }
 
@@ -1210,9 +1206,7 @@ private struct AddSiteOverrideSheet: View {
                 }
             }
         }
-        #if os(macOS)
         .frame(minWidth: 440, minHeight: 400)
-        #endif
         .onAppear {
             DispatchQueue.main.async {
                 isDomainFocused = true
@@ -1292,9 +1286,7 @@ private struct EditZapperRuleSheet: View {
                 }
             }
         }
-        #if os(macOS)
         .frame(minWidth: 420, minHeight: 200)
-        #endif
         .onAppear {
             DispatchQueue.main.async {
                 isSelectorFocused = true

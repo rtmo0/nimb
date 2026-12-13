@@ -830,11 +830,7 @@ final class FilterListUpdater: @unchecked Sendable {
             return []
         }
         let total = scriptsToUpdate.count
-        #if os(macOS)
         let maxConcurrent = 4
-        #else
-        let maxConcurrent = 3
-        #endif
 
         var completedSteps = 0
         var updatedScripts: [UserScript] = []

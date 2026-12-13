@@ -6,11 +6,7 @@
 //
 
 import SwiftUI
-#if os(iOS)
-import UIKit
-#elseif os(macOS)
 import AppKit
-#endif
 
 // MARK: - Design System Constants
 
@@ -18,7 +14,6 @@ enum SheetDesign {
     static let contentHorizontalPadding: CGFloat = 20
 }
 
-#if os(macOS)
 extension View {
     /// Clamps a macOS sheet's size to the host window so its footer actions
     /// never overhang or get clipped below the window edge.
@@ -48,7 +43,6 @@ private struct MacClampedSheetSizeModifier: ViewModifier {
         content.frame(width: size.width, height: size.height)
     }
 }
-#endif
 
 // MARK: - Reusable Sheet Close Button
 
@@ -118,25 +112,14 @@ struct InfoSheetContainer<Header: View, Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             ScrollView {
                 scrollContent
-                    #if os(iOS)
-                    .padding(.top, 4)
-                    #endif
             }
             .scrollBounceAlwaysCompat()
             // An inset reserves space but still lets rows draw behind the
             // header. Clip top and sides (including Duo's side bars) while
             // letting the scroll viewport extend to the sheet's bottom edge.
-            #if os(iOS)
-            .clipShape(InfoSheetScrollClipShape())
-            #else
             .clipped()
-            #endif
         }
-        #if os(macOS)
         .modifier(InfoPopoverHeightModifier(fixedHeight: fixedHeight))
-        #else
-        .opaqueSheetBackgroundCompat()
-        #endif
     }
 
     private var scrollContent: some View {
@@ -147,18 +130,7 @@ struct InfoSheetContainer<Header: View, Content: View>: View {
     }
 }
 
-#if os(iOS)
-/// Clips the scroll viewport along its top and horizontal edges while leaving
-/// the bottom open so rows flow cleanly through the bottom safe area into the
-/// sheet's rounded lower edge instead of cutting off above it.
-private struct InfoSheetScrollClipShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 512))
-    }
-}
-#endif
 
-#if os(macOS)
 private struct InfoPopoverHeightModifier: ViewModifier {
     let fixedHeight: CGFloat?
 
@@ -170,118 +142,7 @@ private struct InfoPopoverHeightModifier: ViewModifier {
         }
     }
 }
-#endif
 
-#if os(iOS)
-extension View {
-    /// iPad form sheets are glass on iOS 26, so the green toggles beneath tinted
-    /// them in dark mode, and their text flashed from gray to its real color as
-    /// the glass settled (cameren, Discord). Match the opaque iPhone sheet.
-    @ViewBuilder
-    func opaqueSheetBackgroundCompat() -> some View {
-        if #available(iOS 16.4, *) {
-            presentationBackground(Color(uiColor: .systemBackground))
-        } else {
-            self
-        }
-    }
-
-    /// Presents filter and userscript info sheets at medium height first, then
-    /// expands to large on drag or tap to reveal full details and actions (#1168).
-    @ViewBuilder
-    func expandableInfoSheetPresentationCompat(
-        isExpanded: Binding<Bool>,
-        allowsCompactScroll: Bool = false
-    ) -> some View {
-        if #available(iOS 16.0, *) {
-            modifier(ExpandableInfoSheetDetentsModifier(
-                isExpanded: isExpanded,
-                allowsCompactScroll: allowsCompactScroll
-            ))
-        } else {
-            self
-        }
-    }
-}
-
-@available(iOS 16.0, *)
-private struct ExpandableInfoSheetDetentsModifier: ViewModifier {
-    @Binding var isExpanded: Bool
-    var allowsCompactScroll: Bool = false
-    @State private var allowsDetentGestureExpand = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var detentBinding: Binding<PresentationDetent> {
-        Binding(
-            get: { isExpanded ? .large : .medium },
-            set: { detent in
-                if detent == .large, !isExpanded {
-                    guard allowsDetentGestureExpand else { return }
-                    withMotion(.layout, reduceMotion: reduceMotion) {
-                        isExpanded = true
-                    }
-                } else if detent == .medium, isExpanded {
-                    withMotion(.layout, reduceMotion: reduceMotion) {
-                        isExpanded = false
-                    }
-                }
-            }
-        )
-    }
-
-    func body(content: Content) -> some View {
-        Group {
-            if #available(iOS 16.4, *) {
-                // Keep `.resizes` constant across `.medium` <-> `.large` when
-                // compact scrolling isn't needed: at `.large` the sheet already
-                // scrolls normally, and flipping `presentationContentInteraction`
-                // mid-transition interferes with SwiftUI's detent animation.
-                content
-                    .presentationContentInteraction(allowsCompactScroll ? .scrolls : .resizes)
-            } else {
-                content
-            }
-        }
-        .presentationDetents([.medium, .large], selection: detentBinding)
-        .presentationDragIndicator(.visible)
-        .onAppear {
-            allowsDetentGestureExpand = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                allowsDetentGestureExpand = true
-            }
-        }
-    }
-}
-
-/// Compact prompt shown at medium detent to reveal full metadata and actions.
-struct InfoSheetExpandButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            Haptics.play(.tap)
-            action()
-        } label: {
-            HStack {
-                Text("Details & Actions")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
-                Spacer()
-                Image(systemName: "chevron.down")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(Color.groupFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-#endif
 
 struct InfoSheetHeader<Title: View>: View {
     let title: () -> Title
@@ -319,24 +180,18 @@ struct InfoSheetTabPicker<Selection: Hashable>: View {
     @Binding var selection: Selection
     let options: [InfoSheetTabOption<Selection>]
 
-    #if os(macOS)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragThumbX: CGFloat?
     @State private var isThumbLifted = false
     @State private var liftResetTask: Task<Void, Never>?
-    #endif
 
     var body: some View {
-        #if os(macOS)
         if #available(macOS 26.0, *) {
             macGlassPicker
         } else {
             nativePicker
                 .frame(maxWidth: .infinity)
         }
-        #else
-        nativePicker
-        #endif
     }
 
     private var nativePicker: some View {
@@ -349,7 +204,6 @@ struct InfoSheetTabPicker<Selection: Hashable>: View {
         .labelsHidden()
     }
 
-    #if os(macOS)
     @available(macOS 26.0, *)
     private var macGlassPicker: some View {
         let count = max(options.count, 1)
@@ -466,7 +320,6 @@ struct InfoSheetTabPicker<Selection: Hashable>: View {
             selection = target
         }
     }
-    #endif
 }
 
 // MARK: - Reusable Sheet Header
@@ -561,24 +414,8 @@ struct SheetContainer<Content: View>: View {
         VStack(spacing: 0) {
             content
         }
-        #if os(iOS)
-        .background { fillBackground }
-        #endif
     }
 
-    #if os(iOS)
-    @ViewBuilder
-    private var fillBackground: some View {
-        switch fill {
-        case .grouped:
-            Color(.systemGroupedBackground).ignoresSafeArea()
-        case .system:
-            Color(uiColor: .systemBackground).ignoresSafeArea()
-        case .clear:
-            EmptyView()
-        }
-    }
-    #endif
 }
 
 // MARK: - Form Action Sheet
@@ -596,22 +433,6 @@ struct FormActionSheet<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        #if os(iOS)
-        CompatibleNavigationStack {
-            content()
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel", action: onCancel)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(submitTitle, action: onSubmit)
-                            .disabled(isSubmitDisabled)
-                    }
-                }
-        }
-        #else
         SheetContainer {
             Text(title)
                 .font(.headline)
@@ -628,7 +449,6 @@ struct FormActionSheet<Content: View>: View {
                     .keyboardShortcut(.defaultAction)
             }
         }
-        #endif
     }
 }
 
@@ -638,10 +458,6 @@ extension View {
     /// Large on iOS. macOS keeps the regular size, which draws a rounded
     /// rectangle like its other buttons; large ones are capsules (#1092).
     func primaryActionButtonStyle() -> some View {
-        #if os(iOS)
-        self.buttonStyle(.borderedProminent).controlSize(.large)
-        #else
         self.buttonStyle(.borderedProminent)
-        #endif
     }
 }

@@ -1,7 +1,5 @@
 import Foundation
-#if os(macOS)
 import SafariServices
-#endif
 import wBlockCoreService
 
 @MainActor
@@ -94,7 +92,6 @@ extension AppFilterManager {
                         groupIdentifier: GroupIdentifier.shared.value
                     )) != nil
                 }.value
-                #if os(macOS)
                 if lastSaved, SafariProcessAvailability.isSafariOrTechnologyPreviewRunning {
                     SFSafariApplication.dispatchMessage(
                         withName: "wblock:dnrRulesChanged",
@@ -102,7 +99,6 @@ extension AppFilterManager {
                         userInfo: ["action": "wblock:dnrRulesChanged"]
                     ) { _ in }
                 }
-                #endif
                 if !dnrRefreshNeedsRerun { break }
                 nextOverride = dnrRefreshPendingDisabledSites
                 dnrRefreshPendingDisabledSites = nil

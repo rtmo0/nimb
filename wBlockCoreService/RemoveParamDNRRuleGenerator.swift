@@ -692,11 +692,7 @@ public enum RemoveParamDNRRuleGenerator {
     /// Scans lists in parallel on macOS. Phones scan one at a time, since each
     /// scan holds a whole list's text.
     private static func forEachSourceIndex(_ indices: [Int], _ body: (Int) -> Void) {
-        #if os(macOS)
         DispatchQueue.concurrentPerform(iterations: indices.count) { body(indices[$0]) }
-        #else
-        indices.forEach(body)
-        #endif
     }
 
     static func extractRemoveParamLines(from contents: String) -> String {

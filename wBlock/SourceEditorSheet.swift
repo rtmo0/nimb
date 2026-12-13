@@ -57,12 +57,7 @@ struct SourceEditorSheet: View {
             Divider()
             CodeMirrorTextEditor(controller: editorController, isEditable: true, isLineWrappingEnabled: wrapsLines)
         }
-        #if os(macOS)
         .frame(width: 1000, height: 700)
-        #else
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sourceSheetPresentationCompat()
-        #endif
         .interactiveDismissDisabled()
         .task { originalText = await editorController.currentText() }
     }
@@ -89,14 +84,6 @@ extension View {
     /// home indicator, and codemirror.html pads the last line above it.
     @ViewBuilder
     func sourceSheetPresentationCompat() -> some View {
-        #if os(iOS)
-        if #available(iOS 18.0, *) {
-            ignoresSafeArea(.container, edges: .bottom).presentationSizing(.page)
-        } else {
-            ignoresSafeArea(.container, edges: .bottom)
-        }
-        #else
         self
-        #endif
     }
 }

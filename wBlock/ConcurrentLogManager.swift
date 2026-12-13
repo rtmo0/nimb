@@ -241,11 +241,7 @@ public actor ConcurrentLogManager {
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         let os = ProcessInfo.processInfo.operatingSystemVersion
-        #if os(macOS)
         let platform = "macOS"
-        #else
-        let platform = "iOS"
-        #endif
         var details: [String: String] = [
             "app": "\(version) (\(build))",
             "os": "\(platform) \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
@@ -259,7 +255,6 @@ public actor ConcurrentLogManager {
     }
 
     private nonisolated static var deviceModelIdentifier: String {
-        #if os(macOS)
         // On macOS utsname.machine is the CPU architecture; hw.model holds the Mac model.
         var size = 0
         sysctlbyname("hw.model", nil, &size, nil, 0)
@@ -270,7 +265,6 @@ public actor ConcurrentLogManager {
                 if !model.isEmpty { return model }
             }
         }
-        #endif
         var systemInfo = utsname()
         uname(&systemInfo)
         let machine = withUnsafeBytes(of: &systemInfo.machine) { raw -> String in

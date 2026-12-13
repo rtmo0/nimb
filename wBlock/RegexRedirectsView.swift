@@ -142,7 +142,6 @@ struct RegexRedirectsView: View {
         .sheet(isPresented: $showingAddSheet) {
             AddRegexRedirectSheet(existingRules: rules) { added in
                 guard !added.isEmpty else { return }
-                Haptics.play(.success)
                 commit(rules + added)
             }
         }
@@ -272,14 +271,12 @@ struct RegexRedirectsView: View {
 
     private func undo() {
         guard let previous = undoStack.popLast() else { return }
-        Haptics.play(.toggle)
         redoStack.append(rules)
         apply(previous)
     }
 
     private func redo() {
         guard let next = redoStack.popLast() else { return }
-        Haptics.play(.toggle)
         undoStack.append(rules)
         apply(next)
     }
@@ -311,7 +308,6 @@ struct RegexRedirectsView: View {
                     }
                     Spacer(minLength: 8)
                     Button("Apply Changes") {
-                        Haptics.play(.toggle)
                         filterManager.checkAndEnableFilters(forceReload: true)
                     }
                     .buttonStyle(.borderedProminent)
@@ -327,7 +323,6 @@ struct RegexRedirectsView: View {
                         .foregroundStyle(.red)
                     Spacer()
                     Button("Retry") {
-                        Haptics.play(.toggle)
                         Task { await refreshRedirectsNow() }
                     }
                     .buttonStyle(.bordered)
@@ -518,11 +513,7 @@ private struct AddRegexRedirectSheet: View {
                     (Text("Match: ") + Text(verbatim: "^https?://(?:www\\.)?reddit\\.com/(.*)$").font(.system(.caption, design: .monospaced)))
                     (Text("Redirect: ") + Text(verbatim: "https://old.reddit.com/$1").font(.system(.caption, design: .monospaced)))
                 }
-                #if os(macOS)
                 .font(.caption)
-                #else
-                .font(.footnote)
-                #endif
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
             }
@@ -576,7 +567,6 @@ private struct AddRegexRedirectSheet: View {
             ForEach(RegexRedirectPreference.searchEngineTemplates) { template in
                 let isSelected = searchURLInput.trimmingCharacters(in: .whitespacesAndNewlines) == template.urlTemplate
                 Button {
-                    Haptics.play(.toggle)
                     searchURLInput = template.urlTemplate
                 } label: {
                     HStack(spacing: 12) {
@@ -631,7 +621,6 @@ private struct AddRegexRedirectSheet: View {
             isSelected: isAlreadyAdded || isSelected
         ) {
             guard !isAlreadyAdded else { return }
-            Haptics.play(.toggle)
             if isSelected {
                 selectedPresetIDs.remove(preset.id)
             } else {
@@ -768,9 +757,7 @@ private struct RegexRedirectRuleEditorSheet: View {
                 }
             }
         }
-        #if os(macOS)
         .frame(minWidth: 440, minHeight: 320)
-        #endif
         .redirectWarning($pendingEdit, confirm: save)
     }
 

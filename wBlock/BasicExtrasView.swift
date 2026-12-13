@@ -107,7 +107,6 @@ struct BasicExtrasView: View {
     }
 
     private func removeAlsoOnScript(_ script: UserScript) {
-        Haptics.play(.tap)
         var next = rememberedAlsoOnScriptIDs
         next.remove(script.id)
         saveRememberedAlsoOnScriptIDs(next)
@@ -190,19 +189,9 @@ struct BasicExtrasView: View {
 
     @ViewBuilder
     private var extrasContainer: some View {
-        #if os(iOS)
-        List {
-            extrasSections
-        }
-        .unifiedTabListStyle()
-        .refreshable {
-            await onRefresh()
-        }
-        #else
         CompatibleGroupedForm {
             extrasSections
         }
-        #endif
     }
 
     @ViewBuilder
@@ -372,19 +361,9 @@ struct BasicExtrasView: View {
     }
 
     private func inlineDisclosedTitle(_ name: String) -> Text {
-        #if os(iOS)
         Text(name)
             .font(.body.weight(.medium))
             .foregroundColor(.primary)
-            + Text(" ")
-            + Text(Image(systemName: "chevron.right"))
-                .font(.caption2.weight(.semibold))
-                .foregroundColor(Color(uiColor: .tertiaryLabel))
-        #else
-        Text(name)
-            .font(.body.weight(.medium))
-            .foregroundColor(.primary)
-        #endif
     }
 
     private var betaPill: some View {

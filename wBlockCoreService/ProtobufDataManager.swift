@@ -2127,11 +2127,7 @@ public class ProtobufDataManager: ObservableObject {
         defaultData.autoUpdate.runningSinceTimestamp = 0
 
         // Initialize default performance data
-        #if os(macOS)
         defaultData.performance.currentPlatform = .macos
-        #else
-        defaultData.performance.currentPlatform = .ios
-        #endif
 
         defaultData.performance.lastConversionTime = "N/A"
         defaultData.performance.lastReloadTime = "N/A"

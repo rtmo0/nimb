@@ -6,14 +6,10 @@
 //
 
 import SwiftUI
-#if os(macOS)
 import AppKit
-#endif
 
 struct LogsView: View {
-    #if os(macOS)
     @Environment(\.appearsActive) private var appearsActive
-    #endif
     private static let availableCategories: [LogCategory] = [
         .system,
         .filterUpdate,
@@ -36,11 +32,6 @@ struct LogsView: View {
     @AppStorage(LogDisplayPreference.showDateStorageKey) private var showDate = LogDisplayPreference.defaultShowDate
     @AppStorage(LogDisplayPreference.loggingEnabledStorageKey) private var loggingEnabled = LogDisplayPreference.defaultLoggingEnabled
     @AppStorage(LogRetentionPeriod.storageKey) private var retentionPeriodRawValue = LogRetentionPeriod.defaultPeriod.rawValue
-    #if os(iOS)
-    /// The export is written to a file first and the sheet is keyed on the
-    /// URL, so the share never presents before the text exists (#682).
-    @State private var exportFile: LogExportFile?
-    #endif
     /// Set when presented as a sheet so the navigation bar carries the close
     /// button instead of a second "Logs" header above it.
     private let onDismiss: (() -> Void)?
@@ -117,11 +108,6 @@ struct LogsView: View {
                 await loadLogs()
             }
         }
-        #if os(iOS)
-        .sheet(item: $exportFile) { file in
-            ShareSheet(items: [file.url])
-        }
-        #endif
     }
 
     /// iOS pushes the page onto Settings' stack and only a sheet needs its
@@ -129,15 +115,7 @@ struct LogsView: View {
     /// bar and kept search from showing (#1099).
     @ViewBuilder
     private var navigationContainer: some View {
-        #if os(iOS)
-        if onDismiss != nil {
-            CompatibleNavigationStack { content }
-        } else {
-            content
-        }
-        #else
         CompatibleNavigationStack { content }
-        #endif
     }
 
     /// The same controls on both platforms (#1099): search, a Filter menu
@@ -166,39 +144,6 @@ struct LogsView: View {
                 emptyStateView
             }
         }
-        #if os(iOS)
-        .navigationTitle("Logs")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // A conditional ToolbarItem needs iOS 16; a conditional view inside one doesn't.
-            ToolbarItem(placement: .cancellationAction) {
-                if let onDismiss {
-                    SheetDoneButton(action: onDismiss)
-                }
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
-                filterMenu
-                Button {
-                    Task {
-                        let text = await ConcurrentLogManager.shared.exportAsText(
-                            entries: Array(filteredEntries.reversed())
-                        )
-                        exportFile = LogExportFile.write(text)
-                    }
-                } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
-                }
-                .disabled(hasLoadedLogs && entries.isEmpty)
-
-                clearButton
-                    .disabled(hasLoadedLogs && entries.isEmpty)
-
-                optionsMenu
-            }
-        }
-        .searchable(text: $searchText, prompt: "Search logs")
-        .searchKeepsBarCompat()
-        #else
         .modifier(MacPushedActionsToolbar {
             filterMenu
 
@@ -219,35 +164,19 @@ struct LogsView: View {
         // The toolbar field the other pages use; .searchable drew nothing
         // on a pushed Mac page (#999).
         .toolbarSearch(text: $searchText, focusRequest: $showSearch, prompt: "Search logs")
-        #endif
     }
 
     private func rowInsets(vertical: CGFloat) -> EdgeInsets {
-        #if os(macOS)
         EdgeInsets(top: vertical, leading: 8, bottom: vertical, trailing: 16)
-        #else
-        EdgeInsets(top: vertical, leading: 16, bottom: vertical, trailing: 16)
-        #endif
     }
 
     /// The plain toolbar icon, filled with the accent color while a filter
     /// is on (#1107).
     @ViewBuilder
     private var filterMenu: some View {
-        #if os(iOS)
-        if selectedLevel == nil && selectedCategory == nil {
-            filterMenuButton
-        } else if #available(iOS 16.0, *) {
-            // A toolbar draws a menu's button style only as a button menu.
-            filterMenuButton.menuStyle(.button).glassButtonStyleCompat(prominent: true)
-        } else {
-            filterMenuButton
-        }
-        #else
         // AppKit toolbars ignore a prominent style, so the Mac fills the icon
         // blue instead, as Mail does (#1109).
         filterMenuButton
-        #endif
     }
 
     private var isFiltering: Bool { selectedLevel != nil || selectedCategory != nil }
@@ -262,7 +191,6 @@ struct LogsView: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            #if os(macOS)
             // Omit explicit foregroundStyle when unfiltered so AppKit dims the
             // template icon automatically when the window is inactive (#1192).
             if isFiltering {
@@ -271,9 +199,6 @@ struct LogsView: View {
             } else {
                 Label("Filter Logs", systemImage: "line.3.horizontal.decrease")
             }
-            #else
-            Label("Filter Logs", systemImage: "line.3.horizontal.decrease")
-            #endif
         }
         .help("Filter Logs")
     }
@@ -290,11 +215,7 @@ struct LogsView: View {
                 }
             }
         } label: {
-            #if os(macOS)
             Label("Log Options", systemImage: "ellipsis")
-            #else
-            Label("Log Options", systemImage: "ellipsis.circle")
-            #endif
         }
         .help("Log Options")
     }
@@ -388,7 +309,6 @@ struct LogsView: View {
         entries = await ConcurrentLogManager.shared.getEntries()
     }
 
-    #if os(macOS)
     private func exportLogsToFile() {
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.plainText]
@@ -412,7 +332,6 @@ struct LogsView: View {
             }
         }
     }
-    #endif
 }
 
 struct LogEntryRow: View {
@@ -458,17 +377,6 @@ struct LogEntryRow: View {
     /// On macOS a DisclosureGroup put the chevron at the window edge with a wide
     /// gap before the level icon (#999), so the row draws its own trailing chevron.
     var body: some View {
-        #if os(iOS)
-        if hasDetails {
-            DisclosureGroup(isExpanded: $isExpanded) {
-                detailContent
-            } label: {
-                summaryContent
-            }
-        } else {
-            summaryContent
-        }
-        #else
         VStack(alignment: .leading, spacing: 6) {
             if hasDetails {
                 Button {
@@ -484,7 +392,6 @@ struct LogEntryRow: View {
         }
         // List may propose the cached collapsed height while this row expands.
         .fixedSize(horizontal: false, vertical: true)
-        #endif
     }
 
     private var summaryContent: some View {
@@ -526,7 +433,6 @@ struct LogEntryRow: View {
                     .foregroundStyle(.primary)
                     .lineLimit(hasDetails && !isExpanded ? 2 : nil)
             }
-            #if os(macOS)
             if hasDetails {
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
@@ -537,7 +443,6 @@ struct LogEntryRow: View {
                     .frame(maxHeight: .infinity)
                     .accessibilityHidden(true)
             }
-            #endif
         }
     }
 
@@ -570,32 +475,3 @@ struct LogEntryRow: View {
 
 }
 
-#if os(iOS)
-struct LogExportFile: Identifiable {
-    let url: URL
-    var id: String { url.path }
-
-    static func write(_ text: String) -> LogExportFile? {
-        let stamp = Date().formatted(date: .numeric, time: .omitted).replacingOccurrences(of: "/", with: "-")
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("wBlock_logs_\(stamp).txt")
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            return LogExportFile(url: url)
-        } catch {
-            Task { await ConcurrentLogManager.shared.error(.system, LocalizedStrings.text("Failed to export logs"), error: error) }
-            return nil
-        }
-    }
-}
-
-struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        return controller
-    }
-
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
-}
-#endif

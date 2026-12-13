@@ -1,25 +1,14 @@
 import Foundation
 import SwiftUI
 import wBlockCoreService
-#if os(macOS)
 import AppKit
-#endif
 
 /// Whether this OS can query Safari's Web Extension enabled state.
 /// Always `true` on macOS, and `#available(iOS 26.2, *)` on iOS.
 /// Keyed strictly on OS capability, never on a transient `nil` read.
 enum SafariExtensionCapability {
     static var isScriptsStateKnowable: Bool {
-        #if os(macOS)
         return true
-        #elseif os(iOS)
-        if #available(iOS 26.2, *) {
-            return true
-        }
-        return false
-        #else
-        return false
-        #endif
     }
 }
 
@@ -96,11 +85,7 @@ struct SafariHealthInput: Equatable, Sendable {
 /// Shared copy for paused-protection surfaces (Hero, top banner, and detail sheet).
 enum PauseBlockingCopy {
     static var defaultIsMacOS: Bool {
-        #if os(macOS)
         true
-        #else
-        false
-        #endif
     }
 
     static func componentNames(for components: BlockingPauseComponents) -> [String] {
@@ -383,13 +368,10 @@ final class SafariHealthMonitor: ObservableObject {
     private var isSceneActive = true
     private var isQuerying = false
     private var pollTask: Task<Void, Never>?
-    #if os(macOS)
     private var appActiveObserver: NSObjectProtocol?
-    #endif
 
     init(isScriptsStateKnowable: Bool = SafariExtensionCapability.isScriptsStateKnowable) {
         self.isScriptsStateKnowable = isScriptsStateKnowable
-        #if os(macOS)
         // On macOS, switching to Safari Settings and back leaves SwiftUI's
         // scenePhase `.active` when wBlock's window stays visible, so observe
         // app activation directly to re-check extension states on return.
@@ -402,16 +384,13 @@ final class SafariHealthMonitor: ObservableObject {
                 await self?.refreshNow()
             }
         }
-        #endif
     }
 
     deinit {
         pollTask?.cancel()
-        #if os(macOS)
         if let appActiveObserver {
             NotificationCenter.default.removeObserver(appActiveObserver)
         }
-        #endif
     }
 
     var arcStates: [Bool] {

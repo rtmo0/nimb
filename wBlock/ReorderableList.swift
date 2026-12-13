@@ -60,7 +60,6 @@ struct ListCategoryHeader: View {
                 // either platform, which also gives the disclosure a real hit area.
                 // The glyph matches AppKit's disclosure triangle in size and sits
                 // tight against the title (#823).
-                #if os(macOS)
                 if let isExpanded {
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.bold))
@@ -70,14 +69,12 @@ struct ListCategoryHeader: View {
                         .padding(.trailing, -2)
                         .accessibilityHidden(true)
                 }
-                #endif
                 Text(title).foregroundStyle(.primary).textCase(.none)
                 if trailingActionTitle != nil || isExpanded != nil {
                     Spacer(minLength: 8)
                 }
                 if let trailingActionTitle, let trailingAction {
                     Button {
-                        Haptics.play(.tap)
                         trailingAction()
                     } label: {
                         Text(trailingActionTitle)
@@ -89,15 +86,6 @@ struct ListCategoryHeader: View {
                     .noFocusRingCompat()
                     .infoPopoverAnchor(trailingAnchorID)
                 }
-                #if os(iOS)
-                if let isExpanded {
-                    Image(systemName: "chevron.down")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isExpanded.wrappedValue ? 0 : -90))
-                        .accessibilityHidden(true)
-                }
-                #endif
             }
             if let subtitle {
                 Text(subtitle)
@@ -105,20 +93,15 @@ struct ListCategoryHeader: View {
                     .foregroundStyle(.secondary)
                     .textCase(.none)
                     .fixedSize(horizontal: false, vertical: true)
-                    #if os(macOS)
                     .padding(.leading, isExpanded != nil ? 14 : 0)
-                    #endif
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        #if os(macOS)
         // Hang the disclosure chevron in the leading margin so collapsible titles
         // like Regional line up with non-collapsible category headers (#1190).
         .padding(.leading, isExpanded != nil ? -14 : 0)
-        #endif
         .onTapGesture {
             guard let isExpanded else { return }
-            Haptics.play(.toggle)
             withMotion(.fade) { isExpanded.wrappedValue.toggle() }
         }
         .accessibilityAddTraits(isExpanded == nil ? [] : .isButton)

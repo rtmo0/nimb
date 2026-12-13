@@ -6,11 +6,7 @@
 //
 
 import SwiftUI
-#if os(macOS)
 import AppKit
-#elseif os(iOS)
-import UIKit
-#endif
 
 // MARK: - Surface Tokens
 
@@ -19,11 +15,7 @@ extension Color {
     /// but vanished on dark mode's black pages, so it uses the system fill
     /// for large shapes, which matches Settings cells in both appearances.
     static var groupFill: Color {
-        #if os(iOS)
-        Color(uiColor: .tertiarySystemFill)
-        #else
         Color.primary.opacity(0.05)
-        #endif
     }
 }
 
@@ -89,19 +81,11 @@ private struct MotionAnimationModifier<V: Equatable>: ViewModifier {
 /// Platform-coherent continuous corner radius tokens enforcing `R_outer = R_inner + inset`.
 enum DesignRadius {
     static var card: CGFloat {
-        #if os(iOS)
-        20
-        #else
         14
-        #endif
     }
 
     static var tile: CGFloat {
-        #if os(iOS)
-        20
-        #else
         18
-        #endif
     }
 
     static var control: CGFloat { 8 }
@@ -132,45 +116,17 @@ extension View {
     /// flush with the grouped cards below them.
     @ViewBuilder
     func formHeaderBleed() -> some View {
-        #if os(macOS)
         self.padding(.horizontal, -10)
-        #else
-        self
-        #endif
     }
 
     /// Caps content width on regular-width iPadOS displays so rows stay comfortably
     /// scannable instead of spanning 880+ pt edge-to-edge.
     @ViewBuilder
     func readableIPadContentWidth(maxWidth: CGFloat = 720) -> some View {
-        #if os(iOS)
-        modifier(ReadableIPadContentWidthModifier(maxWidth: maxWidth))
-        #else
         self
-        #endif
     }
 }
 
-#if os(iOS)
-private struct ReadableIPadContentWidthModifier: ViewModifier {
-    let maxWidth: CGFloat
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @State private var containerWidth: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        if #available(iOS 17.0, *), horizontalSizeClass == .regular {
-            let margin = containerWidth > maxWidth + 40
-                ? ((containerWidth - maxWidth) / 2).rounded(.down)
-                : 20
-            content
-                .contentMargins(.horizontal, margin, for: .scrollContent)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
-        } else {
-            content
-        }
-    }
-}
-#endif
 
 extension View {
     @ViewBuilder
@@ -178,19 +134,7 @@ extension View {
         cornerRadius: CGFloat = DesignRadius.card,
         material: Material = .regularMaterial
     ) -> some View {
-        #if os(iOS)
-        if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        } else {
-            self.background(material, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                }
-        }
-        #else
         self.background(Color.groupFill, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        #endif
     }
 }
 
@@ -198,17 +142,7 @@ extension View {
     /// Liquid Glass buttons on iOS 26; the bordered styles elsewhere.
     @ViewBuilder
     func glassButtonStyleCompat(prominent: Bool = false) -> some View {
-        #if os(iOS)
-        if #available(iOS 26.0, *) {
-            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
-        } else if prominent {
-            buttonStyle(.borderedProminent)
-        } else {
-            buttonStyle(.bordered)
-        }
-        #else
         if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
-        #endif
     }
 }
 
@@ -228,17 +162,7 @@ struct ListActionsToolbar<Primary: View, Apply: View, Leading: View>: ViewModifi
     /// Pause Blocking. It lives here so iPhone search can clear it with the
     /// rest of the bar; a separate leading item left the field no room.
     @ViewBuilder let leading: () -> Leading
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @State private var contentWidth: CGFloat = 0
-
-    /// Opening keeps the system's pace; closing runs at half of it.
-    private func setSearching(_ searching: Bool) {
-        withAnimation(.smooth(duration: searching ? 0.5 : 0.25)) { focusRequest = searching }
-    }
-    #else
     @State private var isSearchOpen = false
-    #endif
 
     /// A button-style toggle, so the system draws the selected state.
     private var filter: some View {
@@ -247,7 +171,6 @@ struct ListActionsToolbar<Primary: View, Apply: View, Leading: View>: ViewModifi
             set: { newValue in
                 guard newValue != showEnabledOnly else { return }
                 showEnabledOnly = newValue
-                Haptics.play(.toggle)
             }
         )) {
             Label("Show Enabled Only", systemImage: "line.3.horizontal.decrease")
@@ -257,7 +180,6 @@ struct ListActionsToolbar<Primary: View, Apply: View, Leading: View>: ViewModifi
     }
 
     func body(content: Content) -> some View {
-        #if os(macOS)
         // Update sits on the leading edge as on iOS. Search stands alone, then
         // Show Enabled Only and Add share one bubble (#999).
         if #available(macOS 26.0, *) {
@@ -296,71 +218,6 @@ struct ListActionsToolbar<Primary: View, Apply: View, Leading: View>: ViewModifi
                 ToolbarItem(placement: .primaryAction) { primary() }
             }
         }
-        #else
-        if #available(iOS 26.0, *) {
-            content
-                .toolbar {
-                    if horizontalSizeClass != .regular, focusRequest {
-                        ToolbarItem(placement: .topBarLeading) {
-                            CompactToolbarSearchField(text: $searchText, prompt: searchPrompt)
-                                .frame(width: max(0, contentWidth - 104), height: 36, alignment: .leading)
-                        }
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                // The keyboard goes first, and at once: a swap made
-                                // while it animates away rides its slower curve.
-                                UIView.performWithoutAnimation {
-                                    UIApplication.shared.sendAction(
-                                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                                }
-                                DispatchQueue.main.async {
-                                    searchText = ""
-                                    setSearching(false)
-                                }
-                            } label: {
-                                Label("Close", systemImage: "xmark")
-                            }
-                        }
-                    } else {
-                        ToolbarItem(placement: .topBarLeading) { leading() }
-                        if splitsApply {
-                            ToolbarSpacer(.fixed, placement: .topBarLeading)
-                        }
-                        ToolbarItem(placement: .topBarLeading) { apply() }
-                            .toolbarVisibilityPriorityCompat(.high)
-                        // Search, Show Enabled Only, Add: the Mac order (#999).
-                        if horizontalSizeClass != .regular {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button { setSearching(true) } label: {
-                                    Label("Search", systemImage: "magnifyingglass")
-                                }
-                            }
-                            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                        }
-                        // Show Enabled Only and Add share one bubble, as on the Mac (#1021).
-                        ToolbarItem(placement: .topBarTrailing) { filter }
-                        ToolbarItem(placement: .topBarTrailing) { primary() }
-                    }
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
-        } else {
-            // No `if` here: ToolbarContentBuilder can't branch before iOS 16 and
-            // crashes on iOS 15.
-            content.toolbar {
-                ToolbarItem(placement: .navigationBarLeading) { leading() }
-                ToolbarItem(placement: .navigationBarLeading) { apply() }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if horizontalSizeClass != .regular {
-                        Button { focusRequest = true } label: {
-                            Label("Search", systemImage: "magnifyingglass")
-                        }
-                    }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) { filter }
-                ToolbarItem(placement: .navigationBarTrailing) { primary() }
-            }
-        }
-        #endif
     }
 }
 
@@ -372,7 +229,6 @@ struct BasicActionsToolbar<Apply: View, Leading: View>: ViewModifier {
     @ViewBuilder let leading: () -> Leading
 
     func body(content: Content) -> some View {
-        #if os(macOS)
         if #available(macOS 26.0, *) {
             content.toolbar {
                 ToolbarItem(placement: .navigation) { leading() }
@@ -387,59 +243,10 @@ struct BasicActionsToolbar<Apply: View, Leading: View>: ViewModifier {
                 ToolbarItem(placement: .navigation) { apply() }
             }
         }
-        #else
-        if #available(iOS 26.0, *) {
-            content.toolbar {
-                ToolbarItem(placement: .topBarLeading) { leading() }
-                ToolbarItem(placement: .topBarLeading) { apply() }
-                    .toolbarVisibilityPriorityCompat(.high)
-            }
-        } else {
-            content.toolbar {
-                ToolbarItem(placement: .navigationBarLeading) { leading() }
-                ToolbarItem(placement: .navigationBarLeading) { apply() }
-            }
-        }
-        #endif
     }
 }
 
-#if os(iOS)
-/// iPhone search on iOS 26 and later: a field that replaces the toolbar
-/// buttons until Close. The system's minimized toolbar search can't be closed
-/// reliably on iOS 27: its X loses taps to the neighboring buttons, and a
-/// second open leaves a blank field with no X (#984).
-private struct CompactToolbarSearchField: View {
-    @Binding var text: String
-    let prompt: LocalizedStringKey
-    @FocusState private var isFocused: Bool
 
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField(prompt, text: $text)
-                .focused($isFocused)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            if !text.isEmpty {
-                Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Clear"))
-            }
-        }
-        .padding(.horizontal, 12)
-        .onAppear { isFocused = true }
-    }
-}
-#endif
-
-#if os(macOS)
 /// Toolbar for pages pushed inside the navigation stack (Site Settings,
 /// Element Zapper, Cosmetic Filtering, Logs); search is supplied separately by
 /// `toolbarSearch`. Plain toolbar items, as on the list tabs (#1091): AppKit
@@ -489,7 +296,6 @@ struct ToolbarSearchModifier: ViewModifier {
 }
 
 extension View {
-    #if os(macOS)
     func toolbarSearch(
         text: Binding<String>,
         focusRequest: Binding<Bool>,
@@ -497,7 +303,6 @@ extension View {
     ) -> some View {
         modifier(ToolbarSearchModifier(text: text, focusRequest: focusRequest, prompt: prompt))
     }
-    #endif
 }
 
 @available(macOS 26.0, *)
@@ -1017,7 +822,6 @@ private struct ToolbarFieldFocuser: NSViewRepresentable {
     }
 }
 
-#endif
 
 extension View {
     /// The title of a page pushed inside a tab. macOS hides the window title
@@ -1025,15 +829,11 @@ extension View {
     /// System Settings shows it (#999).
     func pageTitle(_ title: LocalizedStringKey) -> some View {
         navigationTitle(title)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
             .macToolbarTitle(title)
     }
 
     @ViewBuilder
     func macToolbarTitle(_ title: LocalizedStringKey) -> some View {
-        #if os(macOS)
         if #available(macOS 26.0, *) {
             toolbar {
                 ToolbarItem(placement: .navigation) {
@@ -1050,8 +850,5 @@ extension View {
                 }
             }
         }
-        #else
-        self
-        #endif
     }
 }

@@ -9,7 +9,6 @@
 import Foundation
 import os.log
 
-#if os(macOS)
 import XPC
 
 /// Detached service work must own a transaction, not borrow the caller's connection.
@@ -212,4 +211,3 @@ public final class FilterUpdateClient {
         }
     }
 }
-#endif

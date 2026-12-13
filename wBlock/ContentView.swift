@@ -11,11 +11,7 @@ import UniformTypeIdentifiers
 import UserNotifications
 import wBlockCoreService
 
-#if os(iOS)
-    import UIKit
-#elseif os(macOS)
     import AppKit
-#endif
 
 struct ContentView: View {
     @ObservedObject var filterManager: AppFilterManager
@@ -158,75 +154,6 @@ struct ContentView: View {
         Group {
             // macOS and iPadOS get these from the menu bar (wBlockApp.commands),
             // so the hidden buttons only exist for iPhone hardware keyboards.
-            #if os(iOS)
-            if UIDevice.current.userInterfaceIdiom == .phone {
-            Button {
-                guard !filterManager.isLoading,
-                    !filterManager.showingApplyProgressSheet
-                else { return }
-                applyPendingChanges()
-            } label: {
-                Color.clear
-            }
-            .keyboardShortcut("r", modifiers: .command)
-
-            Button {
-                selectedTab = 0
-            } label: {
-                Color.clear
-            }
-            .keyboardShortcut("1", modifiers: .command)
-
-            Button {
-                selectedTab = 1
-            } label: {
-                Color.clear
-            }
-            .keyboardShortcut("2", modifiers: .command)
-
-            Button {
-                selectedTab = 2
-            } label: {
-                Color.clear
-            }
-            .keyboardShortcut("3", modifiers: .command)
-
-            Button {
-                NotificationCenter.default.post(name: .wBlockAddFilterListRequest, object: nil)
-            } label: {
-                Color.clear
-            }
-            .keyboardShortcut("n", modifiers: .command)
-
-            Button {
-                NotificationCenter.default.post(name: .wBlockAddUserScriptRequest, object: nil)
-            } label: {
-                Color.clear
-            }
-            .keyboardShortcut("n", modifiers: [.command, .shift])
-
-            Button {
-                NotificationCenter.default.post(name: .wBlockSearchRequest, object: nil)
-            } label: {
-                Color.clear
-            }
-            .keyboardShortcut("l", modifiers: .command)
-
-            Button {
-                NotificationCenter.default.post(name: .wBlockCheckFilterUpdatesRequest, object: nil)
-            } label: {
-                Color.clear
-            }
-            .keyboardShortcut("r", modifiers: [.command, .option])
-
-            Button {
-                NotificationCenter.default.post(name: .wBlockCheckScriptUpdatesRequest, object: nil)
-            } label: {
-                Color.clear
-            }
-            .keyboardShortcut("r", modifiers: [.command, .option, .shift])
-            }
-            #endif
         }
         .opacity(0)
         .frame(width: 0, height: 0)
@@ -259,21 +186,7 @@ struct ContentView: View {
     }
 
     private var showBasicBottomAccessory: Bool {
-        #if os(iOS)
-        guard appMode == .basic,
-              !healthStatus.isProtected,
-              healthStatus != .applying,
-              healthStatus != .checkingForUpdates
-        else { return false }
-        // Keep Filters owned solely by ProtectionHero so scrolling never resizes
-        // the iOS 26 floating tab bar mid-scroll; show the accessory on Extras/Settings.
-        if tabSelection.value == 0 || healthStatus.isPaused {
-            return false
-        }
-        return true
-        #else
         return false
-        #endif
     }
 
     private var showBottomAccessory: Bool {
@@ -331,7 +244,6 @@ struct ContentView: View {
         filterSearchText = ""
         showFilterSearch = false
         if !fromToggle {
-            Haptics.play(.tap)
         }
         layoutTransitionTask = Task { @MainActor in
             if fromToggle {
@@ -342,7 +254,6 @@ struct ContentView: View {
             let committed = AppModeSwitchReducer.reduce(modeSwitchState, event: .commit(generation: generation))
             modeSwitchState = committed.state
             guard committed.didCommit else { return }
-            #if os(macOS)
             // Swap without overlapping macOS Form/List and NSToolbar animations,
             // which crashes AppKit when triggered inside a grouped Form row action.
             var transaction = Transaction(animation: nil)
@@ -350,19 +261,6 @@ struct ContentView: View {
             withTransaction(transaction) {
                 appMode = targetMode
             }
-            #else
-            if fromToggle {
-                var transaction = Transaction(animation: nil)
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    appMode = targetMode
-                }
-            } else {
-                withMotion(.fade, reduceMotion: reduceMotion) {
-                    appMode = targetMode
-                }
-            }
-            #endif
         }
     }
 
@@ -530,15 +428,11 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showingLogs) {
-            #if os(iOS)
-            LogsView { showingLogs = false }
-            #else
             SheetContainer {
                 SheetHeader(title: "Logs") { showingLogs = false }
                 LogsView()
             }
             .frame(width: 700, height: 500)
-            #endif
         }
         .alert("Error", isPresented: $showingFilterDownloadError) {
             Button("OK", role: .cancel) { filterManager.downloadTooLarge = nil }
@@ -579,16 +473,10 @@ struct ContentView: View {
     }
 
     private var applyChangesToolbarButton: some View {
-        #if os(macOS)
         applyOrUpdateButton
             .modifier(ApplySplitTracking(showsApply: showsApply, splitsApply: $splitsApply))
-        #else
-        updateToolbarButton
-            .modifier(ApplySplitTracking(showsApply: showsApply, splitsApply: $splitsApply))
-        #endif
     }
 
-    #if os(macOS)
     @ViewBuilder
     private var applyOrUpdateButton: some View {
         if splitsApply {
@@ -605,7 +493,6 @@ struct ContentView: View {
             updateToolbarButton
         }
     }
-    #endif
 
     private var updateToolbarButton: some View {
         let isBusy = filterManager.isLoading || filterManager.isAutoUpdateRunning
@@ -616,25 +503,15 @@ struct ContentView: View {
             isDisabled: isBusy,
             hasPendingChanges: hasPendingChanges,
             onTap: {
-                Haptics.play(.tap)
                 applyPendingChanges()
             },
             onBusyTap: filterManager.showBackgroundApplyProgress
         ) {
-            #if os(iOS)
-            ApplyChangesToolbarLabel(
-                hasPendingChanges: showsApply,
-                symbolName: applyChangesSymbolName
-            )
-            #else
             Label("Update", systemImage: applyChangesSymbolName)
-            #endif
         }
-        #if os(macOS)
         // Right-click exposes the apply variants (#651); iOS uses pull-to-refresh
         // on each tab.
         .contextMenu { scopedUpdateMenuItems }
-        #endif
     }
 
     @ViewBuilder
@@ -661,7 +538,6 @@ struct ContentView: View {
 
     @ViewBuilder
     private var filtersView: some View {
-        #if os(macOS)
         CompatibleNavigationStack(requiresNavigationView: false) {
             filtersTabContent
         }
@@ -669,15 +545,6 @@ struct ContentView: View {
             minWidth: 480, idealWidth: 540, maxWidth: .infinity,
             minHeight: 550, idealHeight: 720, maxHeight: .infinity
         )
-        #else
-        if #available(iOS 18.0, *) {
-            filtersTabContent
-        } else {
-            CompatibleNavigationStack(requiresNavigationView: false) {
-                filtersTabContent
-            }
-        }
-        #endif
     }
 
     private var filtersTabContent: some View {
@@ -700,41 +567,19 @@ struct ContentView: View {
                 .infoPresentation(item: capacityPopoverItem, arrowEdge: .bottom) { _ in
                     RuleCapacityPopoverView(filterManager: filterManager)
                 }
-                #if os(iOS)
-                .topScrollEdgeEffectCompat()
-                #endif
                 .modifier(basicToolbar)
-                #if os(iOS)
-                .transition(.opacity)
-                #endif
             } else {
                 nativeFiltersListView
                     .modifier(topBanners)
-                    #if os(iOS)
-                    .searchableCompat(
-                        text: $filterSearchText,
-                        isPresented: $showFilterSearch,
-                        prompt: "Search filters"
-                    )
-                    #endif
                     // Inside the stack, like Userscripts; iOS ignores toolbar items attached outside it.
                     .modifier(filtersToolbar)
                     .infoPresentation(item: $selectedFilterInfo, content: filterInfoContent)
                     .infoPresentation(item: $selectedCategoryInfo, content: filterCategoryInfoContent)
-                    #if os(macOS)
                     .infoPresentation(item: capacityPopoverItem, arrowEdge: .bottom) { _ in
                         RuleCapacityPopoverView(filterManager: filterManager)
                     }
-                    #endif
-                    #if os(iOS)
-                    .transition(.opacity)
-                    #endif
             }
         }
-        #if os(iOS)
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     private var basicToolbar: some ViewModifier {
@@ -754,16 +599,11 @@ struct ContentView: View {
             showsSpinner: !heroShowsProgress,
             onTap: {
                 guard !filterManager.isLoading else { return }
-                Haptics.play(.tap)
                 Task { await filterManager.checkForUpdates(scope: .all, presentation: .refresh, autoApply: true) }
             },
             onBusyTap: filterManager.showBackgroundApplyProgress
         ) {
-            #if os(iOS)
-            Image(systemName: applyChangesSymbolName)
-            #else
             Label("Update", systemImage: applyChangesSymbolName)
-            #endif
         }
     }
 
@@ -789,55 +629,6 @@ struct ContentView: View {
     }
 
     private var nativeFiltersListView: some View {
-        #if os(iOS)
-        let sections = categorizedFilters
-        return ScrollViewReader { proxy in
-            List {
-                Section {
-                    statsCardsView
-                        .unifiedTabCardSectionRow()
-                        .id("filters-top")
-                }
-
-                ForEach(sections, id: \.category) { item in
-                    if item.category == .annoyances {
-                        // One card per topic; the category title heads the first.
-                        let groups = AnnoyanceTopic.groups(item.filters)
-                        ForEach(groups, id: \.topic) { group in
-                            ContentListSection {
-                                if group.topic == groups.first?.topic {
-                                    VStack(alignment: .leading, spacing: 14) {
-                                        categoryHeader(item.category)
-                                        ListTopicHeader(title: group.topic.title)
-                                    }
-                                } else {
-                                    ListTopicHeader(title: group.topic.title)
-                                }
-                            } content: {
-                                filterRows(group.filters)
-                            }
-                        }
-                    } else {
-                        ContentListSection { categoryHeader(item.category) } content: {
-                            filterRows(item.category == .foreign ? visibleForeignFilters(item.filters) : item.filters)
-                        }
-                    }
-                }
-            }
-            .unifiedTabListStyle()
-            .topScrollEdgeEffectCompat()
-            .refreshable {
-                guard !filterManager.isLoading else { return }
-                await filterManager.checkForUpdates(scope: .filters, presentation: .refresh)
-            }
-            .onChangeCompat(of: filtersScrollToTopToken) { _, _ in
-                proxy.scrollTo("filters-top", anchor: .top)
-                DispatchQueue.main.async {
-                    proxy.scrollTo("filters-top", anchor: .top)
-                }
-            }
-        }
-        #else
         MacReorderableList(
             sections: macFilterSections,
             header: AnyView(statsCardsView.padding(.horizontal, 20).padding(.top, 20)),
@@ -845,24 +636,13 @@ struct ContentView: View {
             onMove: commitFilterMove
         )
         .scrollingUnderToolbar()
-        #endif
     }
 
     @ViewBuilder
     private var userscriptsView: some View {
-        #if os(macOS)
         CompatibleNavigationStack(requiresNavigationView: false) {
             userscriptsTabContent
         }
-        #else
-        if #available(iOS 18.0, *) {
-            userscriptsTabContent
-        } else {
-            CompatibleNavigationStack(requiresNavigationView: false) {
-                userscriptsTabContent
-            }
-        }
-        #endif
     }
 
     private var userscriptsTabContent: some View {
@@ -876,13 +656,7 @@ struct ContentView: View {
                         await filterManager.checkForUpdates(scope: .scripts, presentation: .refresh)
                     }
                 )
-                #if os(iOS)
-                .topScrollEdgeEffectCompat()
-                #endif
                 .modifier(basicToolbar)
-                #if os(iOS)
-                .transition(.opacity)
-                #endif
             } else {
                 UserScriptManagerView(
                     userScriptManager: userScriptManager,
@@ -899,15 +673,8 @@ struct ContentView: View {
                     isApplying: filterManager.showingApplyProgressSheet
                 )
                 .modifier(topBanners)
-                #if os(iOS)
-                .transition(.opacity)
-                #endif
             }
         }
-        #if os(iOS)
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     private var settingsView: some View {
@@ -955,7 +722,6 @@ struct ContentView: View {
 
         return StatsCardsView {
             Button {
-                Haptics.play(.toggle)
                 showOnlyEnabledLists.toggle()
             } label: {
                 StatCard(
@@ -985,13 +751,7 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .noFocusRingCompat()
-            #if os(macOS)
             .infoPopoverAnchor(CapacityPopoverItem().id)
-            #else
-            .sheet(isPresented: $showingCapacityPopover) {
-                RuleCapacityPopoverView(filterManager: filterManager)
-            }
-            #endif
         }
     }
 
@@ -1215,7 +975,6 @@ struct ContentView: View {
         ).infoSheetPresentationCompat()
     }
 
-    #if os(macOS)
     private var macFilterSections: [MacListSection] {
         FilterListCategory.allCases.filter { $0 != .all && !$0.isUserScriptOnly }.flatMap { category -> [MacListSection] in
             let filters = filterPresentation.sections.first { $0.category == category }?.filters ?? []
@@ -1301,7 +1060,6 @@ struct ContentView: View {
         }
         return true
     }
-    #endif
 }
 
 /// Equal rows skip their body, so a switch redraws one row instead of every
@@ -1381,21 +1139,12 @@ struct FilterRowView: View, Equatable {
             // Keep the iOS info button on the text column so it cannot consume switch taps
             // while matching Standard mode's plain-button press highlight.
             // On macOS, MacReorderableList drives both onTap and press highlight on non-drag clicks.
-            #if os(iOS)
-            Button(action: onInfo) {
-                filterDetails
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            #else
             filterDetails
                 .macListRowPressHighlight()
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { onInfo() }
                 .contentShape(.interaction, Rectangle())
-            #endif
             if filter.isRemoteURL && (isDownloading || !isDownloaded) {
                 ContentDownloadControl(isDownloading: isDownloading, name: text.name, action: onDownload)
             } else {
@@ -1417,16 +1166,8 @@ struct FilterRowView: View, Equatable {
                 .fixedSize()
             }
         }
-        #if os(macOS)
         .contextMenu { contextMenuItems }
         .padding(16)
-        #else
-        // iOS keeps one control flush right. The chevron by the title says
-        // the row opens; the Info sheet lists every action, and long press
-        // is a shortcut to the same actions.
-        .contextMenu { contextMenuItems }
-
-        #endif
         .motion(.fade, value: isDownloading)
         .motion(.fade, value: isDownloaded)
     }
@@ -1452,9 +1193,6 @@ struct FilterRowView: View, Equatable {
                     Text(text.description)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        #if os(iOS)
-                        .lineLimit(2)
-                        #endif
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -1476,48 +1214,11 @@ struct FilterRowView: View, Equatable {
         if isRecommended {
             result = result + RecommendedIndicator.inlineCheckmarkText
         }
-        #if os(iOS)
-        result = result + Text(verbatim: " ") + Text(Image(systemName: "chevron.right"))
-            .font(.footnote.weight(.semibold))
-            .foregroundColor(Color.secondary.opacity(0.55))
-        #endif
         return result
     }
 
 }
 
-#if os(iOS)
-/// Size class rather than idiom decides the presentation, so the regular-width
-/// inner display of iPhone Duo gets the sheet iPad already uses.
-/// Onboarding is a sheet in regular width and full screen in compact width.
-/// Both presenters stay attached and only their bindings follow the size class.
-/// Branching on the size class swapped the whole view tree when Stage Manager
-/// crossed the compact width, and the Apply sheet hosted on that tree came back
-/// with no dimming behind it (#923).
-private struct OnboardingPresentationModifier: ViewModifier {
-    @Binding var isPresented: Bool
-    let filterManager: AppFilterManager
-    let onDismiss: () -> Void
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    func body(content: Content) -> some View {
-        content
-            .sheet(isPresented: presented(when: true), onDismiss: onDismiss) {
-                OnboardingView(filterManager: filterManager)
-            }
-            .fullScreenCover(isPresented: presented(when: false), onDismiss: onDismiss) {
-                OnboardingView(filterManager: filterManager)
-            }
-    }
-
-    private func presented(when regular: Bool) -> Binding<Bool> {
-        Binding(
-            get: { isPresented && (horizontalSizeClass == .regular) == regular },
-            set: { if !$0 { isPresented = false } }
-        )
-    }
-}
-#endif
 
 struct ContentModifiers: ViewModifier {
     @ObservedObject var filterManager: AppFilterManager
@@ -1722,27 +1423,9 @@ struct ContentModifiers: ViewModifier {
                     showOnboardingSheet = true
                 }
             }
-            #if os(iOS)
-                .onChangeCompat(of: scenePhase) { _, newPhase in
-                    if newPhase == .background && filterManager.hasUnappliedChanges {
-                        scheduleNotification(delay: 1)
-                    }
-                }
-                .onReceive(
-                    NotificationCenter.default.publisher(for: .applyWBlockChangesNotification)
-                ) { _ in
-                    applyFilterChangesFromExternalTrigger()
-                }
-                .modifier(OnboardingPresentationModifier(
-                    isPresented: $showOnboardingSheet,
-                    filterManager: filterManager,
-                    onDismiss: onboardingDismissed
-                ))
-            #elseif os(macOS)
                 .sheet(isPresented: $showOnboardingSheet, onDismiss: onboardingDismissed) {
                     OnboardingView(filterManager: filterManager)
                 }
-            #endif
     }
 
     /// A size-class swap dismisses one onboarding presenter while the other stays up.
@@ -1785,21 +1468,6 @@ struct ContentModifiers: ViewModifier {
         filterManager.checkAndEnableFilters(forceReload: true)
     }
 
-    #if os(iOS)
-        private func scheduleNotification(delay: TimeInterval = 1.0) {
-            let content = UNMutableNotificationContent()
-            content.title = String(localized: "Psst! You forgot something!")
-            content.body = String(localized: "You have unapplied filter changes in wBlock. Tap to apply them now!")
-            content.sound = .default
-            content.userInfo = ["action_type": "apply_wblock_changes"]
-
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
-            let request = UNNotificationRequest(
-                identifier: UUID().uuidString, content: content, trigger: trigger)
-
-            UNUserNotificationCenter.current().add(request) { _ in }
-        }
-    #endif
 }
 
 extension FilterListCategory {
@@ -1982,18 +1650,14 @@ struct AddFilterListView: View {
             urlReview.cancelMetadata()
         }
         .onAppear {
-            #if os(macOS)
             urlFieldIsFocused = addMode == .url && !isReviewingURLs
-            #endif
             if isReviewingURLs {
                 fetchMetadataForCurrentURLs()
             }
         }
-        #if os(macOS)
         .onChangeCompat(of: addMode) { _, newValue in
             urlFieldIsFocused = newValue == .url && !isReviewingURLs
         }
-        #endif
         .sheet(isPresented: $isShowingRulesEditor) {
             SourceEditorSheet(title: "Rules", editorController: rulesEditorController) { text in
                 pastedRules = text
@@ -2215,7 +1879,6 @@ struct AddFilterListView: View {
         if appMode == .basic {
             filterManager.scheduleBasicAutoApply()
         }
-        Haptics.play(.success)
         dismiss()
     }
 
@@ -2265,14 +1928,12 @@ struct AddFilterListView: View {
                     submittedURLs = nil
                     namesBeforeSave = nil
                     importErrorMessage = filterManager.statusDescription
-                    Haptics.play(.failure)
                 }
             }
         case .paste:
             if !isReviewingText {
                 if let message = AppFilterManager.userListContentError(pastedRules) {
                     importErrorMessage = message
-                    Haptics.play(.failure)
                     return
                 }
                 let metadata = FilterListMetadataParser.parse(from: pastedRules, maxLines: 80)
@@ -2307,7 +1968,6 @@ struct AddFilterListView: View {
                 } else {
                     namesBeforeSave = nil
                     importErrorMessage = filterManager.statusDescription
-                    Haptics.play(.failure)
                 }
             }
         case .file:
@@ -2331,7 +1991,6 @@ struct AddFilterListView: View {
                 } else {
                     namesBeforeSave = nil
                     importErrorMessage = filterManager.statusDescription
-                    Haptics.play(.failure)
                 }
             }
         }
@@ -2687,9 +2346,7 @@ struct EditUserListView: View {
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    #if os(macOS)
                     .frame(width: 1000, height: 700)
-                    #endif
             }
         }
         .task {
@@ -2763,52 +2420,11 @@ struct RuleCapacityPopoverView: View {
     }
 
     var body: some View {
-        #if os(macOS)
         capacityContent
             .padding(16)
             .frame(width: 340)
-        #else
-        capacitySheetContent
-            .frame(idealWidth: 560, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .largeSheetPresentationCompat()
-            .fittedFormSheetSizingCompat()
-        #endif
     }
 
-    #if !os(macOS)
-    private var capacityColumn: some View {
-        capacityContent
-            .padding(SheetDesign.contentHorizontalPadding)
-            .frame(maxWidth: 560, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            // The column stays readable in landscape, but the X sits in the
-            // sheet's corner like every other sheet's (cameren, Discord).
-            .overlay(alignment: .topTrailing) {
-                SheetDoneButton { dismiss() }.padding(SheetDesign.contentHorizontalPadding)
-            }
-    }
-
-    /// Keep the scroll indicator beside the content and scroll only when
-    /// the expanded capacity panel cannot fit vertically.
-    @ViewBuilder
-    private var capacitySheetContent: some View {
-        if #available(iOS 16.0, *) {
-            ViewThatFits(in: .vertical) {
-                capacityColumn
-                capacityScrollView
-            }
-        } else {
-            capacityScrollView
-        }
-    }
-
-    private var capacityScrollView: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            capacityColumn
-        }
-        .scrollBounceBasedOnSizeCompat()
-    }
-    #endif
 
     private var capacityContent: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -2817,12 +2433,7 @@ struct RuleCapacityPopoverView: View {
                     .font(.headline)
                     .foregroundStyle(Color.accentColor)
                 Spacer()
-                #if os(macOS)
                 SheetDoneButton { dismiss() }
-                #else
-                // Keeps the row as tall as the X drawn over the sheet's corner.
-                SheetDoneButton { dismiss() }.hidden()
-                #endif
             }
 
             safariContentBlockersSection

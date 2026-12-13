@@ -1,11 +1,7 @@
 import Foundation
 import SafariServices
 import wBlockCoreService
-#if os(macOS)
 import AppKit
-#elseif os(iOS)
-import UIKit
-#endif
 
 enum SafariExtensionSetupSupport {
     struct ContentBlockerSlotState: Identifiable, Sendable {
@@ -31,13 +27,8 @@ enum SafariExtensionSetupSupport {
         }
     }
 
-    #if os(macOS)
     static let scriptsExtensionIdentifier = "skula.wBlock.wBlock-Scripts"
     static let currentPlatform: Platform = .macOS
-    #elseif os(iOS)
-    static let scriptsExtensionIdentifier = "skula.wBlock.wBlock-Scripts--iOS-"
-    static let currentPlatform: Platform = .iOS
-    #endif
 
     // Safari lazily creates a shared XPC connection. Concurrent first queries
     // from onboarding can race its initialization and abort in xpc_connection_resume.
@@ -70,11 +61,7 @@ enum SafariExtensionSetupSupport {
     // Some simulator runtimes include SafariServices but cannot launch its
     // ContentBlockerLoader. A confirmed off switch is not a loader failure.
     static func simulatorLoaderUnavailable(_ states: [ContentBlockerSlotState]) -> Bool {
-        #if targetEnvironment(simulator)
-        !states.isEmpty && states.allSatisfy { $0.rawIsEnabled == nil }
-        #else
         false
-        #endif
     }
 
     static func allContentBlockersEnabled(forPlatform platform: Platform = currentPlatform) async -> Bool {
@@ -85,7 +72,6 @@ enum SafariExtensionSetupSupport {
 
     @MainActor
     static func openScriptsExtensionSettings() {
-        #if os(macOS)
         SFSafariApplication.showPreferencesForExtension(
             withIdentifier: scriptsExtensionIdentifier
         ) { error in
@@ -96,25 +82,10 @@ enum SafariExtensionSetupSupport {
                 }
             }
         }
-        #elseif os(iOS)
-        if #available(iOS 26.2, *) {
-            SFSafariSettings.openExtensionsSettings(
-                forIdentifiers: [scriptsExtensionIdentifier]
-            ) { _ in }
-            return
-        }
-
-        if let url = URL(string: "App-prefs:SAFARI&path=EXTENSIONS") {
-            UIApplication.shared.open(url)
-        } else if let url = URL(string: "App-prefs:") {
-            UIApplication.shared.open(url)
-        }
-        #endif
     }
 
     @MainActor
     static func scriptsExtensionEnabledState() async -> Bool? {
-        #if os(macOS)
         return await withCheckedContinuation { continuation in
             SFSafariExtensionManager.getStateOfSafariExtension(
                 withIdentifier: scriptsExtensionIdentifier
@@ -126,19 +97,5 @@ enum SafariExtensionSetupSupport {
                 continuation.resume(returning: state?.isEnabled)
             }
         }
-        #elseif os(iOS)
-        guard #available(iOS 26.2, *) else { return nil }
-        return await withCheckedContinuation { continuation in
-            SFSafariExtensionManager.getStateOfExtension(
-                withIdentifier: scriptsExtensionIdentifier
-            ) { state, error in
-                guard error == nil else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                continuation.resume(returning: state?.isEnabled)
-            }
-        }
-        #endif
     }
 }

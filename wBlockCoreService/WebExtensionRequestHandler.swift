@@ -8,9 +8,7 @@
 import Foundation
 import Network
 internal import WBEngine
-#if os(macOS)
 import AppKit
-#endif
 import SafariServices
 import os.log
 
@@ -651,11 +649,7 @@ public enum WebExtensionRequestHandler {
     }
 
     private static var currentPlatform: Platform {
-        #if os(macOS)
         return .macOS
-        #else
-        return .iOS
-        #endif
     }
 
     private enum SiteDisableMode {
@@ -866,13 +860,9 @@ public enum WebExtensionRequestHandler {
 
     private static func blockingPausedStatePayload() -> [String: Any] {
         let components = BlockingPauseStore.pausedComponents()
-        #if os(macOS)
         let resumeAvailable = NSRunningApplication.runningApplications(
             withBundleIdentifier: "skula.wBlock"
         ).contains { !$0.isTerminated }
-        #else
-        let resumeAvailable = false
-        #endif
         let needsAppUpgrade = !SharedAutoUpdateManager.appHasAppliedCurrentVersion()
             && !ContentBlockerService.hasPublishedFilterEngine(groupIdentifier: GroupIdentifier.shared.value)
         return [
@@ -961,7 +951,6 @@ public enum WebExtensionRequestHandler {
     }
 
     private static func handleOpenApp(message: [String: Any?], context: NSExtensionContext) {
-        #if os(macOS)
         let destination = (message["destination"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if destination == "subscribe" {
             guard let rawLocation = message["location"] as? String,
@@ -990,9 +979,6 @@ public enum WebExtensionRequestHandler {
         let targetURL = components.url ?? URL(string: "wblockapp://open")!
         let opened = NSWorkspace.shared.open(targetURL)
         reply(context, ["ok": opened, "error": opened ? nil : "Could not open wBlock."])
-        #else
-        reply(context, ["ok": false, "error": "Opening wBlock from the popup is unavailable on this platform."])
-        #endif
     }
 
     private static func siteFilterListsPayload(for normalizedHost: String, from allLists: [FilterList]) -> [String: Any] {
@@ -1192,7 +1178,6 @@ public enum WebExtensionRequestHandler {
         reply(context, ["ok": ok])
     }
 
-    #if os(macOS)
     /// Launches the containing app as a headless helper: no Dock icon, no
     /// window, no activation. The app runs the queued rebuild and quits
     /// itself (#528). Falls back to a plain URL open if the launch API stalls.
@@ -1228,10 +1213,8 @@ public enum WebExtensionRequestHandler {
         }
         return opened ?? NSWorkspace.shared.open(URL(string: "wblockapp://update-filters")!)
     }
-    #endif
 
     private static func handleStartFilterUpdate(context: NSExtensionContext) {
-        #if os(macOS)
         guard SharedAutoUpdateManager.appHasAppliedCurrentVersion() else {
             reply(context, [
                 "ok": true,
@@ -1292,14 +1275,6 @@ public enum WebExtensionRequestHandler {
                 ])
             }
         }
-        #else
-        reply(context, [
-            "ok": false,
-            "accepted": false,
-            "state": FilterUpdatePopupStatus.State.failed.rawValue,
-            "error": "Background filter updates are unavailable on this platform."
-        ])
-        #endif
     }
 
     /// Opportunistic userscript refresh while Safari is in use (#611). Filters
@@ -1352,7 +1327,6 @@ public enum WebExtensionRequestHandler {
                 payload["staged"] = updated
                 payload["checked"] = checked
                 payload["errors"] = hadErrors
-                #if os(macOS)
                 // With the agent off nothing else would rebuild until the user
                 // opens the app, so finish the job with a headless launch.
                 if updated > 0, await HeadlessLaunch.shouldAutoRebuildAfterStaging() {
@@ -1362,7 +1336,6 @@ public enum WebExtensionRequestHandler {
                         HeadlessLaunch.recordAutoRebuildLaunchOutcome(.launchFailed)
                     }
                 }
-                #endif
             case let .noUpdates(checked, hadErrors):
                 payload["staged"] = 0
                 payload["checked"] = checked

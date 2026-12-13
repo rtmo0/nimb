@@ -35,9 +35,7 @@ struct SitePageToolbar<Trailing: View>: ViewModifier {
     @Binding var searchText: String
     private let hasTrailing: Bool
     @ViewBuilder let trailing: () -> Trailing
-    #if os(macOS)
     @State private var showSearch = false
-    #endif
 
     init(
         canUndo: Bool,
@@ -58,35 +56,6 @@ struct SitePageToolbar<Trailing: View>: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        #if os(iOS)
-        if #available(iOS 26.0, *) {
-            content
-                .toolbar {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        UndoRedoButtons(canUndo: canUndo, canRedo: canRedo, undo: undo, redo: redo)
-                    }
-                    if hasTrailing {
-                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                        ToolbarItem(placement: .topBarTrailing) {
-                            trailing()
-                        }
-                    }
-                }
-                .searchable(text: $searchText, prompt: "Search")
-                .searchKeepsBarCompat()
-        } else {
-            // No branching inside ToolbarContentBuilder for iOS 15 compatibility.
-            content
-                .toolbar {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        UndoRedoButtons(canUndo: canUndo, canRedo: canRedo, undo: undo, redo: redo)
-                        trailing()
-                    }
-                }
-                .searchable(text: $searchText, prompt: "Search")
-                .searchKeepsBarCompat()
-        }
-        #else
         if #available(macOS 26.0, *) {
             content
                 .toolbar {
@@ -109,7 +78,6 @@ struct SitePageToolbar<Trailing: View>: ViewModifier {
                 })
                 .toolbarSearch(text: $searchText, focusRequest: $showSearch, prompt: "Search")
         }
-        #endif
     }
 }
 

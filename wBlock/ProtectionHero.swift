@@ -107,7 +107,6 @@ struct ExtensionStatusRing: View {
             }
         }
         .onChangeCompat(of: weldCelebrationCount) { _, _ in
-            Haptics.play(.success)
         }
         .accessibilityHidden(true)
     }
@@ -348,9 +347,6 @@ struct SafariHealthBottomAccessory: View {
     let status: SafariHealthStatus
     let onTap: () -> Void
     let onAction: (SafariHealthStatus.Action) -> Void
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    #endif
 
     var body: some View {
         HStack(spacing: 10) {
@@ -390,11 +386,7 @@ struct SafariHealthBottomAccessory: View {
             }
         }()
 
-        #if os(iOS)
-        let title = horizontalSizeClass == .compact ? compactTitle : fullTitle
-        #else
         let title = fullTitle
-        #endif
         accessoryButton(title: title, action: action)
     }
 

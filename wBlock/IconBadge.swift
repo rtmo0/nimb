@@ -78,11 +78,7 @@ struct IconBadge: View {
     @State private var failedRetractOpacity: Double = 0
 
     static var defaultSize: CGFloat {
-        #if os(iOS)
-        return 30
-        #else
         return 26
-        #endif
     }
 
     private var cornerRadius: CGFloat { size * 0.25 }

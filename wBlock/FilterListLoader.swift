@@ -6,9 +6,6 @@
 //
 
 import Foundation
-#if os(iOS)
-import UIKit
-#endif
 import wBlockCoreService
 
 class FilterListLoader {
@@ -21,11 +18,7 @@ class FilterListLoader {
     static let recommendedFilterNames: Set<String> = isPhone ? baseRecommendedFilterNames.union([mobileAdsFilterName]) : baseRecommendedFilterNames
     static let mobileAdsFilterName = "AdGuard Mobile Filter"
     static var isPhone: Bool {
-        #if os(iOS)
-        UIDevice.current.userInterfaceIdiom == .phone
-        #else
         false
-        #endif
     }
     private static let baseRecommendedFilterNames: Set<String> = [
         "uBlock filters – Ads",
@@ -267,11 +260,7 @@ class FilterListLoader {
     /// Filter is iOS-only). iCloud Sync preserves their remote state from the
     /// last sync base without importing them into this platform's list.
     static let otherPlatformBuiltInURLs: Set<String> = {
-        #if os(iOS)
-        []
-        #else
         [adGuardUBlockURL(11).absoluteString]
-        #endif
     }()
 
     /// Canonical source for an AdGuard-authored filter (#1226).
@@ -791,14 +780,6 @@ class FilterListLoader {
                 url: Self.adGuardUBlockURL(2), category: FilterListCategory.ads,
                 description: "Blocks ads on English-language websites, from the AdGuard project. Works alongside EasyList."),
         ]
-        #if os(iOS)
-        filterLists.append(
-            FilterList(
-                id: UUID(), name: "AdGuard Mobile Filter",
-                url: Self.adGuardUBlockURL(11), category: FilterListCategory.ads,
-                description: "Blocks ads from mobile ad networks, from the AdGuard project. Recommended for iPhone.")
-        )
-        #endif
         filterLists.append(contentsOf: [
             FilterList(
                 id: UUID(), name: "AdGuard Experimental Filter",

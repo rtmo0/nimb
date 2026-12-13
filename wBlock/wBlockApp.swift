@@ -18,11 +18,7 @@ enum WBlockLaunchSetup {
 
 @main
 struct wBlockApp: App {
-    #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    #elseif os(iOS)
-    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    #endif
 
     @StateObject private var filterManager = AppFilterManager()
 
@@ -30,9 +26,7 @@ struct wBlockApp: App {
     @State private var hasStartedLaunchSetup = false
     @State private var hasCompletedLaunchSetup = false
 
-    #if os(macOS)
     @State private var showingRestartConfirmation = false
-    #endif
 
     private func startLaunchSetupIfNeeded() {
         guard !hasStartedLaunchSetup else { return }
@@ -42,7 +36,7 @@ struct wBlockApp: App {
             await WBlockLaunchSetup.run()
             // Wait for AppFilterManager's launch migrations (retired list cleanup,
             // custom copy folding, and handover recording) before seeding AppMode
-            // or starting CloudSync so neither sees pre-migration 3.2.3 state.
+            // so it does not see pre-migration 3.2.3 state.
             await filterManager.waitUntilReady()
             await MainActor.run {
                 AppMode.seedIfNeeded(
@@ -53,21 +47,10 @@ struct wBlockApp: App {
                     )
                 )
                 hasCompletedLaunchSetup = true
-                CloudSyncManager.shared.activateAfterLaunchSetup()
             }
         }
     }
 
-    #if os(iOS)
-    @State private var pendingFilterUpdateRequest = false
-
-    private func runPendingFilterUpdate() {
-        guard pendingFilterUpdateRequest, hasCompletedLaunchSetup,
-              !filterManager.isLoading, !filterManager.showingApplyProgressSheet else { return }
-        pendingFilterUpdateRequest = false
-        Task { await filterManager.checkForUpdates(scope: .filters, presentation: .blocking) }
-    }
-    #endif
 
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @AppStorage(AppMode.storageKey) private var appMode: AppMode = .basic
@@ -76,16 +59,12 @@ struct wBlockApp: App {
         WindowGroup {
             ContentView(filterManager: filterManager)
                 .modifier(AppAppearanceModifier(appearance: appearance))
-                .modifier(HapticHostModifier())
                 .onAppear {
-                    #if os(macOS)
                     if HeadlessLaunch.isHeadlessProcess {
                         for window in NSApp.windows { window.orderOut(nil) }
                         return
                     }
-                    #endif
                     appDelegate.filterManager = filterManager
-                    CloudSyncManager.shared.attach(filterManager: filterManager)
                     if appDelegate.hasPendingApplyNotification {
                         appDelegate.hasPendingApplyNotification = false
                         NotificationCenter.default.post(name: .applyWBlockChangesNotification, object: nil)
@@ -100,17 +79,7 @@ struct wBlockApp: App {
                     }
                     guard hasCompletedLaunchSetup else { return }
                     Task { await filterManager.refreshRuleCountsOnForeground() }
-                    Task { await CloudSyncManager.shared.syncNow(trigger: "AppActive") }
                 }
-                #if os(iOS)
-                .onOpenURL { url in
-                    handleIncomingURL(url)
-                }
-                .onChangeCompat(of: hasCompletedLaunchSetup) { _, _ in runPendingFilterUpdate() }
-                .onChangeCompat(of: filterManager.isLoading) { _, _ in runPendingFilterUpdate() }
-                .onChangeCompat(of: filterManager.showingApplyProgressSheet) { _, _ in runPendingFilterUpdate() }
-                #endif
-                #if os(macOS)
                 .onOpenURL { url in
                     handleIncomingURL(url)
                 }
@@ -128,11 +97,8 @@ struct wBlockApp: App {
                 } message: {
                     Text("This will remove all filters, userscripts, and preferences, then relaunch the onboarding flow.")
                 }
-                #endif
         }
-        #if os(macOS)
         .handlesExternalEvents(matching: Set(["open", "site-overrides", "subscribe", "abp:", "ubo:"]))
-        #endif
         // The macOS and iPadOS menu bars, and hardware-keyboard shortcuts.
         .commands {
             // The Settings tab is wBlock's settings window; ⌘, goes there
@@ -141,13 +107,11 @@ struct wBlockApp: App {
                 Button("Settings…") { post(.wBlockSelectTabRequest, 2) }
                     .keyboardShortcut(",", modifiers: .command)
             }
-            #if os(macOS)
             CommandGroup(after: .appInfo) {
                 Button("Restart Onboarding") {
                     showingRestartConfirmation = true
                 }
             }
-            #endif
             // ⌘N used to open a second copy of the main window, which looked
             // like nothing happened. Repurpose it for the Add sheets.
             CommandGroup(replacing: .newItem) {
@@ -190,12 +154,10 @@ struct wBlockApp: App {
                     .disabled(appMode == .basic)
                 Button("Logs") { post(.wBlockShowLogsRequest) }
                     .keyboardShortcut("l", modifiers: [.command, .option])
-                #if os(macOS)
                 Button(filterManager.isBlockingPaused ? "Resume Blocking" : "Pause Blocking") {
                     Task { await filterManager.setBlockingPaused(!filterManager.isBlockingPaused) }
                 }
                 .disabled(filterManager.isReloadBusy)
-                #endif
                 Divider()
             }
             CommandGroup(replacing: .help) {
@@ -233,13 +195,6 @@ struct wBlockApp: App {
             return
         }
         guard url.scheme?.lowercased() == "wblockapp" else { return }
-        #if os(iOS)
-        if url.host == "update-filters" {
-            pendingFilterUpdateRequest = true
-            runPendingFilterUpdate()
-            return
-        }
-        #endif
         if url.host == "site-overrides" {
             let host = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "host" })?.value

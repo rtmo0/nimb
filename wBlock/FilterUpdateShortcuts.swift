@@ -1,4 +1,3 @@
-#if canImport(AppIntents) && !os(visionOS)
 import AppIntents
 import Foundation
 import wBlockCoreService
@@ -10,20 +9,12 @@ struct UpdateWBlockFiltersIntent: AppIntent {
     /// iOS cuts an intent off after about 30 seconds, in the background or not, which
     /// stopped full applies between content-blocker reloads. There the shortcut opens
     /// wBlock and hands the apply to the visible app. macOS has no such limit.
-    #if os(iOS)
-    static var openAppWhenRun: Bool { true }
-    #else
     static var openAppWhenRun: Bool { false }
-    #endif
 
     init() {}
 
     @MainActor
     func perform() async throws -> some ProvidesDialog {
-        #if os(iOS)
-        Task { await Self.runUpdate() }
-        return .result(dialog: IntentDialog("wBlock filter update started."))
-        #else
         guard let manager = await Self.runUpdate() else {
             return .result(dialog: IntentDialog("A wBlock filter update is already in progress."))
         }
@@ -31,7 +22,6 @@ struct UpdateWBlockFiltersIntent: AppIntent {
             return .result(dialog: IntentDialog("wBlock filter update completed."))
         }
         return .result(dialog: IntentDialog("wBlock filter update completed with errors."))
-        #endif
     }
 
     /// Returns the manager that ran the update, or nil when another apply was in flight.
@@ -49,13 +39,6 @@ struct UpdateWBlockFiltersIntent: AppIntent {
     /// The app's own manager, so its progress sheet and apply guard see this update.
     @MainActor
     private static func appFilterManager() async -> AppFilterManager? {
-        #if os(iOS)
-        // A cold launch attaches the manager when the first scene appears.
-        for _ in 0..<50 {
-            if let manager = AppDelegate.current?.filterManager { return manager }
-            try? await Task.sleep(nanoseconds: 100_000_000)
-        }
-        #endif
         return AppDelegate.current?.filterManager
     }
 }
@@ -75,4 +58,3 @@ struct WBlockShortcutsProvider: AppShortcutsProvider {
         )
     }
 }
-#endif

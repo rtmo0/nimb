@@ -33,26 +33,11 @@ struct SafariHealthDetailView: View {
     }
 
     var body: some View {
-        #if os(macOS)
         detailContent
             .padding(16)
             .frame(width: 320)
-        #else
-        detailSheetBody
-            .modifier(DetailSheetDetentsModifier())
-        #endif
     }
 
-    #if os(iOS)
-    private var detailSheetBody: some View {
-        ScrollView {
-            detailContent
-                .padding(SheetDesign.contentHorizontalPadding)
-        }
-        .scrollBounceBasedOnSizeCompat()
-        .opaqueSheetBackgroundCompat()
-    }
-    #endif
 
     private var detailContent: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -180,16 +165,3 @@ struct SafariHealthDetailView: View {
     }
 }
 
-#if os(iOS)
-private struct DetailSheetDetentsModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 16.0, *) {
-            content
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.hidden)
-        } else {
-            content
-        }
-    }
-}
-#endif

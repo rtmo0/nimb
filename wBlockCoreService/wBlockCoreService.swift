@@ -115,14 +115,7 @@ private struct StoredTargetSourceRuleProvenance: Codable, Equatable {
     /// AdGuard for iOS uses these loader-memory budgets (SafariConverterLib #56).
     /// macOS Safari has no per-extension JSON byte cap, only the 150,000-rule limit.
     public static let safariContentBlockerJSONSizeLimit: Int = {
-        #if os(iOS)
-        if #available(iOS 17.0, *) {
-            if #unavailable(iOS 17.2) { return 10_000_000 }
-        }
-        return 19_000_000
-        #else
         return 0
-        #endif
     }()
 
     /// Leave exact room for the site exceptions Swift appends after compilation.
@@ -782,11 +775,7 @@ www.youtube.com#%#//scriptlet('trusted-youtube-backoff-recovery')
     }
 
     private static var currentReloadContext: ReloadContext {
-        #if os(iOS)
-        let platform = "iOS"
-        #else
         let platform = "macOS"
-        #endif
         let os = ProcessInfo.processInfo.operatingSystemVersion
         let osVersion = "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
         let identity = sharedReloadIdentity()
@@ -1727,9 +1716,6 @@ www.youtube.com#%#//scriptlet('trusted-youtube-backoff-recovery')
         computeDigest: Bool = false
     ) throws -> (result: ContentBlockerSaveResult, outputIdentity: FileStamp?, outputDigest: String?) {
         os_log(.info, "Saving pre-formatted JSON content blocker rules to %@", targetRulesFilename)
-        #if os(iOS)
-        try validateContentBlockerSize(data.count)
-        #endif
         // Callers that built the array pass its count; parsing a 20 MB array
         // again just to count it was a large share of each compile.
         guard let ruleCount = knownRuleCount ?? ContentBlockerRuleArray.count(data) else {
@@ -2009,12 +1995,6 @@ www.youtube.com#%#//scriptlet('trusted-youtube-backoff-recovery')
         // saved. On iOS the ones over the byte budget report their size, so the
         // apply sheet can name them and suggest lists to turn off.
         if let capacity = plan.capacity {
-            #if os(iOS)
-            let bytes = capacity.slots[targetIndex].bytes
-            if bytes > capacity.bytes {
-                throw ContentBlockerSizeLimitError(byteCount: bytes, limit: safariContentBlockerJSONSizeLimit)
-            }
-            #endif
             throw WBEngine.EngineError(errorDescription: plan.capacityMessage)
         }
         if Task.isCancelled || isCancelled?() == true { throw CancellationError() }
@@ -2076,9 +2056,6 @@ www.youtube.com#%#//scriptlet('trusted-youtube-backoff-recovery')
             )
         let outputChanged: Bool
         if finalized.truncatedRuleCount == 0 {
-            #if os(iOS)
-            try validateContentBlockerSize(finalized.json.count)
-            #endif
             if Task.isCancelled || isCancelled?() == true { throw CancellationError() }
             // Write base.json BEFORE rules.json so rules.json clones directly from the
             // freshly written base.json in O(1) using knownSharedPrefix (no 19 MB mmap+memcmp).
@@ -2485,12 +2462,7 @@ www.youtube.com#%#//scriptlet('trusted-youtube-backoff-recovery')
             let carveOuts = memoizedRedirectCarveOuts(containerURL: containerURL)
             let planExtras = engineExtrasObjects(ownRules: "", carveOuts: carveOuts)
             let planExtrasJSON = try serializedEngineExtras(ownRules: "", carveOuts: carveOuts)
-            #if os(iOS)
-            let packOutputsMaxBytes = ProcessInfo.processInfo.physicalMemory <= 4 * 1024 * 1024 * 1024
-                ? 24 * 1024 * 1024 : 100 * 1024 * 1024
-            #else
             let packOutputsMaxBytes = 100 * 1024 * 1024
-            #endif
             let request: [String: Any] = ["safari": [safari.major, safari.minor], "lists": lists, "targets": targets,
                 "extras": planExtras, "cache_pack_outputs_max_bytes": packOutputsMaxBytes,
                 "limits": ["rules": followsPlan ? limits.rules : 0, "bytes": limits.bytes],
@@ -2797,11 +2769,7 @@ www.youtube.com#%#//scriptlet('trusted-youtube-backoff-recovery')
                 ) else { continue }
                 let bytes = sizes.map(\.bytes).max() ?? 0
                 let rules = sizes.map(\.rules).max() ?? 0
-                #if os(iOS)
-                let fitsBytes = bytes <= safariContentBlockerJSONSizeLimit
-                #else
                 let fitsBytes = true
-                #endif
                 onPreview(ListRemovalPreview(
                     filterID: candidate.id, name: candidate.name, largestBytes: bytes, largestRules: rules,
                     fits: fitsBytes && rules <= safariContentBlockerRuleLimit

@@ -1,8 +1,4 @@
-#if canImport(AppKit)
 import AppKit
-#elseif canImport(UIKit)
-import UIKit
-#endif
 import Foundation
 import ObjectiveC
 import SafariServices
@@ -295,12 +291,8 @@ struct CatalogAndAppPresentationSuite {
         loader.migrateBuiltInFilterFilesIfNeeded(stevo); expect(fm.fileExists(atPath: sNew.path) && fm.fileExists(atPath: sBase.path), "new content kept")
 
         // AdGuard -> uBO handovers & regional consolidations (#1079)
-        #if os(iOS)
-        let uBOOffered: Set<String> = ["AdGuard Base Filter", "AdGuard Mobile Filter", "AdGuard URL Tracking Protection Filter", "AdGuard Cookie Notices", "AdGuard Popups", "AdGuard Other Annoyances", "AdGuard Mobile App Banners", "AdGuard Widgets"]
-        #else
         let uBOOffered: Set<String> = ["AdGuard Base Filter", "AdGuard URL Tracking Protection Filter", "AdGuard Cookie Notices", "AdGuard Popups", "AdGuard Other Annoyances", "AdGuard Mobile App Banners", "AdGuard Widgets"]
         expect(byName["AdGuard Mobile Filter"] == nil, "no Mobile Filter on macOS")
-        #endif
         for (ag, reps) in FilterListLoader.listReplacements {
             expect((byName[ag] != nil) == uBOOffered.contains(ag) && byName[ag]?.isSelected != true && Set(reps).isSubset(of: Set(byName.keys)), "handover table \(ag)")
         }
@@ -412,11 +404,7 @@ struct CatalogAndAppPresentationSuite {
             expect(FilterListURLMirror.fallbackURLs(for: byName[name]!.url).contains { $0.host == "cdn.jsdelivr.net" }, "jsDelivr \(name)")
         }
 
-        #if os(iOS)
-        let catAgIDs = [2, 4, 5, 6, 7, 8, 9, 11, 13, 16, 17, 18, 19, 20, 21, 22, 26, 27, 224], repAgIDs = [1, 23]
-        #else
         let catAgIDs = [2, 4, 5, 6, 7, 8, 9, 13, 16, 17, 18, 19, 20, 21, 22, 26, 27, 224], repAgIDs = [1, 11, 23]
-        #endif
         for id in catAgIDs { expect(FilterListLoader.migratedURL(for: "\(registry)/extension/safari/filters/\(id)_optimized.txt").map(catalogURLs.contains) == true, "Ag \(id)") }
         for id in repAgIDs { expect(FilterListLoader.migratedURL(for: "\(registry)/extension/safari/filters/\(id)_optimized.txt")?.path.contains("/extension/chromium/filters/") == true, "repAg \(id)") }
         let trackSaf = "\(registry)/extension/safari/filters/3_optimized.txt"
@@ -443,13 +431,11 @@ struct CatalogAndAppPresentationSuite {
         expect(FilterListLoader.migratedURL(for: "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_11_Mobile/filter.txt") == mobURL
                && FilterListLoader.migratedURL(for: "\(registry)/extension/safari/filters/%34_optimized.txt/#copy") == byName["AdGuard Social Media Filter"]?.url
                && FilterListLoader.migratedURL(for: "https://raw.githubusercontent.com/./AdguardTeam/FiltersRegistry/master/platforms/extension/safari/filters/4_optimized.txt") == byName["AdGuard Social Media Filter"]?.url, "URL variants")
-        #if !os(iOS)
         let macOff = FilterList(name: "AdGuard Mobile Filter", url: mobURL, category: .ads, isSelected: false)
         let macOn = FilterList(name: "AdGuard Mobile Filter", url: mobURL, category: .ads, isSelected: true)
         expect(FilterListLoader.handingOverReplacedAdGuardLists(defaults + [macOff], pending: [], catalogURLs: catalogURLs, hasContent: { _ in false }).removed.map(\.id) == [macOff.id]
                && FilterListLoader.adGuardHandoverCandidates(defaults + [macOn], pending: [], catalogURLs: catalogURLs).map(\.id) == [macOn.id]
                && FilterListLoader.handingOverReplacedAdGuardLists(defaults + [macOn], pending: [], catalogURLs: catalogURLs, hasContent: { _ in true }).handedOver.map(\.id) == [macOn.id], "macOS drops AdGuard Mobile")
-        #endif
 
         // Retired & purged lists (#1088)
         for (u, n) in [("\(registry)/extension/safari/filters/207_optimized.txt", "Adblock Warning Removal List"), ("https://filters.adtidy.org/extension/ublock/filters/25.txt", "AdGuard Mail Tracking Protection Filter"), ("\(registry)/extension/safari/filters/25_optimized.txt", "AdGuard Mail Tracking Protection Filter")] {

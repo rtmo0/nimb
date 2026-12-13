@@ -24,9 +24,6 @@ struct FilterInfoView: View {
     @State private var showingRules = false
     @State private var cachedMetadata = ContentInfoMetadata()
     @State private var cachedByteCount: Int?
-    #if os(iOS)
-    @State private var isExpanded = false
-    #endif
 
     init(
         filter: FilterList,
@@ -48,14 +45,7 @@ struct FilterInfoView: View {
     }
 
     private var showsAllDetails: Bool {
-        #if os(iOS)
-        if #available(iOS 16.0, *) {
-            return isExpanded
-        }
         return true
-        #else
-        return true
-        #endif
     }
 
     private var isDownloaded: Bool { filterManager.loader.filterFileExists(liveFilter) }
@@ -122,16 +112,8 @@ struct FilterInfoView: View {
                     infoContent
                 }
             }
-            #if os(macOS)
             .frame(width: 460)
-            #endif
         }
-        #if os(iOS)
-        .expandableInfoSheetPresentationCompat(
-            isExpanded: $isExpanded,
-            allowsCompactScroll: selectedTab != .info
-        )
-        #endif
         .onChangeCompat(of: initialTab) { _, tab in
             selectedTab = switch tab {
             case .sites: .sites
@@ -247,14 +229,6 @@ struct FilterInfoView: View {
                 actionList
                     .transition(.opacity)
             } else {
-                #if os(iOS)
-                InfoSheetExpandButton {
-                    withMotion(.layout) {
-                        isExpanded = true
-                    }
-                }
-                .transition(.asymmetric(insertion: .opacity, removal: .identity))
-                #endif
             }
         }
         .motion(.layout, value: showsAllDetails)
@@ -301,11 +275,9 @@ struct FilterRulesView: View {
     @State private var shownKinds: Set<FilterRuleKind> = Set(FilterRuleKind.allCases)
     @State private var isShowingFilteredSubset = false
     @State private var rebuildTask: Task<Void, Never>?
-    #if os(macOS)
     @State private var showingKinds = false
     @State private var kindsOnScreen = false
     @State private var closesAfterKinds = false
-    #endif
     @Environment(\.dismiss) private var dismiss
 
     private static let highlightedKinds: [FilterRuleKind] = [.network, .elementHiding, .advanced, .removeParam, .unsupported, .duplicate]
@@ -340,12 +312,7 @@ struct FilterRulesView: View {
                 )
             }
         }
-        #if os(macOS)
         .frame(width: 1000, height: 700)
-        #else
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sourceSheetPresentationCompat()
-        #endif
         .task {
             // File reads stay off the main actor; the list lookup needs filterManager, so it runs here first.
             let filter = filter
@@ -390,13 +357,11 @@ struct FilterRulesView: View {
     /// on the close button already dismisses a transient popover, so this
     /// waits on the popover leaving the screen, not on showingKinds.
     private func close() {
-        #if os(macOS)
         if kindsOnScreen {
             closesAfterKinds = true
             showingKinds = false
             return
         }
-        #endif
         dismiss()
     }
 
@@ -415,7 +380,6 @@ struct FilterRulesView: View {
     /// layout hung rotation while Find had the keyboard up (#1036).
     private func filterMenu(_ analysis: FilterRuleAnalysis) -> some View {
         Group {
-            #if os(macOS)
             // AppKit closes a menu on every click and SwiftUI can't keep it
             // open, so the Mac lists the kinds in a popover that stays until
             // dismissed, as the iOS menu does (#1100).
@@ -431,11 +395,6 @@ struct FilterRulesView: View {
                             if closesAfterKinds { dismiss() }
                         }
                 }
-            #else
-            Menu { filterMenuItems(analysis) } label: { filterMenuLabel }
-                .menuIndicator(.visible)
-                .menuStaysOpenCompat()
-            #endif
         }
         .modifier(SourceMenuCapsule(isActive: shownKinds.count != FilterRuleKind.allCases.count))
         .fixedSize()
@@ -553,7 +512,6 @@ struct FilterRulesView: View {
     /// A symbol baked in a color. Menus draw symbol images as one-color
     /// templates, so a plain tinted symbol lost its color there.
     private static func menuIcon(_ name: String, color: Color) -> Image {
-        #if os(macOS)
         // One palette color painted the check the color of its circle, so the
         // menu showed dots; a white check draws a checkmark as iOS does (#1099).
         let tint = NSColor(color)
@@ -562,11 +520,6 @@ struct FilterRulesView: View {
             .withSymbolConfiguration(configuration) else { return Image(systemName: name) }
         image.isTemplate = false
         return Image(nsImage: image)
-        #else
-        guard let image = UIImage(systemName: name)?
-            .withTintColor(UIColor(color), renderingMode: .alwaysOriginal) else { return Image(systemName: name) }
-        return Image(uiImage: image)
-        #endif
     }
 
     static func color(for kind: FilterRuleKind) -> Color {
@@ -585,7 +538,6 @@ struct FilterRulesView: View {
 
 }
 
-#if os(macOS)
 /// A row in the View popover, highlighted under the pointer like a menu item.
 private struct PopoverRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -610,4 +562,3 @@ private struct PopoverRowStyle: ButtonStyle {
         }
     }
 }
-#endif

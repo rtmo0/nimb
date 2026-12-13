@@ -330,9 +330,6 @@ public enum UpgradeStateStore {
         }
     }
 }
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// A blocker came out over Safari's size or rule limit.
 public struct ContentBlockerLimitError: LocalizedError, Sendable {
@@ -832,29 +829,6 @@ public actor SharedAutoUpdateManager {
         force: Bool = false,
         policy: AutoUpdateExecutionPolicy
     ) async -> AutoUpdateRunOutcome {
-        #if os(iOS)
-        // iOS kills any app that suspends while holding
-        // a file lock in a shared container (0xDEAD10CC), so in the app
-        // process every run is shielded by an expiring-activity assertion
-        // that defers suspension and cancels the run when suspension becomes
-        // imminent; the cancellation unwind releases the locks first.
-        // Extensions never start runs (safe mode) and macOS apps do not get
-        // suspended, so those paths run unshielded.
-        if !Self.isAppExtensionProcess {
-            let runTask = Task {
-                await self.runIfNeeded(trigger: trigger, force: force, policy: policy)
-            }
-            let shield = SuspensionShield(reason: "wBlock auto-update: \(trigger)") {
-                runTask.cancel()
-            }
-            defer { shield.release() }
-            return await withTaskCancellationHandler {
-                await runTask.value
-            } onCancel: {
-                runTask.cancel()
-            }
-        }
-        #endif
         return await runIfNeeded(trigger: trigger, force: force, policy: policy)
     }
 
@@ -887,18 +861,6 @@ public actor SharedAutoUpdateManager {
         // On iOS only the main app runs full updates, so `runInProgress` is authoritative there;
         // extensions and macOS also treat a persisted flag older than `staleRunInterval` as dead.
         let isRunning: Bool
-        #if os(iOS)
-        if !Self.isAppExtensionProcess {
-            isRunning = runInProgress
-        } else {
-            isRunning = Self.isPersistedRunActive(
-                persistedIsRunning: settings.isRunning,
-                runningSince: settings.runningSinceTime,
-                lastCheck: lastCheckTimeInt64,
-                now: nowTimestamp
-            )
-        }
-        #else
         if runInProgress {
             isRunning = true
         } else {
@@ -909,7 +871,6 @@ public actor SharedAutoUpdateManager {
                 now: nowTimestamp
             )
         }
-        #endif
 
         // Get last successful update timestamp (when filters actually changed)
         let lastSuccessfulInt64 = settings.lastSuccessfulTime
@@ -1083,14 +1044,12 @@ public actor SharedAutoUpdateManager {
             appendSkipTelemetry(trigger: trigger, reason: "awaiting_app_upgrade")
             return .skipped(reason: "awaiting_app_upgrade")
         }
-        #if os(macOS)
         // Helpers cannot reload Safari; while the app runs, its own schedule
         // applies updates end to end (#879).
         if isExternalHelperTrigger(trigger) && !force && HeadlessLaunch.isContainingAppRunning() {
             appendSkipTelemetry(trigger: trigger, reason: "app_running")
             return .skipped(reason: "app_running")
         }
-        #endif
 
         if Self.isAppExtensionProcess {
             if !hasLoggedExtensionSafeModeNotice {
@@ -1129,7 +1088,6 @@ public actor SharedAutoUpdateManager {
         // the run there; a flock held on the app group for the whole run is the
         // lock iOS kills the app over (0xDEAD10CC) when it suspends mid-run and
         // the unwind cannot finish in time.
-        #if !os(iOS)
         guard let lease = SharedAutoUpdateLease.acquire(
             groupIdentifier: GroupIdentifier.shared.value
         ) else {
@@ -1139,7 +1097,6 @@ public actor SharedAutoUpdateManager {
         }
         // Keep the descriptor alive across every early return as well as a started run.
         defer { withExtendedLifetime(lease) {} }
-        #endif
         if settings.isRunning {
             await clearPersistedRunningFlag(
                 clearedMessage: "Cleared previous auto-update marker after acquiring kernel lease",
@@ -1714,26 +1671,6 @@ public actor SharedAutoUpdateManager {
     /// run rebuilds from the staged files even though the servers then
     /// report nothing new. It follows the same interval as the app.
     public func stageFilterDownloadsFromExtension(trigger: String) async -> StagingOutcome {
-        #if os(iOS)
-        let stagingTask = Task { () -> StagingOutcome in
-            do {
-                return try await stageFilterDownloadsFromExtensionImpl(trigger: trigger)
-            } catch is CancellationError {
-                return .skipped(reason: "cancelled")
-            } catch {
-                return .skipped(reason: "failed")
-            }
-        }
-        let shield = SuspensionShield(reason: "wBlock extension filter staging") {
-            stagingTask.cancel()
-        }
-        defer { shield.release() }
-        return await withTaskCancellationHandler {
-            await stagingTask.value
-        } onCancel: {
-            stagingTask.cancel()
-        }
-        #else
         do {
             return try await stageFilterDownloadsFromExtensionImpl(trigger: trigger)
         } catch is CancellationError {
@@ -1741,7 +1678,6 @@ public actor SharedAutoUpdateManager {
         } catch {
             return .skipped(reason: "failed")
         }
-        #endif
     }
 
     private func stageFilterDownloadsFromExtensionImpl(trigger: String) async throws -> StagingOutcome {
@@ -1763,17 +1699,6 @@ public actor SharedAutoUpdateManager {
         guard !BlockingPauseStore.isPaused(.filters) else { return .skipped(reason: "filters_paused") }
         try Task.checkCancellation()
 
-        #if os(iOS)
-        // The running flag is trusted only while its run is recent. A run the system killed
-        // leaves the flag set, and that would stop staging for good.
-        let isActiveRun = Self.isPersistedRunActive(
-            persistedIsRunning: settings.isRunning,
-            runningSince: settings.runningSinceTime,
-            lastCheck: settings.lastCheckTime,
-            now: Date().timeIntervalSince1970
-        )
-        guard !isActiveRun else { return .skipped(reason: "app_run_in_progress") }
-        #else
         // On macOS the app or its agent may be updating right now; the lease
         // is the cross-process check. Release it at once: RunningBoard also
         // suspends idle Safari extensions on macOS and kills one that holds a
@@ -1783,7 +1708,6 @@ public actor SharedAutoUpdateManager {
         guard SharedAutoUpdateLease.acquire(groupIdentifier: GroupIdentifier.shared.value) != nil else {
             return .skipped(reason: "already_running")
         }
-        #endif
 
         try Task.checkCancellation()
         let now = Date().timeIntervalSince1970
@@ -2268,11 +2192,7 @@ public actor SharedAutoUpdateManager {
 
 
     private var currentPlatform: Platform {
-        #if os(iOS)
-        .iOS
-        #else
         .macOS
-        #endif
     }
 
     private func contentBlockerOutputsNeedRepair() -> Bool {

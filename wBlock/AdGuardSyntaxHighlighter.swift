@@ -5,23 +5,14 @@
 
 import Foundation
 
-#if canImport(AppKit)
 import AppKit
-#elseif canImport(UIKit)
-import UIKit
-#endif
 
 struct AdGuardSyntaxHighlighter {
 
     // MARK: - Platform typealiases
 
-    #if canImport(AppKit)
     typealias PlatformColor = NSColor
     typealias PlatformFont = NSFont
-    #elseif canImport(UIKit)
-    typealias PlatformColor = UIColor
-    typealias PlatformFont = UIFont
-    #endif
 
     // MARK: - Theme
 
@@ -42,7 +33,6 @@ struct AdGuardSyntaxHighlighter {
         private static let amberColor = PlatformColor(red: 0.8, green: 0.6, blue: 0.0, alpha: 1.0)
 
         static var `default`: Theme {
-            #if canImport(AppKit)
             return Theme(
                 comment: NSColor.secondaryLabelColor,
                 sectionHeader: NSColor.secondaryLabelColor,
@@ -56,21 +46,6 @@ struct AdGuardSyntaxHighlighter {
                 regexPattern: NSColor.systemCyan,
                 defaultText: NSColor.labelColor
             )
-            #else
-            return Theme(
-                comment: UIColor.secondaryLabel,
-                sectionHeader: UIColor.secondaryLabel,
-                elementHiding: UIColor.systemPurple,
-                urlBlocking: UIColor.systemBlue,
-                exception: UIColor.systemGreen,
-                modifier: UIColor.systemOrange,
-                extendedCSS: UIColor.systemTeal,
-                scriptlet: UIColor.systemPink,
-                htmlFiltering: amberColor,
-                regexPattern: UIColor.systemCyan,
-                defaultText: UIColor.label
-            )
-            #endif
         }
     }
 
@@ -129,17 +104,8 @@ struct AdGuardSyntaxHighlighter {
     init(theme: Theme = .default, fontSize: CGFloat = 13) {
         self.theme = theme
 
-        #if canImport(AppKit)
         self.baseFont = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         self.italicFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .italicFontMask)
-        #else
-        self.baseFont = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        if let descriptor = baseFont.fontDescriptor.withSymbolicTraits(.traitItalic) {
-            self.italicFont = UIFont(descriptor: descriptor, size: fontSize)
-        } else {
-            self.italicFont = baseFont
-        }
-        #endif
 
         self.defaultAttributes = [
             .foregroundColor: theme.defaultText,

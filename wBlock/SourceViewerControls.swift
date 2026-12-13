@@ -78,38 +78,21 @@ enum SourceControlMetrics {
     /// A glass cluster item's height, which with its 2pt inset matches the
     /// glass close button: 28pt on macOS, 34pt on iOS.
     static var clusterItemHeight: CGFloat {
-        #if os(iOS)
-        30
-        #else
         24
-        #endif
     }
 
     static var size: CGFloat {
-        #if os(iOS)
-        44
-        #else
         24
-        #endif
     }
 
     static var spacing: CGFloat {
-        #if os(iOS)
-        if #available(iOS 26.0, *) { return 12 }
-        return 8
-        #else
         return 12
-        #endif
     }
 
     /// Space between an icon's glyph and the edge of its frame. iOS draws the
     /// close button as a glass circle the size of the frame, so it needs none.
     static var glyphInset: CGFloat {
-        #if os(iOS)
-        0
-        #else
         4
-        #endif
     }
 }
 
@@ -219,10 +202,8 @@ struct SourceMenuCapsule: ViewModifier {
             // and Wrap Lines beside it; a .glass button drew a shorter bubble
             // of a different shape (#1097). The label brings its own chevron.
             content
-                #if os(macOS)
                 .menuStyle(.button)
                 .menuIndicator(.hidden)
-                #endif
                 .buttonStyle(SourceClusterItemStyle(isOn: isActive, fillsBubble: true))
                 .glassEffect(.regular.interactive(), in: Capsule())
         } else {
@@ -232,16 +213,12 @@ struct SourceMenuCapsule: ViewModifier {
 
     @ViewBuilder
     private func fallback(_ content: Content) -> some View {
-        #if os(macOS)
         if #available(macOS 14.0, *) {
             content.menuStyle(.button).buttonStyle(CapsulePressStyle()).foregroundStyle(tint)
         } else {
             content.menuStyle(.borderlessButton).buttonStyle(.plain)
                 .modifier(CapsuleChrome(isPressed: false)).foregroundStyle(tint)
         }
-        #else
-        content.buttonStyle(CapsulePressStyle()).foregroundStyle(tint)
-        #endif
     }
 
     private var tint: Color { isActive ? .accentColor : .primary }

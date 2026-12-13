@@ -26,7 +26,6 @@ struct RecommendedIndicator: View {
 
     var body: some View {
         Button {
-            Haptics.play(.tap)
             showingInfo.toggle()
         } label: {
             Image(systemName: "checkmark.circle")
@@ -86,7 +85,6 @@ struct RecommendedInlineTitle: View {
 
         if isRecommended {
             Button {
-                Haptics.play(.tap)
                 showingInfo.toggle()
             } label: {
                 titleText
@@ -159,15 +157,11 @@ struct SelectableRow: View {
     }
 
     var body: some View {
-        #if os(macOS)
         if usesSwitch {
             toggleControl.toggleStyle(MacTrailingSwitchToggleStyle())
         } else {
             toggleControl.toggleStyle(RowCheckboxStyle())
         }
-        #else
-        toggleControl
-        #endif
     }
 }
 
@@ -189,18 +183,12 @@ struct SelectableRowGroup<Data: RandomAccessCollection, Row: View>: View where D
             }
         }
         .background {
-            #if os(macOS)
             RoundedRectangle(cornerRadius: DesignRadius.card, style: .continuous)
                 .fill(Color.groupFill)
-            #else
-            RoundedRectangle(cornerRadius: DesignRadius.card, style: .continuous)
-                .fill(.regularMaterial)
-            #endif
         }
     }
 }
 
-#if os(macOS)
 /// A checkbox centered on its label, toggled by a click anywhere on the row (#1034).
 struct RowCheckboxStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -215,4 +203,3 @@ struct RowCheckboxStyle: ToggleStyle {
         .onTapGesture { configuration.isOn.toggle() }
     }
 }
-#endif

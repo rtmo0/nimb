@@ -1,9 +1,7 @@
 import Foundation
 
-#if os(macOS)
 import AppKit
 import Darwin
-#endif
 
 /// Coordinates the macOS headless launch of the containing app (#528).
 ///
@@ -62,7 +60,6 @@ public enum HeadlessLaunch {
         reason() != nil
     }
 
-    #if os(macOS)
     /// The containing app for an extension bundle at
     /// wBlock.app/Contents/PlugIns/<name>.appex.
     public static func containingAppURL(from bundleURL: URL = Bundle.main.bundleURL) -> URL? {
@@ -234,5 +231,4 @@ public enum HeadlessLaunch {
         NSRunningApplication.runningApplications(withBundleIdentifier: containingAppBundleIdentifier)
             .contains { !$0.isTerminated }
     }
-    #endif
 }
