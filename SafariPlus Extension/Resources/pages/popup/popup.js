@@ -2156,6 +2156,207 @@ async function setupAISection() {
     if (input) input.addEventListener('keydown', (event) => { if (event.key === 'Enter') ask(); });
 }
 
+// MARK: Tabs — find a tab, close duplicates or a site's tabs, sort, save and restore sessions.
+
+const TAB_SESSIONS_KEY = 'safariplusTabSessionsV1';
+const TAB_SESSIONS_LIMIT = 20;
+
+function tabHost(tab) {
+    try { return new URL(tab.url).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
+
+function tabKey(tab) {
+    // The same page with another fragment is the same page.
+    try {
+        const url = new URL(tab.url);
+        url.hash = '';
+        return url.href;
+    } catch {
+        return tab.url || '';
+    }
+}
+
+async function setupTabsSection() {
+    const section = document.getElementById('tabs-section');
+    const status = document.getElementById('tabs-status');
+    if (!section || !status || !browser.tabs?.query || !(await isMacPlatform())) return;
+    section.hidden = false;
+    const search = document.getElementById('tabs-search');
+    const results = document.getElementById('tabs-results');
+    const sessions = document.getElementById('tabs-sessions');
+    const count = document.getElementById('tabs-count');
+    const placeholder = t('popup_tabs_search', undefined, '');
+    if (search && placeholder) search.placeholder = placeholder;
+    const showStatus = (text) => {
+        status.hidden = !text;
+        status.textContent = text || '';
+    };
+    const active = await getActiveTab().catch(() => null);
+    const windowTabs = async () => {
+        const tabs = await browser.tabs.query({ currentWindow: true }).catch(() => []);
+        return tabs.filter((tab) => typeof tab.id === 'number');
+    };
+    const allTabs = async () => (await browser.tabs.query({}).catch(() => [])).filter((tab) => typeof tab.id === 'number');
+    const refreshCount = async () => {
+        const tabs = await windowTabs();
+        if (count) count.textContent = tabs.length ? String(tabs.length) : '';
+    };
+    const closeTabs = async (tabs) => {
+        const ids = tabs.filter((tab) => !tab.pinned).map((tab) => tab.id);
+        if (!ids.length) return 0;
+        await browser.tabs.remove(ids);
+        return ids.length;
+    };
+    const switchTo = async (tab) => {
+        await browser.tabs.update(tab.id, { active: true }).catch(() => {});
+        if (typeof tab.windowId === 'number' && browser.windows?.update) {
+            await browser.windows.update(tab.windowId, { focused: true }).catch(() => {});
+        }
+        window.close();
+    };
+
+    const renderResults = async () => {
+        const query = (search?.value || '').trim().toLowerCase();
+        results.textContent = '';
+        if (!query) {
+            results.hidden = true;
+            return;
+        }
+        const words = query.split(/\s+/);
+        const matches = (await allTabs()).filter((tab) => {
+            const haystack = `${tab.title || ''} ${tab.url || ''}`.toLowerCase();
+            return words.every((word) => haystack.includes(word));
+        }).slice(0, 8);
+        for (const tab of matches) {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'tabs-result';
+            const title = document.createElement('span');
+            title.className = 'tabs-result-title';
+            title.textContent = tab.title || tab.url || '';
+            const host = document.createElement('span');
+            host.className = 'tabs-result-host';
+            host.textContent = tabHost(tab);
+            button.append(title, host);
+            button.addEventListener('click', () => { switchTo(tab); });
+            item.append(button);
+            results.append(item);
+        }
+        if (!matches.length) {
+            const item = document.createElement('li');
+            item.className = 'hint';
+            item.textContent = t('popup_tabs_none', undefined, 'No tabs match.');
+            results.append(item);
+        }
+        results.hidden = false;
+    };
+    search?.addEventListener('input', () => { renderResults(); });
+    search?.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        const first = results.querySelector('button.tabs-result');
+        if (first) first.click();
+    });
+
+    document.getElementById('tabs-duplicates')?.addEventListener('click', async () => {
+        const seen = new Set();
+        const duplicates = [];
+        // The active tab is kept over its copies.
+        const tabs = (await windowTabs()).sort((a, b) => Number(b.id === active?.id) - Number(a.id === active?.id));
+        for (const tab of tabs) {
+            const key = tabKey(tab);
+            if (!key) continue;
+            if (seen.has(key)) duplicates.push(tab); else seen.add(key);
+        }
+        const closed = await closeTabs(duplicates).catch(() => 0);
+        showStatus(closed
+            ? t('popup_tabs_closed', [String(closed)], `Closed ${closed} tabs.`)
+            : t('popup_tabs_no_duplicates', undefined, 'No duplicate tabs.'));
+        refreshCount();
+    });
+
+    document.getElementById('tabs-site')?.addEventListener('click', async () => {
+        const host = active ? tabHost(active) : '';
+        if (!host) return;
+        const closed = await closeTabs((await windowTabs()).filter((tab) => tabHost(tab) === host && tab.id !== active.id)).catch(() => 0);
+        showStatus(closed
+            ? t('popup_tabs_closed', [String(closed)], `Closed ${closed} tabs.`)
+            : t('popup_tabs_no_site', [host], `No other tabs from ${host}.`));
+        refreshCount();
+    });
+
+    document.getElementById('tabs-sort')?.addEventListener('click', async () => {
+        const tabs = await windowTabs();
+        const pinned = tabs.filter((tab) => tab.pinned).length;
+        const sorted = tabs.filter((tab) => !tab.pinned).sort((a, b) =>
+            tabHost(a).localeCompare(tabHost(b)) || a.index - b.index);
+        try {
+            for (let i = 0; i < sorted.length; i += 1) {
+                await browser.tabs.move(sorted[i].id, { index: pinned + i });
+            }
+            showStatus(t('popup_tabs_sorted', undefined, 'Tabs sorted by site.'));
+        } catch (error) {
+            console.error('[Safari+] Sorting tabs failed:', error);
+            showStatus(t('popup_tabs_sort_failed', undefined, 'Safari did not let the tabs move.'));
+        }
+    });
+
+    const loadSessions = async () => {
+        const stored = await browser.storage.local.get(TAB_SESSIONS_KEY).catch(() => ({}));
+        return Array.isArray(stored?.[TAB_SESSIONS_KEY]) ? stored[TAB_SESSIONS_KEY] : [];
+    };
+    const saveSessions = (list) => browser.storage.local.set({ [TAB_SESSIONS_KEY]: list.slice(0, TAB_SESSIONS_LIMIT) });
+    const renderSessions = async () => {
+        const list = await loadSessions();
+        sessions.textContent = '';
+        sessions.hidden = list.length === 0;
+        for (const session of list) {
+            const item = document.createElement('li');
+            item.className = 'tabs-session';
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.className = 'tabs-result';
+            const title = document.createElement('span');
+            title.className = 'tabs-result-title';
+            title.textContent = new Date(session.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+            const detail = document.createElement('span');
+            detail.className = 'tabs-result-host';
+            detail.textContent = t('popup_tabs_session_count', [String(session.urls.length)], `${session.urls.length} tabs`);
+            open.append(title, detail);
+            open.title = t('popup_tabs_restore', undefined, 'Open these tabs');
+            open.addEventListener('click', async () => {
+                if (browser.windows?.create) {
+                    const made = await browser.windows.create({ url: session.urls }).then(() => true, () => false);
+                    if (made) { window.close(); return; }
+                }
+                for (const url of session.urls) await browser.tabs.create({ url, active: false }).catch(() => {});
+                window.close();
+            });
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'icon-button tabs-session-remove';
+            remove.setAttribute('aria-label', t('popup_tabs_delete', undefined, 'Delete'));
+            remove.textContent = '×';
+            remove.addEventListener('click', async () => {
+                await saveSessions((await loadSessions()).filter((entry) => entry.savedAt !== session.savedAt));
+                renderSessions();
+            });
+            item.append(open, remove);
+            sessions.append(item);
+        }
+    };
+    document.getElementById('tabs-save')?.addEventListener('click', async () => {
+        const urls = (await windowTabs()).map((tab) => tab.url).filter((url) => /^https?:/i.test(url || ''));
+        if (!urls.length) return;
+        await saveSessions([{ savedAt: Date.now(), urls }, ...(await loadSessions())]);
+        showStatus(t('popup_tabs_saved', [String(urls.length)], `Saved ${urls.length} tabs.`));
+        renderSessions();
+    });
+
+    refreshCount();
+    renderSessions();
+}
+
 async function setupMediaSection() {
     const section = document.getElementById('media-section');
     const status = document.getElementById('media-status');
@@ -3228,6 +3429,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupListeners();
     setupMediaSection().catch((error) => console.error('[Safari+] Media section failed:', error));
     setupAISection().catch((error) => console.error('[Safari+] AI section failed:', error));
+    setupTabsSection().catch((error) => console.error('[Safari+] Tabs section failed:', error));
     followActiveTab();
     loadPopup();
 });

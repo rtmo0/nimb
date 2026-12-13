@@ -424,5 +424,73 @@
   },
   "popup_ai_failed": {
     "message": "Safari+ could not read this page."
+  },
+  "popup_tabs": {
+    "message": "Tabs"
+  },
+  "popup_tabs_search": {
+    "message": "Find a tab…"
+  },
+  "popup_tabs_duplicates": {
+    "message": "Close Duplicates"
+  },
+  "popup_tabs_site": {
+    "message": "Close This Site"
+  },
+  "popup_tabs_sort": {
+    "message": "Sort by Site"
+  },
+  "popup_tabs_save": {
+    "message": "Save Session"
+  },
+  "popup_tabs_none": {
+    "message": "No tabs match."
+  },
+  "popup_tabs_closed": {
+    "message": "Closed $VALUE$ tabs.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_tabs_no_duplicates": {
+    "message": "No duplicate tabs."
+  },
+  "popup_tabs_no_site": {
+    "message": "No other tabs from $VALUE$.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_tabs_sorted": {
+    "message": "Tabs sorted by site."
+  },
+  "popup_tabs_sort_failed": {
+    "message": "Safari did not let the tabs move."
+  },
+  "popup_tabs_session_count": {
+    "message": "$VALUE$ tabs",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_tabs_restore": {
+    "message": "Open these tabs"
+  },
+  "popup_tabs_delete": {
+    "message": "Delete"
+  },
+  "popup_tabs_saved": {
+    "message": "Saved $VALUE$ tabs.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

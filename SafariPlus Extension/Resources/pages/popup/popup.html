@@ -234,6 +234,26 @@
             <div id="media-status" class="hint" role="status" aria-live="polite" hidden></div>
         </div>
 
+        <details id="tabs-section" class="section tabs-section" hidden>
+            <summary class="label section-label">
+                <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4.5" width="12" height="9" rx="1.5"/><path d="M4.5 4.5V3.2c0-.4.3-.7.7-.7h2.6c.4 0 .7.3.7.7v1.3"/></svg>
+                <span data-i18n="popup_tabs">Tabs</span>
+                <span id="tabs-count" class="tabs-count"></span>
+            </summary>
+            <input id="tabs-search" type="search" data-i18n-placeholder="popup_tabs_search" placeholder="Find a tab…">
+            <ul id="tabs-results" class="tabs-results" hidden></ul>
+            <div class="button-row tabs-actions">
+                <button id="tabs-duplicates" class="btn btn-secondary" type="button" data-i18n="popup_tabs_duplicates">Close Duplicates</button>
+                <button id="tabs-site" class="btn btn-secondary" type="button" data-i18n="popup_tabs_site">Close This Site</button>
+            </div>
+            <div class="button-row tabs-actions">
+                <button id="tabs-sort" class="btn btn-secondary" type="button" data-i18n="popup_tabs_sort">Sort by Site</button>
+                <button id="tabs-save" class="btn btn-secondary" type="button" data-i18n="popup_tabs_save">Save Session</button>
+            </div>
+            <ul id="tabs-sessions" class="tabs-results" hidden></ul>
+            <div id="tabs-status" class="hint" role="status" aria-live="polite" hidden></div>
+        </details>
+
         <div id="youtube-quality" class="section" hidden>
             <div class="label section-label" data-i18n="popup_youtube_quality">YouTube video quality</div>
             <label class="toggle-row"><span data-i18n="popup_youtube_wifi">Wi-Fi or Ethernet</span><select id="youtubeWifi"></select></label>
