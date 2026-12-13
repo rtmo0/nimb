@@ -1,9 +1,0 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <title>Field</title>
-  <g transform="rotate(28 512 512)" fill="none" stroke="#B79BFF" stroke-width="12" stroke-linecap="round">
-    <ellipse cx="402" cy="512" rx="110" ry="190"/>
-    <ellipse cx="622" cy="512" rx="110" ry="190"/>
-    <ellipse cx="342" cy="512" rx="170" ry="280" stroke-opacity="0.55"/>
-    <ellipse cx="682" cy="512" rx="170" ry="280" stroke-opacity="0.55"/>
-  </g>
-</svg>

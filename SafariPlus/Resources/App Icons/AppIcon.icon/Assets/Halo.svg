@@ -1,0 +1,8 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <title>Halo</title>
+  <g fill="none">
+    <circle cx="512" cy="512" r="282" stroke="#F59A3A" stroke-width="34"/>
+    <circle cx="512" cy="512" r="362" stroke="#B9653F" stroke-width="22"/>
+    <circle cx="512" cy="512" r="434" stroke="#6E3F52" stroke-width="14"/>
+  </g>
+</svg>

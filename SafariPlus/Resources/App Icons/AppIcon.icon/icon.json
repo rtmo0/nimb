@@ -1,16 +1,15 @@
 {
   "fill" : {
     "linear-gradient" : [
-      "srgb:0.16471,0.11765,0.40000,1.00000",
-      "srgb:0.01961,0.03137,0.12549,1.00000"
+      "srgb:0.18039,0.11765,0.38431,1.00000",
+      "srgb:0.03137,0.03529,0.14118,1.00000"
     ]
   },
   "groups" : [
     {
       "layers" : [
         { "image-name" : "Plus.svg", "name" : "Plus" },
-        { "image-name" : "Star.svg", "name" : "Star" },
-        { "image-name" : "Beams.svg", "name" : "Beams" }
+        { "image-name" : "Sun.svg", "name" : "Sun" }
       ],
       "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
       "specular" : true,
@@ -18,12 +17,12 @@
     },
     {
       "layers" : [
-        { "image-name" : "Field.svg", "name" : "Field" },
-        { "image-name" : "Pulses.svg", "name" : "Pulses" }
+        { "image-name" : "Glow.svg", "name" : "Glow" },
+        { "image-name" : "Halo.svg", "name" : "Halo" }
       ],
       "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
       "specular" : true,
-      "translucency" : { "enabled" : true, "value" : 0.3 }
+      "translucency" : { "enabled" : false, "value" : 0.3 }
     }
   ],
   "supported-platforms" : {

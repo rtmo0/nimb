@@ -69,17 +69,6 @@
     --fill: rgba(120, 120, 128, 0.32);
   }
 
-  :root:not([data-color-scheme="light"]) .app-icon {
-    filter: invert(1);
-  }
-}
-
-:root[data-color-scheme="dark"] .app-icon {
-  filter: invert(1);
-}
-
-:root[data-color-scheme="light"] .app-icon {
-  filter: none;
 }
 
 html, body {
@@ -1124,3 +1113,58 @@ button:focus-visible {
 .page-zoom { display: flex; gap: 4px; }
 .page-zoom .btn { min-width: 28px; padding-left: 6px; padding-right: 6px; }
 .page-zoom-value { min-width: 52px; font-variant-numeric: tabular-nums; }
+
+/* Cards built from loose blocks (a caption, a player, a field, a list) get the
+   same 14px inset as the row-based cards, so nothing touches a card's edge. */
+.section > :is(.section-label, summary) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 14px;
+  box-sizing: border-box;
+}
+.section > .section-label .section-icon,
+.section > summary .section-icon { margin-inline-end: 2px; }
+.section > summary::after { margin-inline-start: auto; font-size: 20px; }
+.section > :is(.ai-ask, .music-player, .tabs-results, .keyboard-list, .focus-sites-label) {
+  box-sizing: border-box;
+  padding-inline: 14px;
+}
+.section > .ai-ask { padding-block: 8px; }
+.section > .ai-ask input { margin: 0; }
+.section > .music-player { padding-block: 8px; }
+.section > .tabs-results { padding-inline: 8px; }
+.section > .keyboard-list { padding-bottom: 12px; }
+.section > :is(input[type="search"], .focus-sites) {
+  width: calc(100% - 28px);
+  margin-inline: 14px;
+}
+.section > .focus-sites { margin-bottom: 12px; }
+.section > .music-find {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+}
+
+/* Two buttons share a row: keep each label on one line. */
+.btn {
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Safari focuses the first button when the popup opens; a full ring there
+   looks like a stray selection. Keyboard focus shows as a soft highlight. */
+.icon-button:focus-visible {
+  outline: none;
+  background: var(--fill);
+}
