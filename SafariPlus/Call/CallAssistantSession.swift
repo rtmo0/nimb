@@ -11,6 +11,7 @@
 import AppKit
 import AVFoundation
 import SwiftUI
+import Translation
 import UniformTypeIdentifiers
 
 struct CallSegment: Identifiable, Equatable {
@@ -18,6 +19,8 @@ struct CallSegment: Identifiable, Equatable {
     let speaker: CallSpeaker
     var text: String
     let time: Date
+    /// The other side's words in the user's language, from Apple's on-device translation.
+    var translation: String?
 }
 
 struct CallHint: Identifiable, Equatable {
@@ -54,6 +57,14 @@ final class CallAssistantSession: ObservableObject {
     @AppStorage("call.hints") var hintsEnabled = true
     /// What the call is about, for better hints: "a job interview for an iOS role".
     @AppStorage("call.context") var context = ""
+    @AppStorage("call.translate") var translateEnabled = false
+    @AppStorage("call.translateTo") var translateTo = Locale.current.language.languageCode?.identifier ?? "en"
+
+    /// Set when the language pair still has to be downloaded: the view's `translationTask` asks macOS for it.
+    @Published private(set) var translationDownload: TranslationSession.Configuration?
+    @Published private(set) var translationLanguages: [Locale.Language] = []
+    private var translator: TranslationSession?
+    private var translationChain: Task<Void, Never>?
 
     private var capture: CallAudioCapture?
     private var transcribers: [CallSpeaker: LiveTranscriber] = [:]
@@ -80,6 +91,12 @@ final class CallAssistantSession: ObservableObject {
         list.append(.system)
         sources = list
         if languages.isEmpty { languages = await LiveTranscriber.supportedLocales() }
+        if translationLanguages.isEmpty {
+            var seen = Set<String>()
+            translationLanguages = await LanguageAvailability().supportedLanguages
+                .filter { seen.insert($0.minimalIdentifier).inserted }
+                .sorted { Self.languageName($0) < Self.languageName($1) }
+        }
     }
 
     // MARK: Start and stop
@@ -99,6 +116,8 @@ final class CallAssistantSession: ObservableObject {
             guard let self else { return }
             do {
                 let locale = try await LiveTranscriber.prepare(Locale(identifier: languageID))
+                translator = nil
+                if translateEnabled { await prepareTranslation(from: locale.language) }
                 state = .preparing(String(localized: "Starting capture…"))
                 var made: [CallSpeaker: LiveTranscriber] = [:]
                 let sides: [CallSpeaker] = includeMicrophone ? [.them, .me] : [.them]
@@ -178,7 +197,10 @@ final class CallAssistantSession: ObservableObject {
             } else {
                 segments.append(CallSegment(speaker: update.speaker, text: update.text, time: Date()))
             }
-            if update.speaker == .them { scheduleHint() }
+            if update.speaker == .them {
+                if let last = segments.last { translate(last.id) }
+                scheduleHint()
+            }
         } else {
             volatile[update.speaker] = update.text
         }
@@ -189,8 +211,60 @@ final class CallAssistantSession: ObservableObject {
         formatter.dateFormat = "HH:mm:ss"
         return segments.map { segment in
             let who = segment.speaker == .me ? String(localized: "Me") : String(localized: "Them")
-            return includeTimes ? "[\(formatter.string(from: segment.time))] \(who): \(segment.text)" : "\(who): \(segment.text)"
+            var line = includeTimes ? "[\(formatter.string(from: segment.time))] \(who): \(segment.text)" : "\(who): \(segment.text)"
+            if let translation = segment.translation, !translation.isEmpty { line += "\n    → \(translation)" }
+            return line
         }.joined(separator: "\n")
+    }
+
+    // MARK: Translation (Apple, on this Mac)
+
+    static func languageName(_ language: Locale.Language) -> String {
+        Locale.current.localizedString(forIdentifier: language.minimalIdentifier) ?? language.minimalIdentifier
+    }
+
+    private func prepareTranslation(from source: Locale.Language) async {
+        let target = Locale.Language(identifier: translateTo)
+        guard source.languageCode != target.languageCode else { return }
+        switch await LanguageAvailability().status(from: source, to: target) {
+        case .installed:
+            translator = TranslationSession(installedSource: source, target: target)
+        case .supported:
+            // Downloaded once, after macOS asks; the call starts meanwhile and is translated from then on.
+            translationDownload = TranslationSession.Configuration(source: source, target: target)
+        case .unsupported:
+            error = String(localized: "Translation between these languages is not available.")
+        @unknown default:
+            break
+        }
+    }
+
+    /// Called from the view's `translationTask` with the session macOS made for the download.
+    func downloadTranslation(_ session: TranslationSession) async {
+        guard let configuration = translationDownload, let source = configuration.source else { return }
+        do {
+            try await session.prepareTranslation()
+            translator = TranslationSession(installedSource: source, target: configuration.target)
+            for segment in segments where segment.speaker == .them && segment.translation == nil { translate(segment.id) }
+        } catch {
+            self.error = String(localized: "The translation languages were not downloaded.")
+        }
+        translationDownload = nil
+    }
+
+    /// Translates a line of the other side's, one at a time so the lines come back in order.
+    private func translate(_ id: UUID) {
+        guard let translator else { return }
+        let previous = translationChain
+        translationChain = Task { [weak self] in
+            await previous?.value
+            guard let self, let text = segments.first(where: { $0.id == id })?.text else { return }
+            guard let response = try? await translator.translate(text) else { return }
+            // The line may have grown meanwhile; its next translation will catch up.
+            if let index = segments.firstIndex(where: { $0.id == id }) {
+                segments[index].translation = response.targetText
+            }
+        }
     }
 
     // MARK: Hints
@@ -225,6 +299,10 @@ final class CallAssistantSession: ObservableObject {
         """
         if !context.trimmingCharacters(in: .whitespaces).isEmpty {
             system += "\n\nWhat the call is about, from the user: \(context)"
+        }
+        if translateEnabled {
+            let language = Locale(identifier: "en").localizedString(forIdentifier: translateTo) ?? translateTo
+            system += "\n\nThe user follows the call through a translation: write the hints in \(language), quoting what to say in the language of the call."
         }
         var prompt = "<transcript>\n\(transcript)\n</transcript>"
         if !earlierHints.isEmpty { prompt += "\n\n<earlier_hints>\n\(earlierHints)\n</earlier_hints>" }

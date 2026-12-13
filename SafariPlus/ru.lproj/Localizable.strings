@@ -1493,7 +1493,7 @@ To re-enable these filters, disable other large filters and apply changes again.
 "For example: a job interview for an iOS role" = "Например: собеседование на iOS-разработчика";
 "Let the people on the call know it is being transcribed. In many places recording or transcribing a call needs everyone’s consent." = "Сообщите участникам, что звонок расшифровывается. Во многих странах для записи или расшифровки звонка нужно согласие всех участников.";
 "Copy a Notice for the Chat" = "Скопировать предупреждение для чата";
-"Speech is turned into text on this Mac; no audio is saved. Hints and the summary send the text to the model chosen for the call assistant in Settings › AI." = "Речь превращается в текст на этом Mac, звук не сохраняется. Для подсказок и итогов текст отправляется модели, выбранной для ассистента звонков в «Настройки › ИИ».";
+"Speech is turned into text and translated on this Mac; no audio is saved. Hints and the summary send the text to the model chosen for the call assistant in Settings › AI." = "Речь превращается в текст и переводится на этом Mac, звук не сохраняется. Для подсказок и итогов текст отправляется модели, выбранной для ассистента звонков в «Настройки › ИИ».";
 "Hints appear here when the other side pauses." = "Подсказки появятся здесь, когда собеседник сделает паузу.";
 "Hints are off. Use Hint Now when you need one." = "Подсказки выключены. Нажмите «Подсказать», когда понадобится.";
 "Thinking…" = "Думаю…";
@@ -1502,3 +1502,7 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Start" = "Начать";
 "Copy Transcript" = "Скопировать расшифровку";
 "Save Transcript…" = "Сохранить расшифровку…";
+"Translate what they say" = "Переводить речь собеседника";
+"Into:" = "На язык:";
+"Translation between these languages is not available." = "Перевод между этими языками недоступен.";
+"The translation languages were not downloaded." = "Языки для перевода не загружены.";

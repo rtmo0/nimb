@@ -10,6 +10,7 @@
 
 import AppKit
 import SwiftUI
+import Translation
 
 @MainActor
 final class CallPanelController: NSObject, NSWindowDelegate {
@@ -87,6 +88,9 @@ struct CallAssistantView: View {
         }
         .frame(minWidth: 360, minHeight: 460)
         .task { await session.loadChoices() }
+        .translationTask(session.translationDownload) { translation in
+            await session.downloadTranslation(translation)
+        }
     }
 
     // MARK: Header
@@ -154,6 +158,18 @@ struct CallAssistantView: View {
                         .tag(locale.identifier(.bcp47))
                 }
             }
+            Toggle("Translate what they say", isOn: $session.translateEnabled)
+            if session.translateEnabled {
+                Picker("Into:", selection: $session.translateTo) {
+                    if !session.translationLanguages.contains(where: { $0.minimalIdentifier == session.translateTo }) {
+                        Text(Locale.current.localizedString(forIdentifier: session.translateTo) ?? session.translateTo)
+                            .tag(session.translateTo)
+                    }
+                    ForEach(session.translationLanguages, id: \.minimalIdentifier) { language in
+                        Text(CallAssistantSession.languageName(language)).tag(language.minimalIdentifier)
+                    }
+                }
+            }
             Toggle("Hints from the model as they speak", isOn: $session.hintsEnabled)
             TextField("What is the call about?", text: $session.context, prompt: Text("For example: a job interview for an iOS role"), axis: .vertical)
                 .lineLimit(1...3)
@@ -165,7 +181,7 @@ struct CallAssistantView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Copy a Notice for the Chat") { session.copyConsentNotice() }
                 }
-                Text("Speech is turned into text on this Mac; no audio is saved. Hints and the summary send the text to the model chosen for the call assistant in Settings › AI.")
+                Text("Speech is turned into text and translated on this Mac; no audio is saved. Hints and the summary send the text to the model chosen for the call assistant in Settings › AI.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -236,11 +252,11 @@ struct CallAssistantView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(session.segments) { segment in
-                        SegmentRow(speaker: segment.speaker, text: segment.text, isVolatile: false)
+                        SegmentRow(speaker: segment.speaker, text: segment.text, translation: segment.translation, isVolatile: false)
                     }
                     ForEach([CallSpeaker.them, .me], id: \.self) { speaker in
                         if let text = session.volatile[speaker], !text.isEmpty {
-                            SegmentRow(speaker: speaker, text: text, isVolatile: true)
+                            SegmentRow(speaker: speaker, text: text, translation: nil, isVolatile: true)
                         }
                     }
                     Color.clear.frame(height: 1).id("end")
@@ -306,6 +322,7 @@ struct CallAssistantView: View {
 private struct SegmentRow: View {
     let speaker: CallSpeaker
     let text: String
+    let translation: String?
     let isVolatile: Bool
 
     var body: some View {
@@ -314,10 +331,18 @@ private struct SegmentRow: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(speaker == .me ? Color.accentColor : Color.orange)
                 .frame(width: 44, alignment: .trailing)
-            Text(text)
-                .foregroundStyle(isVolatile ? .secondary : .primary)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(text)
+                    .foregroundStyle(isVolatile ? .secondary : .primary)
+                    .textSelection(.enabled)
+                if let translation, !translation.isEmpty {
+                    Text(translation)
+                        .font(.callout)
+                        .foregroundStyle(.blue)
+                        .textSelection(.enabled)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
