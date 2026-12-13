@@ -1082,3 +1082,25 @@ button:focus-visible {
 }
 .tabs-session-remove { flex: none; }
 .tabs-actions { margin-top: 4px; }
+
+/* Keyboard */
+.keyboard-toggle-row { margin-top: 8px; }
+.keyboard-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+}
+.keyboard-list li {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 12px;
+}
+.keyboard-list kbd {
+    font: 600 11px ui-monospace, Menlo, monospace;
+    opacity: 0.75;
+    white-space: nowrap;
+}

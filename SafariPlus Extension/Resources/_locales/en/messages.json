@@ -492,5 +492,50 @@
         "content": "$1"
       }
     }
+  },
+  "popup_keyboard": {
+    "message": "Keyboard"
+  },
+  "popup_keyboard_enable": {
+    "message": "Shortcuts on web pages"
+  },
+  "popup_kb_hints": {
+    "message": "Click a link by its hint"
+  },
+  "popup_kb_hints_bg": {
+    "message": "Open a link in a background tab"
+  },
+  "popup_kb_copy": {
+    "message": "Copy the page address"
+  },
+  "popup_kb_copy_md": {
+    "message": "Copy as a Markdown link"
+  },
+  "popup_kb_field": {
+    "message": "Go to the next text field"
+  },
+  "popup_kb_pip": {
+    "message": "Picture in Picture"
+  },
+  "popup_kb_speed": {
+    "message": "Video speed: faster, slower, normal"
+  },
+  "kb_copied": {
+    "message": "Link copied"
+  },
+  "kb_copied_markdown": {
+    "message": "Markdown link copied"
+  },
+  "kb_copy_failed": {
+    "message": "Could not copy"
+  },
+  "kb_no_video": {
+    "message": "No video on this page"
+  },
+  "kb_no_pip": {
+    "message": "This video does not allow Picture in Picture"
+  },
+  "kb_no_links": {
+    "message": "Nothing to click here"
   }
 }

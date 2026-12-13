@@ -477,5 +477,50 @@
         "content": "$1"
       }
     }
+  },
+  "popup_keyboard": {
+    "message": "Клавиатура"
+  },
+  "popup_keyboard_enable": {
+    "message": "Сочетания на веб-страницах"
+  },
+  "popup_kb_hints": {
+    "message": "Нажать ссылку по подсказке"
+  },
+  "popup_kb_hints_bg": {
+    "message": "Открыть ссылку в фоновой вкладке"
+  },
+  "popup_kb_copy": {
+    "message": "Скопировать адрес страницы"
+  },
+  "popup_kb_copy_md": {
+    "message": "Скопировать ссылкой Markdown"
+  },
+  "popup_kb_field": {
+    "message": "Перейти к следующему полю ввода"
+  },
+  "popup_kb_pip": {
+    "message": "Картинка в картинке"
+  },
+  "popup_kb_speed": {
+    "message": "Скорость видео: быстрее, медленнее, обычная"
+  },
+  "kb_copied": {
+    "message": "Ссылка скопирована"
+  },
+  "kb_copied_markdown": {
+    "message": "Ссылка Markdown скопирована"
+  },
+  "kb_copy_failed": {
+    "message": "Не удалось скопировать"
+  },
+  "kb_no_video": {
+    "message": "На странице нет видео"
+  },
+  "kb_no_pip": {
+    "message": "Это видео не разрешает «Картинку в картинке»"
+  },
+  "kb_no_links": {
+    "message": "Здесь нечего нажимать"
   }
 }

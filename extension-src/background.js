@@ -1948,6 +1948,15 @@
       }
       message = {...message, url:sender.url, pageURL:sender.url, isTopFrame:sender.frameId === 0};
     }
+    if (message?.action === 'safariplus:openLinkInBackground') {
+      // Keyboard link hints: open next to the page, without leaving it.
+      if (sender?.frameId !== 0 || !sender.tab || typeof message.url !== 'string') return;
+      let url;
+      try { url = new URL(message.url, sender.url); } catch { return; }
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+      await browser.tabs.create({ url: url.href, active: false, index: sender.tab.index + 1 }).catch(() => {});
+      return { ok: true };
+    }
     if (message?.action === 'safariplus:youtubeQuality') {
       if (sender?.frameId !== 0 || !sender.tab || !sender.url) return;
       const { hostname, protocol } = new URL(sender.url);

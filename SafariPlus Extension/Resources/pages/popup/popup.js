@@ -2357,6 +2357,22 @@ async function setupTabsSection() {
     renderSessions();
 }
 
+// MARK: Keyboard — on/off for the page shortcuts in keyboard.js, and the list of them.
+
+const KEYBOARD_SETTINGS_KEY = 'safariplusKeyboardV1';
+
+async function setupKeyboardSection() {
+    const section = document.getElementById('keyboard-section');
+    const toggle = document.getElementById('keyboard-toggle');
+    if (!section || !toggle || !(await isMacPlatform())) return;
+    section.hidden = false;
+    const stored = await browser.storage.local.get(KEYBOARD_SETTINGS_KEY).catch(() => ({}));
+    toggle.checked = stored?.[KEYBOARD_SETTINGS_KEY]?.enabled !== false;
+    toggle.addEventListener('change', () => {
+        browser.storage.local.set({ [KEYBOARD_SETTINGS_KEY]: { enabled: toggle.checked } }).catch(() => {});
+    });
+}
+
 async function setupMediaSection() {
     const section = document.getElementById('media-section');
     const status = document.getElementById('media-status');
@@ -3430,6 +3446,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupMediaSection().catch((error) => console.error('[Safari+] Media section failed:', error));
     setupAISection().catch((error) => console.error('[Safari+] AI section failed:', error));
     setupTabsSection().catch((error) => console.error('[Safari+] Tabs section failed:', error));
+    setupKeyboardSection().catch((error) => console.error('[Safari+] Keyboard section failed:', error));
     followActiveTab();
     loadPopup();
 });
