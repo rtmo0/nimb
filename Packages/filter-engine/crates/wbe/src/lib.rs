@@ -1,6 +1,6 @@
-//! Safari+ filter engine: parses uBlock Origin (and uBO-compatible AdGuard /
+//! Nimb filter engine: parses uBlock Origin (and uBO-compatible AdGuard /
 //! ABP) filter lists and compiles them to Safari content-blocker JSON, plus
-//! the leftover rules the Safari+ extension applies per page.
+//! the leftover rules the Nimb extension applies per page.
 
 pub mod apply;
 pub mod ast;

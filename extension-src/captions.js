@@ -1,18 +1,18 @@
-// Safari+ caption translation on YouTube.
+// Nimb caption translation on YouTube.
 //
 // While the player shows captions, each new caption line is translated by
 // Apple's Translation on this Mac (through the native handler) and shown
 // just above YouTube's own captions. Off by default; the popup's YouTube
-// section turns it on (storage key safariplusCaptionsV1 { enabled }).
+// section turns it on (storage key nimbCaptionsV1 { enabled }).
 
 (() => {
   "use strict";
 
   const api = typeof browser !== "undefined" ? browser : chrome;
-  if (window.top !== window || window.__safariPlusCaptions) return;
-  window.__safariPlusCaptions = true;
+  if (window.top !== window || window.__nimbCaptions) return;
+  window.__nimbCaptions = true;
 
-  const KEY = "safariplusCaptionsV1";
+  const KEY = "nimbCaptionsV1";
   let enabled = false;
   let observer = null;
   let overlay = null;
@@ -34,7 +34,7 @@
     if (overlay && overlay.parentNode === player) return overlay;
     overlay?.remove();
     overlay = document.createElement("div");
-    overlay.setAttribute("data-safariplus-captions", "");
+    overlay.setAttribute("data-nimb-captions", "");
     Object.assign(overlay.style, {
       position: "absolute", left: "50%", transform: "translateX(-50%)", zIndex: "60", maxWidth: "80%",
       padding: "3px 10px", borderRadius: "6px", background: "rgba(8, 8, 8, 0.75)", color: "#ffe066",
@@ -83,7 +83,7 @@
   const translate = async (text) => {
     if (cache.has(text)) return cache.get(text);
     const response = await api.runtime.sendMessage({
-      action: "safariplus:translateCaptions",
+      action: "nimb:translateCaptions",
       texts: [text],
       context: recent.join(" "),
       target: navigator.language || "",

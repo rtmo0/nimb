@@ -1,5 +1,5 @@
 /**
- * Safari+ Userscript Injector
+ * Nimb Userscript Injector
  * Injects and manages userscripts from the native app
  */
 
@@ -22,12 +22,12 @@ const listenWhileShown = (event, listener) => {
 };
 
 // Debug logging flag - set to false to disable verbose console output
-var SAFARIPLUS_DEBUG_LOGGING = false;
-var SAFARIPLUS_WARM_START_CACHE_KEY = '__safariplus_warm_start_v1';
-var SAFARIPLUS_WARM_START_LEASE_MS = 30 * 60 * 1000;
-var SAFARIPLUS_WARM_START_MAX_SCRIPTS = 4;
-var SAFARIPLUS_WARM_START_MAX_BYTES = 2 * 1024 * 1024;
-var SAFARIPLUS_DARK_READER_URL = 'https://raw.githubusercontent.com/0xCUB3/wBlock-userscripts/main/packages/dark-reader/dist/dark-reader.user.js';
+var NIMB_DEBUG_LOGGING = false;
+var NIMB_WARM_START_CACHE_KEY = '__nimb_warm_start_v1';
+var NIMB_WARM_START_LEASE_MS = 30 * 60 * 1000;
+var NIMB_WARM_START_MAX_SCRIPTS = 4;
+var NIMB_WARM_START_MAX_BYTES = 2 * 1024 * 1024;
+var NIMB_DARK_READER_URL = 'https://raw.githubusercontent.com/0xCUB3/wBlock-userscripts/main/packages/dark-reader/dist/dark-reader.user.js';
 
 // The warm-start cache lives in localStorage so a brand-new tab still gets the
 // before-first-paint injection of eligible document-start scripts; the old
@@ -39,33 +39,33 @@ var SAFARIPLUS_DARK_READER_URL = 'https://raw.githubusercontent.com/0xCUB3/wBloc
 // sessionStorage entry is read as a fallback once and cleared on write.
 function readWarmStartCache() {
     var raw = null;
-    try { raw = localStorage.getItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
+    try { raw = localStorage.getItem(NIMB_WARM_START_CACHE_KEY); } catch (_) {}
     if (raw !== null) return raw;
-    try { raw = sessionStorage.getItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
+    try { raw = sessionStorage.getItem(NIMB_WARM_START_CACHE_KEY); } catch (_) {}
     return raw;
 }
 function writeWarmStartCache(serialized) {
-    try { localStorage.setItem(SAFARIPLUS_WARM_START_CACHE_KEY, serialized); } catch (_) {}
-    try { sessionStorage.removeItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
+    try { localStorage.setItem(NIMB_WARM_START_CACHE_KEY, serialized); } catch (_) {}
+    try { sessionStorage.removeItem(NIMB_WARM_START_CACHE_KEY); } catch (_) {}
 }
 function removeWarmStartCache() {
-    try { localStorage.removeItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
-    try { sessionStorage.removeItem(SAFARIPLUS_WARM_START_CACHE_KEY); } catch (_) {}
+    try { localStorage.removeItem(NIMB_WARM_START_CACHE_KEY); } catch (_) {}
+    try { sessionStorage.removeItem(NIMB_WARM_START_CACHE_KEY); } catch (_) {}
 }
 
-var safariPlusLog = (...args) => {
-    if (SAFARIPLUS_DEBUG_LOGGING) {
+var nimbLog = (...args) => {
+    if (NIMB_DEBUG_LOGGING) {
         console.log(...args);
     }
 };
 
-var safariPlusWarn = (...args) => {
-    if (SAFARIPLUS_DEBUG_LOGGING) {
+var nimbWarn = (...args) => {
+    if (NIMB_DEBUG_LOGGING) {
         console.warn(...args);
     }
 };
 
-var safariPlusError = (...args) => {
+var nimbError = (...args) => {
     // Always log errors
     console.error(...args);
 };
@@ -76,11 +76,11 @@ var safariPlusError = (...args) => {
 function createGMRuntime(cfg, hooks) {
     const isContent = !!hooks;
     const debug = !!cfg.debug;
-    const safariPlusLog = (...args) => { if (debug) console.log(...args); };
-    const safariPlusWarn = (...args) => { if (debug) console.warn(...args); };
-    const safariPlusError = (...args) => console.error(...args);
+    const nimbLog = (...args) => { if (debug) console.log(...args); };
+    const nimbWarn = (...args) => { if (debug) console.warn(...args); };
+    const nimbError = (...args) => console.error(...args);
 
-    safariPlusLog(`[Safari+ UserScript] Executing: ${cfg.name} in ${isContent ? 'content' : 'page'} context`);
+    nimbLog(`[Nimb UserScript] Executing: ${cfg.name} in ${isContent ? 'content' : 'page'} context`);
 
     const scriptResources = cfg.resources || {};
     const storageListeners = new Map();
@@ -90,7 +90,7 @@ function createGMRuntime(cfg, hooks) {
     const menuBridgeId = isContent
         ? (hooks.menuBridgeId || '')
         : (pageMenuBridgeElement && typeof pageMenuBridgeElement.getAttribute === 'function'
-            ? (pageMenuBridgeElement.getAttribute('data-safariplus-menu-bridge') || '') : '');
+            ? (pageMenuBridgeElement.getAttribute('data-nimb-menu-bridge') || '') : '');
     const portBridgeId = isContent ? (hooks.portBridgeId || '') : '';
     const contentMenuBridge = isContent ? (hooks.contentMenuBridge || null) : null;
     const scriptStorageState = Object.assign({}, cfg.storageSnapshot || {});
@@ -105,7 +105,7 @@ function createGMRuntime(cfg, hooks) {
             dispatch(...args) {
                 listeners.forEach(listener => {
                     try { listener(...args); }
-                    catch (error) { safariPlusError('[Safari+] Runtime port listener error:', error); }
+                    catch (error) { nimbError('[Nimb] Runtime port listener error:', error); }
                 });
             }
         };
@@ -150,7 +150,7 @@ function createGMRuntime(cfg, hooks) {
 
     if (isContent && hooks.listenPort) {
         hooks.listenPort((data) => {
-            if (!data || data.type !== 'safariplus:gm-port-message') return;
+            if (!data || data.type !== 'nimb:gm-port-message') return;
             const ports = runtimePorts.get(data.portName || '');
             if (ports && ports.size > 0) ports.forEach(port => port.onMessage.dispatch(data.message, port));
         });
@@ -178,14 +178,14 @@ function createGMRuntime(cfg, hooks) {
             set(value) { immersiveBrowserAPI = patchRuntimeConnect(value); }
         });
     } catch (error) {
-        safariPlusWarn('[Safari+] Failed to install runtime port shim:', error);
+        nimbWarn('[Nimb] Failed to install runtime port shim:', error);
     }
 
     const parseStoredValue = (rawValue) => {
         if (rawValue === null || typeof rawValue === 'undefined') return undefined;
         try { return JSON.parse(rawValue); }
         catch (error) {
-            safariPlusWarn('[Safari+] Failed to parse stored GM value, returning raw string:', error);
+            nimbWarn('[Nimb] Failed to parse stored GM value, returning raw string:', error);
             return rawValue;
         }
     };
@@ -200,13 +200,13 @@ function createGMRuntime(cfg, hooks) {
         if (!listeners || listeners.size === 0) return;
         listeners.forEach((callback) => {
             try { callback(key, oldValue, newValue, remote); }
-            catch (error) { safariPlusError('[Safari+] Storage listener error:', error); }
+            catch (error) { nimbError('[Nimb] Storage listener error:', error); }
         });
     };
 
     const postMenuCommandResult = (requestId, success, error) => {
         if (!pageMenuBridgeElement || typeof requestId !== 'string' || requestId.length === 0) return;
-        pageMenuBridgeElement.dispatchEvent(new CustomEvent('safariplus-gm-menu-invoke-result', {
+        pageMenuBridgeElement.dispatchEvent(new CustomEvent('nimb-gm-menu-invoke-result', {
             detail: {
                 bridgeId: menuBridgeId,
                 requestId,
@@ -245,7 +245,7 @@ function createGMRuntime(cfg, hooks) {
         }
         if (!pageMenuBridgeElement) return;
         pageMenuBridgeElement.dispatchEvent(new CustomEvent(
-            kind === 'register' ? 'safariplus-gm-menu-register' : 'safariplus-gm-menu-unregister',
+            kind === 'register' ? 'nimb-gm-menu-register' : 'nimb-gm-menu-unregister',
             {
                 detail: kind === 'register'
                     ? { bridgeId: menuBridgeId, commandId, ...normalizedDetails }
@@ -255,7 +255,7 @@ function createGMRuntime(cfg, hooks) {
     };
 
     if (pageMenuBridgeElement) {
-        pageMenuBridgeElement.addEventListener('safariplus-gm-menu-invoke', (event) => {
+        pageMenuBridgeElement.addEventListener('nimb-gm-menu-invoke', (event) => {
             const detail = event && event.detail ? event.detail : {};
             if (detail.bridgeId !== menuBridgeId || typeof detail.commandId !== 'string') return;
             const callback = menuCommandCallbacks.get(detail.commandId);
@@ -301,17 +301,17 @@ function createGMRuntime(cfg, hooks) {
             return;
         }
         if (cfg.storageBridgeKind === 'tube') {
-            if (kind === 'set' && key === 'safariplus.tubeCleaner.sponsorBlock') {
-                try { window.postMessage({ type: 'safariplus:tube-preferences', settings: JSON.parse(rawValue) }, '*'); } catch (_) {}
+            if (kind === 'set' && key === 'nimb.tubeCleaner.sponsorBlock') {
+                try { window.postMessage({ type: 'nimb:tube-preferences', settings: JSON.parse(rawValue) }, '*'); } catch (_) {}
                 return;
             }
-            if (kind === 'set' && key === 'safariplus.tubeCleaner.quality') {
-                try { window.postMessage({ type: 'safariplus:tube-preferences', quality: JSON.parse(rawValue) }, '*'); } catch (_) {}
+            if (kind === 'set' && key === 'nimb.tubeCleaner.quality') {
+                try { window.postMessage({ type: 'nimb:tube-preferences', quality: JSON.parse(rawValue) }, '*'); } catch (_) {}
                 return;
             }
         }
         if (cfg.storageBridgeKind === 'popup') {
-            if (kind === 'set') window.postMessage({ type: 'safariplus:popup-blocker-storage', key, rawValue }, '*');
+            if (kind === 'set') window.postMessage({ type: 'nimb:popup-blocker-storage', key, rawValue }, '*');
             return;
         }
         if (typeof onFailure === 'function') onFailure('Missing GM storage bridge identifier');
@@ -350,7 +350,7 @@ function createGMRuntime(cfg, hooks) {
             }
             return decodeURIComponent(match[3] || '');
         } catch (error) {
-            safariPlusWarn('[Safari+] Failed to decode data URL resource text:', error);
+            nimbWarn('[Nimb] Failed to decode data URL resource text:', error);
             return undefined;
         }
     };
@@ -382,7 +382,7 @@ function createGMRuntime(cfg, hooks) {
                     ? parseStoredValue(scriptStorageState[key])
                     : defaultValue;
             } catch (e) {
-                safariPlusWarn('[Safari+] Failed to get value for key:', key, e);
+                nimbWarn('[Nimb] Failed to get value for key:', key, e);
                 return defaultValue;
             }
         },
@@ -397,11 +397,11 @@ function createGMRuntime(cfg, hooks) {
                 persistStorageChange('set', key, rawValue, (error) => {
                     if (hadValue) scriptStorageState[key] = previousRawValue;
                     else delete scriptStorageState[key];
-                    safariPlusWarn('[Safari+] Failed to persist value for key:', key, error);
+                    nimbWarn('[Nimb] Failed to persist value for key:', key, error);
                     notifyStorageListeners(key, value, oldValue, true);
                 });
             } catch (e) {
-                safariPlusWarn('[Safari+] Failed to save value for key:', key, e);
+                nimbWarn('[Nimb] Failed to save value for key:', key, e);
             }
         },
         deleteValue(key) {
@@ -413,21 +413,21 @@ function createGMRuntime(cfg, hooks) {
                 notifyStorageListeners(key, oldValue, undefined, false);
                 persistStorageChange('delete', key, undefined, (error) => {
                     scriptStorageState[key] = previousRawValue;
-                    safariPlusWarn('[Safari+] Failed to delete value for key:', key, error);
+                    nimbWarn('[Nimb] Failed to delete value for key:', key, error);
                     notifyStorageListeners(key, undefined, oldValue, true);
                 });
             } catch (e) {
-                safariPlusWarn('[Safari+] Failed to delete value for key:', key, e);
+                nimbWarn('[Nimb] Failed to delete value for key:', key, e);
             }
         },
         listValues() {
             try { return Object.keys(scriptStorageState); }
-            catch (e) { safariPlusWarn('[Safari+] Failed to list values:', e); return []; }
+            catch (e) { nimbWarn('[Nimb] Failed to list values:', e); return []; }
         },
         getResourceURL(resourceName) {
             const resolvedURL = makeResourceURL(resourceName);
             if (resolvedURL) return resolvedURL;
-            safariPlusWarn('[Safari+] Resource URL not found:', resourceName);
+            nimbWarn('[Nimb] Resource URL not found:', resourceName);
             return undefined;
         },
         getResourceText(resourceName) {
@@ -435,12 +435,12 @@ function createGMRuntime(cfg, hooks) {
             if (typeof resourceValue === 'string') {
                 return /^data:/i.test(resourceValue) ? decodeDataUrlText(resourceValue) : resourceValue;
             }
-            safariPlusWarn('[Safari+] Resource not found:', resourceName);
+            nimbWarn('[Nimb] Resource not found:', resourceName);
             return undefined;
         },
         xmlhttpRequest(details) {
             if (!details || !details.url) {
-                safariPlusError('[Safari+] GM_xmlhttpRequest: No URL provided');
+                nimbError('[Nimb] GM_xmlhttpRequest: No URL provided');
                 return;
             }
             const method = (details.method || 'GET').toUpperCase();
@@ -493,7 +493,7 @@ function createGMRuntime(cfg, hooks) {
                 if (completed) return;
                 completed = true;
                 clearRequestTimeout();
-                safariPlusError('[Safari+] GM_xmlhttpRequest error:', errorMsg);
+                nimbError('[Nimb] GM_xmlhttpRequest error:', errorMsg);
                 const response = { error: errorMsg, statusText: errorMsg, readyState: 4 };
                 if (typeof details[callbackName] === 'function') details[callbackName](response);
                 else if (callbackName !== 'onerror' && typeof details.onerror === 'function') details.onerror(response);
@@ -615,10 +615,10 @@ function createGMRuntime(cfg, hooks) {
             },
             scriptUpdateURL: cfg.updateURL,
             scriptDownloadURL: cfg.downloadURL,
-            scriptHandler: 'Safari+ Injector',
+            scriptHandler: 'Nimb Injector',
             version: '0.2.0'
         },
-        log(...args) { safariPlusLog(`[UserScript:${cfg.name}]`, ...args); },
+        log(...args) { nimbLog(`[UserScript:${cfg.name}]`, ...args); },
         getValue(key, defaultValue) { return Promise.resolve(legacyGM.getValue(key, defaultValue)); },
         setValue(key, value) { legacyGM.setValue(key, value); return Promise.resolve(); },
         deleteValue(key) { legacyGM.deleteValue(key); return Promise.resolve(); },
@@ -650,7 +650,7 @@ function createGMRuntime(cfg, hooks) {
                 if (parent) parent.appendChild(element);
                 return element;
             } catch (e) {
-                safariPlusError('[Safari+] GM_addElement failed:', e);
+                nimbError('[Nimb] GM_addElement failed:', e);
                 return null;
             }
         },
@@ -693,7 +693,7 @@ function createGMRuntime(cfg, hooks) {
                 (document.head || document.documentElement).appendChild(style);
                 return style;
             } catch (e) {
-                safariPlusError('[Safari+] GM.addStyle failed:', e);
+                nimbError('[Nimb] GM.addStyle failed:', e);
                 return null;
             }
         },
@@ -725,7 +725,7 @@ function createGMRuntime(cfg, hooks) {
             return newWindow;
         },
         notification(options) {
-            safariPlusLog('[Safari+] GM_notification:', typeof options === 'string' ? options : options && options.text);
+            nimbLog('[Nimb] GM_notification:', typeof options === 'string' ? options : options && options.text);
         },
         download(details, name) {
             const normalized = typeof details === 'string' ? { url: details, name } : (details || {});
@@ -772,7 +772,7 @@ function createGMRuntime(cfg, hooks) {
                         if (typeof normalized.onload === 'function') normalized.onload(response);
                     } catch (error) {
                         if (typeof normalized.onerror === 'function') normalized.onerror(error);
-                        else safariPlusError('[Safari+] GM_download failed:', error);
+                        else nimbError('[Nimb] GM_download failed:', error);
                     }
                 },
                 onerror: normalized.onerror,
@@ -836,7 +836,7 @@ function createGMRuntime(cfg, hooks) {
                             if (opened) return opened;
                             const href = typeof url === 'string' ? url : '';
                             if (optionsURLs.has(href)) {
-                                window.postMessage({ type: 'safariplus:popup-blocker-open-options', url: href }, '*');
+                                window.postMessage({ type: 'nimb:popup-blocker-open-options', url: href }, '*');
                                 return null;
                             }
                             if (href && origAnchorClick && typeof document !== 'undefined' && document.createElement) {
@@ -873,8 +873,8 @@ const CONTENT_GM_PARAMS_WITH_UNSAFE = [...CONTENT_GM_PARAMS, 'unsafeWindow'];
 const PAGE_GM_RUNTIME_SRC = createGMRuntime.toString();
 
 // Page hooks may share these playback preferences, never a general GM capability.
-const TUBE_SETTINGS_KEY = 'safariplus.tubeCleaner.sponsorBlock';
-const TUBE_QUALITY_KEY = 'safariplus.tubeCleaner.quality';
+const TUBE_SETTINGS_KEY = 'nimb.tubeCleaner.sponsorBlock';
+const TUBE_QUALITY_KEY = 'nimb.tubeCleaner.quality';
 const TUBE_QUALITY_VALUES = new Set(['auto', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny']);
 function boundedTubeQuality(raw) {
     return typeof raw === 'string' && TUBE_QUALITY_VALUES.has(raw) ? raw : null;
@@ -975,31 +975,31 @@ function boundedTubeSettings(value) {
         modes, excludedChannels: value.excludedChannels.slice() };
 }
 
-let safariPlusTrustedScriptPolicy = null;
-let safariPlusTrustedScriptPolicyChecked = false;
+let nimbTrustedScriptPolicy = null;
+let nimbTrustedScriptPolicyChecked = false;
 function assignScriptText(scriptElement, code) {
-    if (!safariPlusTrustedScriptPolicyChecked) {
-        safariPlusTrustedScriptPolicyChecked = true;
+    if (!nimbTrustedScriptPolicyChecked) {
+        nimbTrustedScriptPolicyChecked = true;
         try {
             if (typeof window !== 'undefined' && window.trustedTypes && typeof window.trustedTypes.createPolicy === 'function') {
-                safariPlusTrustedScriptPolicy = window.trustedTypes.createPolicy('wblock-userscripts', { createScript: s => s });
+                nimbTrustedScriptPolicy = window.trustedTypes.createPolicy('nimb-userscripts', { createScript: s => s });
             }
         } catch (_) {
-            safariPlusTrustedScriptPolicy = null;
+            nimbTrustedScriptPolicy = null;
         }
     }
-    scriptElement.textContent = safariPlusTrustedScriptPolicy ? safariPlusTrustedScriptPolicy.createScript(code) : code;
+    scriptElement.textContent = nimbTrustedScriptPolicy ? nimbTrustedScriptPolicy.createScript(code) : code;
 }
 
 // Best-effort CSP nonce detection for script-tag injection on strict CSP pages
-var safariPlusCachedCspNonce = null;
+var nimbCachedCspNonce = null;
 function getCspNonce() {
-    if (safariPlusCachedCspNonce) return safariPlusCachedCspNonce;
+    if (nimbCachedCspNonce) return nimbCachedCspNonce;
     try {
         const el = document.querySelector('script[nonce]');
         const nonce = el ? (el.nonce || el.getAttribute('nonce') || '') : '';
         if (nonce) {
-            safariPlusCachedCspNonce = nonce;
+            nimbCachedCspNonce = nonce;
         }
         return nonce || '';
     } catch (e) {
@@ -1008,11 +1008,11 @@ function getCspNonce() {
 }
 
 // Prevent multiple executions of this entire script in the same context
-if (window.safariPlusUserscriptInjectorHasRun) {
-    safariPlusLog('[Safari+] Userscript injector already ran in this frame.');
+if (window.nimbUserscriptInjectorHasRun) {
+    nimbLog('[Nimb] Userscript injector already ran in this frame.');
 } else {
-    window.safariPlusUserscriptInjectorHasRun = true;
-    safariPlusLog('[Safari+] Initializing Userscript Injector for this frame.');
+    window.nimbUserscriptInjectorHasRun = true;
+    nimbLog('[Nimb] Initializing Userscript Injector for this frame.');
 
     // Userscript execution engine
     class UserScriptEngine {
@@ -1051,12 +1051,12 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 this.pageHidden = false;
                 this.requestUserScripts();
             });
-            safariPlusLog('[Safari+] UserScriptEngine constructor called.');
+            nimbLog('[Nimb] UserScriptEngine constructor called.');
             this.init();
         }
 
         init() {
-            safariPlusLog('[Safari+] UserScriptEngine init.');
+            nimbLog('[Nimb] UserScriptEngine init.');
             // Listen for response from native app before making any requests.
             // On Safari App Extensions, responses can arrive very quickly and be missed
             // if the listener isn't attached yet.
@@ -1067,7 +1067,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             const warmStartValidationDispatch = this.loadWarmStartScripts();
             if (warmStartValidationDispatch) {
                 warmStartValidationDispatch
-                    .catch(error => safariPlusWarn('[Safari+] Warm-start integrity check failed:', error))
+                    .catch(error => nimbWarn('[Nimb] Warm-start integrity check failed:', error))
                     .finally(() => this.requestUserScripts());
             } else {
                 this.requestUserScripts();
@@ -1132,7 +1132,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
 
         inlinePageScriptsCanRun(useNonce = false) {
             try {
-                const marker = `data-safariplus-inline-${Math.random().toString(36).slice(2)}`;
+                const marker = `data-nimb-inline-${Math.random().toString(36).slice(2)}`;
                 const probe = document.createElement('script');
                 assignScriptText(probe, `document.documentElement.setAttribute('${marker}', '1')`);
                 if (useNonce) {
@@ -1179,12 +1179,12 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             this.pageWritesFlushing = false;
             window.addEventListener('message', event => {
                 if (event.source !== window || !event.data) return;
-                if (event.data.type === 'safariplus:popup-blocker-open-options') {
+                if (event.data.type === 'nimb:popup-blocker-open-options') {
                     this.handlePopupBlockerOpenOptions(event.data);
                     return;
                 }
-                const write = event.data.type === 'safariplus:tube-preferences' ? this.tubePreferenceWrite(event.data)
-                    : event.data.type === 'safariplus:popup-blocker-storage' ? this.popupBlockerWrite(event.data) : null;
+                const write = event.data.type === 'nimb:tube-preferences' ? this.tubePreferenceWrite(event.data)
+                    : event.data.type === 'nimb:popup-blocker-storage' ? this.popupBlockerWrite(event.data) : null;
                 if (!write) return;
                 // These values are intentionally page-writable, like localStorage.
                 // Coalesce floods; the page cannot choose an action, script or identity.
@@ -1202,7 +1202,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             const now = Date.now();
             if (now - this.lastPopupBlockerOptionsOpenAt < 2000) return;
             this.lastPopupBlockerOptionsOpenAt = now;
-            browser.runtime.sendMessage({ action: 'safariplus:popupBlocker:openOptions', url }).catch(() => {});
+            browser.runtime.sendMessage({ action: 'nimb:popupBlocker:openOptions', url }).catch(() => {});
         }
 
         tubePreferenceWrite(data) {
@@ -1261,7 +1261,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
         }
 
         setupMenuCommandBridge() {
-            window.__safariPlusMenuCommandBridge = {
+            window.__nimbMenuCommandBridge = {
                 registerMenuCommand: (bridgeId, commandId, details, callback) => {
                     if (typeof callback !== 'function') return;
 
@@ -1284,13 +1284,13 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                     this.unregisterMenuCommandDescriptor(bridgeId, commandId);
                 }
             };
-            window.__safariPlusUserscriptMenuState = this.getRegisteredMenuCommands();
+            window.__nimbUserscriptMenuState = this.getRegisteredMenuCommands();
 
             window.addEventListener('pagehide', () => {
                 this.pageMenuBridgeElements.clear();
                 this.contentMenuCommandCallbacks.clear();
                 this.registeredMenuCommands.clear();
-                window.__safariPlusUserscriptMenuState = [];
+                window.__nimbUserscriptMenuState = [];
                 this.syncMenuCommandsToBackground();
             }, { once: true });
         }
@@ -1334,17 +1334,17 @@ if (window.safariPlusUserscriptInjectorHasRun) {
 
         syncMenuCommandsToBackground() {
             const commands = this.getRegisteredMenuCommands();
-            window.__safariPlusUserscriptMenuState = commands;
+            window.__nimbUserscriptMenuState = commands;
 
             if (!(typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage)) {
                 return;
             }
 
             browser.runtime.sendMessage({
-                action: 'safariplus:menu:updateFrameCommands',
+                action: 'nimb:menu:updateFrameCommands',
                 commands
             }).catch((error) => {
-                safariPlusWarn('[Safari+] Failed to sync menu commands to background:', error);
+                nimbWarn('[Nimb] Failed to sync menu commands to background:', error);
             });
         }
 
@@ -1354,9 +1354,9 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 return;
             }
 
-            scriptElement.setAttribute('data-safariplus-menu-bridge', bridgeId);
+            scriptElement.setAttribute('data-nimb-menu-bridge', bridgeId);
             this.pageMenuBridgeElements.set(bridgeId, scriptElement);
-            scriptElement.addEventListener('safariplus-gm-menu-register', (event) => {
+            scriptElement.addEventListener('nimb-gm-menu-register', (event) => {
                 const detail = event && event.detail ? event.detail : {};
                 if (detail.bridgeId !== bridgeId || typeof detail.commandId !== 'string' || typeof detail.caption !== 'string') {
                     return;
@@ -1364,7 +1364,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 this.registerMenuCommandDescriptor(bridgeId, detail.commandId, detail);
             });
 
-            scriptElement.addEventListener('safariplus-gm-menu-unregister', (event) => {
+            scriptElement.addEventListener('nimb-gm-menu-unregister', (event) => {
                 const detail = event && event.detail ? event.detail : {};
                 if (detail.bridgeId !== bridgeId || typeof detail.commandId !== 'string') {
                     return;
@@ -1372,7 +1372,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 this.unregisterMenuCommandDescriptor(bridgeId, detail.commandId);
             });
 
-            scriptElement.addEventListener('safariplus-gm-menu-invoke-result', (event) => {
+            scriptElement.addEventListener('nimb-gm-menu-invoke-result', (event) => {
                 const detail = event && event.detail ? event.detail : {};
                 if (detail.bridgeId !== bridgeId || typeof detail.requestId !== 'string') {
                     return;
@@ -1443,7 +1443,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 }, 15000);
 
                 this.pendingMenuInvocations.set(requestId, { resolve, timeoutId });
-                bridgeElement.dispatchEvent(new CustomEvent('safariplus-gm-menu-invoke', {
+                bridgeElement.dispatchEvent(new CustomEvent('nimb-gm-menu-invoke', {
                     detail: { bridgeId, commandId, requestId }
                 }));
             });
@@ -1474,9 +1474,9 @@ if (window.safariPlusUserscriptInjectorHasRun) {
         }
 
         async sendNativeRequest(action, payload = {}) {
-            if (action === 'getUserScripts' && globalThis.__safariplusFrameInitialization) {
-                const initialization = globalThis.__safariplusFrameInitialization;
-                delete globalThis.__safariplusFrameInitialization;
+            if (action === 'getUserScripts' && globalThis.__nimbFrameInitialization) {
+                const initialization = globalThis.__nimbFrameInitialization;
+                delete globalThis.__nimbFrameInitialization;
                 const response = await initialization;
                 // No reply at all is asked again below, directly.
                 if (response) {
@@ -1496,11 +1496,11 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 // answered, as on the first page of a profile whose background
                 // has not loaded yet. The background answers every request, so
                 // this is a failure to retry, never an empty script list.
-                if (reply === undefined) throw new Error(`[Safari+] No reply from the background: ${action}`);
+                if (reply === undefined) throw new Error(`[Nimb] No reply from the background: ${action}`);
                 return reply;
             }
 
-            throw new Error('[Safari+] No suitable messaging API found for native requests.');
+            throw new Error('[Nimb] No suitable messaging API found for native requests.');
         }
 
         getPreferredChunkSize() {
@@ -1628,15 +1628,15 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             this.documentEventsReady = true;
             // Listen for document ready states to inject pending scripts
             if (document.readyState !== 'complete') {
-                safariPlusLog('[Safari+] Waiting for document readiness.');
+                nimbLog('[Nimb] Waiting for document readiness.');
                 
                 document.addEventListener('DOMContentLoaded', () => {
-                    safariPlusLog('[Safari+] DOMContentLoaded event fired, retrying pending scripts.');
+                    nimbLog('[Nimb] DOMContentLoaded event fired, retrying pending scripts.');
                     this.retryPendingScripts();
                 });
                 
                 window.addEventListener('load', () => {
-                    safariPlusLog('[Safari+] Window load event fired, retrying pending scripts.');
+                    nimbLog('[Nimb] Window load event fired, retrying pending scripts.');
                     this.retryPendingScripts();
                 });
 
@@ -1644,23 +1644,23 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                     const bodyObserver = new MutationObserver(() => {
                         if (!document.body) return;
                         bodyObserver.disconnect();
-                        safariPlusLog('[Safari+] document.body appeared, retrying pending scripts.');
+                        nimbLog('[Nimb] document.body appeared, retrying pending scripts.');
                         this.retryPendingScripts();
                     });
                     bodyObserver.observe(document.documentElement || document, { childList: true, subtree: true });
                 }
             } else {
-                safariPlusLog(`[Safari+] Document already ready (${document.readyState}), no need for event listeners.`);
+                nimbLog(`[Nimb] Document already ready (${document.readyState}), no need for event listeners.`);
             }
         }
 
         async retryPendingScripts() {
             if (this.pendingScripts.length === 0) {
-                safariPlusLog('[Safari+] No pending scripts to retry.');
+                nimbLog('[Nimb] No pending scripts to retry.');
                 return;
             }
 
-            safariPlusLog(`[Safari+] Retrying ${this.pendingScripts.length} pending scripts...`);
+            nimbLog(`[Nimb] Retrying ${this.pendingScripts.length} pending scripts...`);
             const scriptsToRetry = [...this.pendingScripts];
             this.pendingScripts = [];
             for (const script of scriptsToRetry) {
@@ -1714,7 +1714,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             const isPageWarmStart = script.injectInto === 'page' && (isRemote || script.isLocal === true);
             const isDarkReaderContentWarmStart = isRemote
                 && script.injectInto === 'content'
-                && script.sourceURL === SAFARIPLUS_DARK_READER_URL
+                && script.sourceURL === NIMB_DARK_READER_URL
                 && typeof script.contentDigest === 'string'
                 && /^[0-9a-f]{64}$/.test(script.contentDigest);
             if (!isPageWarmStart && !isDarkReaderContentWarmStart) return false;
@@ -1751,8 +1751,8 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 if (!raw) return null;
                 this.hadWarmStartCache = true;
                 // A UTF-16 unit is at most 3 UTF-8 bytes; encode only near the limit.
-                if (raw.length * 3 > SAFARIPLUS_WARM_START_MAX_BYTES
-                    && new TextEncoder().encode(raw).length > SAFARIPLUS_WARM_START_MAX_BYTES) {
+                if (raw.length * 3 > NIMB_WARM_START_MAX_BYTES
+                    && new TextEncoder().encode(raw).length > NIMB_WARM_START_MAX_BYTES) {
                     removeWarmStartCache();
                     this.hadWarmStartCache = false;
                     return;
@@ -1762,22 +1762,22 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 const readable = cache && cache.version === 1 && Array.isArray(cache.scripts);
                 // The guard is plain CSS, so it needs no trust and outlives the lease.
                 const darkReader = readable && cache.scripts.find(script => script && script.isEnabled === true
-                    && script.sourceURL === SAFARIPLUS_DARK_READER_URL && this.scriptMatchesCurrentURL(script));
+                    && script.sourceURL === NIMB_DARK_READER_URL && this.scriptMatchesCurrentURL(script));
                 if (darkReader) this.showDarkReaderGuard(darkReader);
-                if (!readable || age < 0 || age > SAFARIPLUS_WARM_START_LEASE_MS) {
+                if (!readable || age < 0 || age > NIMB_WARM_START_LEASE_MS) {
                     removeWarmStartCache();
                     this.hadWarmStartCache = false;
                     return;
                 }
                 const scripts = cache.scripts
                     .filter(script => this.isWarmStartEligible(script))
-                    .slice(0, SAFARIPLUS_WARM_START_MAX_SCRIPTS)
+                    .slice(0, NIMB_WARM_START_MAX_SCRIPTS)
                     .map(script => {
                         const {
                             storageBridgeId, menuBridgeId, xhrBridgeId, portBridgeId,
-                            storageSnapshot, __safariplusWarmStart, ...cached
+                            storageSnapshot, __nimbWarmStart, ...cached
                         } = script;
-                        return { ...cached, __safariplusWarmStart: true };
+                        return { ...cached, __nimbWarmStart: true };
                     });
                 if (scripts.length) {
                     const validationDispatch = this.prepareWarmStartValidations(scripts);
@@ -1785,7 +1785,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                     return validationDispatch;
                 }
             } catch (error) {
-                safariPlusWarn('[Safari+] Warm-start cache rejected:', error);
+                nimbWarn('[Nimb] Warm-start cache rejected:', error);
                 removeWarmStartCache();
                 this.hadWarmStartCache = false;
             }
@@ -1798,7 +1798,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
         // measure ours, or once this load turns out not to run it.
         darkReaderFollowsSystem(script) {
             return script.followsSystem !== false
-                && !String(script.content).startsWith('const __safariplusDarkReaderFollowsSystemAppearance = false;');
+                && !String(script.content).startsWith('const __nimbDarkReaderFollowsSystemAppearance = false;');
         }
 
         showDarkReaderGuard(script) {
@@ -1816,7 +1816,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
         }
 
         removeDarkReaderGuard(script) {
-            if (!this.darkReaderGuard || script && script.sourceURL !== SAFARIPLUS_DARK_READER_URL) return;
+            if (!this.darkReaderGuard || script && script.sourceURL !== NIMB_DARK_READER_URL) return;
             this.darkReaderGuard.remove();
             this.darkReaderGuard = null;
         }
@@ -1867,15 +1867,15 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 const parts = [];
                 let bytes = encoder.encode(head).length + 2;
                 for (const script of scripts) {
-                    if (parts.length >= SAFARIPLUS_WARM_START_MAX_SCRIPTS) break;
+                    if (parts.length >= NIMB_WARM_START_MAX_SCRIPTS) break;
                     let part;
                     if (this.isWarmStartEligible(script)) {
                         const {
                             storageBridgeId, menuBridgeId, xhrBridgeId, portBridgeId,
-                            storageSnapshot, __safariplusWarmStart, ...cached
+                            storageSnapshot, __nimbWarmStart, ...cached
                         } = script;
                         part = JSON.stringify(cached);
-                    } else if (script?.sourceURL === SAFARIPLUS_DARK_READER_URL && script.isEnabled && script.storageSnapshot) {
+                    } else if (script?.sourceURL === NIMB_DARK_READER_URL && script.isEnabled && script.storageSnapshot) {
                         // Site overrides require fresh native storage. Cache only enough to paint before it arrives.
                         part = JSON.stringify({
                             sourceURL: script.sourceURL, isEnabled: true, matches: script.matches,
@@ -1883,7 +1883,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                         });
                     } else continue;
                     const partBytes = encoder.encode(part).length + (parts.length > 0 ? 1 : 0);
-                    if (bytes + partBytes <= SAFARIPLUS_WARM_START_MAX_BYTES) {
+                    if (bytes + partBytes <= NIMB_WARM_START_MAX_BYTES) {
                         parts.push(part);
                         bytes += partBytes;
                     }
@@ -1912,7 +1912,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
         requestUserScripts(attempt = 0, generation = this.documentStartRequestGeneration) {
             if (this.pageHidden || generation !== this.documentStartRequestGeneration) return;
             const url = window.location.href;
-            safariPlusLog(`[Safari+] Requesting userscripts for URL: ${url}`);
+            nimbLog(`[Nimb] Requesting userscripts for URL: ${url}`);
 
             this.sendNativeRequest('getUserScripts', {
                 url,
@@ -1930,9 +1930,9 @@ if (window.safariPlusUserscriptInjectorHasRun) {
 
                     const scripts = response && response.userScripts ? response.userScripts : [];
                     this.persistWarmStartScripts(scripts);
-                    if (!scripts.some(script => script && script.sourceURL === SAFARIPLUS_DARK_READER_URL)) this.removeDarkReaderGuard();
+                    if (!scripts.some(script => script && script.sourceURL === NIMB_DARK_READER_URL)) this.removeDarkReaderGuard();
                     this.enableReturnYouTubeDislikePrefetch(scripts);
-                    if (scripts.length === 0) safariPlusLog('[Safari+] No userscripts found in getUserScripts response.');
+                    if (scripts.length === 0) nimbLog('[Nimb] No userscripts found in getUserScripts response.');
                     this.injectUserScripts(scripts, generation);
                 })
                 .catch((error) => {
@@ -1969,10 +1969,10 @@ if (window.safariPlusUserscriptInjectorHasRun) {
         retryUserScriptRequest(attempt, error, generation = this.documentStartRequestGeneration) {
             const delay = this.userScriptRequestRetryDelays[attempt];
             if (typeof delay !== 'number') {
-                safariPlusError('[Safari+] Failed to request userscripts:', error);
+                nimbError('[Nimb] Failed to request userscripts:', error);
                 return;
             }
-            safariPlusError(`[Safari+] Userscript request ${attempt + 1} failed, retrying in ${delay} ms:`, error);
+            nimbError(`[Nimb] Userscript request ${attempt + 1} failed, retrying in ${delay} ms:`, error);
 
             setTimeout(() => {
                 if (generation === this.documentStartRequestGeneration) {
@@ -1983,31 +1983,31 @@ if (window.safariPlusUserscriptInjectorHasRun) {
 
         setupMessageListener() {
             if (this.messageListenerAttached) {
-                safariPlusLog('[Safari+] Message listener already attached.');
+                nimbLog('[Nimb] Message listener already attached.');
                 return;
             }
-            safariPlusLog('[Safari+] Setting up message listener.');
+            nimbLog('[Nimb] Setting up message listener.');
 
             if (typeof browser !== 'undefined' && browser.runtime && browser.runtime.onMessage) {
-                safariPlusLog('[Safari+] Using browser.runtime.onMessage for listening.');
+                nimbLog('[Nimb] Using browser.runtime.onMessage for listening.');
                 listenWhileShown(browser.runtime.onMessage, (message) => {
-                    safariPlusLog('[Safari+] Received message via browser.runtime.onMessage:', message);
+                    nimbLog('[Nimb] Received message via browser.runtime.onMessage:', message);
 
-                    if (message && message.type === 'safariplus:clearDocumentStartSessionCache') {
+                    if (message && message.type === 'nimb:clearDocumentStartSessionCache') {
                         this.invalidateDocumentStartSessionCache();
                         return Promise.resolve({ ok: true });
                     }
 
-                    if (message && message.type === 'safariplus:menu:invokeCommand') {
+                    if (message && message.type === 'nimb:menu:invokeCommand') {
                         return this.invokeMenuCommand(message.bridgeId, message.commandId);
                     }
 
-                    if (message && message.type === 'safariplus:menu:syncState') {
+                    if (message && message.type === 'nimb:menu:syncState') {
                         this.syncMenuCommandsToBackground();
                         return Promise.resolve({ ok: true });
                     }
 
-                    if (message && message.type === 'safariplus:gm-port-message') {
+                    if (message && message.type === 'nimb:gm-port-message') {
                         // Isolated wrappers receive this directly from runtime.onMessage.
                         return Promise.resolve({ ok: true });
                     }
@@ -2020,33 +2020,33 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                     }
 
                     if (scriptsToInject) {
-                        safariPlusLog('[Safari+] Extracted userscripts from message (browser.runtime.onMessage):', scriptsToInject);
+                        nimbLog('[Nimb] Extracted userscripts from message (browser.runtime.onMessage):', scriptsToInject);
                         this.injectUserScripts(scriptsToInject);
                     } else {
-                        safariPlusLog('[Safari+] No userscripts found in received message (browser.runtime.onMessage).');
+                        nimbLog('[Nimb] No userscripts found in received message (browser.runtime.onMessage).');
                     }
 
                 });
                 this.messageListenerAttached = true;
                 this.extensionContextAvailable = true;
-                safariPlusLog('[Safari+] browser.runtime.onMessage listener attached.');
+                nimbLog('[Nimb] browser.runtime.onMessage listener attached.');
             } else {
                 if (!this.extensionContextUnavailableLogged) {
                     this.extensionContextUnavailableLogged = true;
-                    safariPlusWarn('[Safari+] Extension context is unavailable in this frame.');
+                    nimbWarn('[Nimb] Extension context is unavailable in this frame.');
                 }
             }
         }
 
         injectUserScripts(userScripts, generation = this.documentStartRequestGeneration) {
             if (this.pageHidden || generation !== this.documentStartRequestGeneration) return;
-            safariPlusLog('[Safari+] injectUserScripts called with:', userScripts);
+            nimbLog('[Nimb] injectUserScripts called with:', userScripts);
             if (!Array.isArray(userScripts)) {
-                safariPlusWarn('[Safari+] injectUserScripts called with non-array:', userScripts);
+                nimbWarn('[Nimb] injectUserScripts called with non-array:', userScripts);
                 return;
             }
             if (userScripts.length === 0) {
-                safariPlusLog('[Safari+] No userscripts to inject.');
+                nimbLog('[Nimb] No userscripts to inject.');
                 return;
             }
             const runAtPriority = { 'document-start': 0, 'document-body': 1, 'document-end': 2, 'document-idle': 3 };
@@ -2067,7 +2067,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                     this.ensureScriptPayload(script)
                         .then(fullScript => this.prefetchScriptValidation(fullScript))
                         .catch(error => {
-                            safariPlusWarn(`[Safari+] Failed to preload userscript payload for ${script.name}:`, error);
+                            nimbWarn(`[Nimb] Failed to preload userscript payload for ${script.name}:`, error);
                         });
                 });
 
@@ -2078,7 +2078,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                     await this.injectUserScript(script, generation);
                 }
             };
-            runInOrder().catch(error => safariPlusWarn('[Safari+] Ordered userscript injection failed:', error));
+            runInOrder().catch(error => nimbWarn('[Nimb] Ordered userscript injection failed:', error));
         }
 
         scriptExecutionKey(script) {
@@ -2088,15 +2088,15 @@ if (window.safariPlusUserscriptInjectorHasRun) {
         async injectUserScript(script, generation = this.documentStartRequestGeneration) {
             if (generation !== this.documentStartRequestGeneration) return;
             if (!script || !script.name) {
-                safariPlusWarn('[Safari+] Attempted to inject invalid script object:', script);
+                nimbWarn('[Nimb] Attempted to inject invalid script object:', script);
                 return;
             }
-            safariPlusLog(`[Safari+] Processing userscript: ${script.name}`);
+            nimbLog(`[Nimb] Processing userscript: ${script.name}`);
 
             const executionKey = this.scriptExecutionKey(script);
             if (this.injectedScripts.has(executionKey)) {
                 this.notifyPageFeatures(executionKey, script.runtimeFeatures);
-                safariPlusLog(`[Safari+] Userscript ${script.name} already injected. Skipping.`);
+                nimbLog(`[Nimb] Userscript ${script.name} already injected. Skipping.`);
                 return;
             }
             // A copy of this script may still be in flight, usually a warm-start
@@ -2141,7 +2141,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
         }
 
         prefetchScriptValidation(script) {
-            if (!script || !script.id || script.__safariplusWarmStart === true) return;
+            if (!script || !script.id || script.__nimbWarmStart === true) return;
             if (!Number.isSafeInteger(script.payloadRevision) || script.payloadRevision < 0) return;
             const executionKey = this.scriptExecutionKey(script);
             if (this.injectedScripts.has(executionKey)) return;
@@ -2160,7 +2160,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 return false;
             }
             const executionKey = this.scriptExecutionKey(script);
-            const warmValidation = script.__safariplusWarmStart === true
+            const warmValidation = script.__nimbWarmStart === true
                 ? this.warmStartValidationPromises.get(executionKey)
                 : null;
             let result;
@@ -2181,10 +2181,10 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 }
             }
             if (!result || result.ok !== true) {
-                if (result && result.error) safariPlusLog(`[Safari+] Native execution validation rejected ${script.name}: ${result.error}`);
+                if (result && result.error) nimbLog(`[Nimb] Native execution validation rejected ${script.name}: ${result.error}`);
                 // The script list changed after native sent this copy. Ask for
                 // the current one, once: a copy from that request never asks again.
-                if (result && result.error === 'userscript-state-changed' && script.__safariplusWarmStart !== true
+                if (result && result.error === 'userscript-state-changed' && script.__nimbWarmStart !== true
                     && generation === this.documentStartRequestGeneration
                     && generation !== this.stateChangeRetryGeneration) {
                     this.stateChangeRetryGeneration = generation + 1;
@@ -2199,7 +2199,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             if (generation !== this.documentStartRequestGeneration) return;
             // Check @noframes directive - skip if in iframe
             if (script.noframes && window !== window.top) {
-                safariPlusLog(`[Safari+] Skipping ${script.name} in iframe due to @noframes directive`);
+                nimbLog(`[Nimb] Skipping ${script.name} in iframe due to @noframes directive`);
                 return;
             }
             // Userstyles bypass the userscript machinery entirely: the payload is
@@ -2235,7 +2235,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             if (!this.shouldRunScript(script)) {
                 // Add to pending scripts if it's not ready to run
                 if (!this.pendingScripts.some(s => s.name === script.name)) {
-                    safariPlusLog(`[Safari+] Adding ${script.name} to pending scripts list.`);
+                    nimbLog(`[Nimb] Adding ${script.name} to pending scripts list.`);
                     this.pendingScripts.push(script);
                     this.setupDocumentEventListeners();
                 }
@@ -2244,7 +2244,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
 
             const executionKey = this.scriptExecutionKey(script);
             this.injectingScripts.set(executionKey, generation);
-            const warmStart = script.__safariplusWarmStart === true;
+            const warmStart = script.__nimbWarmStart === true;
             if (warmStart) {
                 // The warm-start cache belongs to the page. Strip every bridge field
                 // before the first await. Cached page code receives no native capability.
@@ -2279,7 +2279,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                     delete fullScript.xhrBridgeId;
                     delete fullScript.portBridgeId;
                 }
-                safariPlusLog(`[Safari+] Injecting userscript: ${fullScript.name} (mode: ${injectInto})`);
+                nimbLog(`[Nimb] Injecting userscript: ${fullScript.name} (mode: ${injectInto})`);
 
                 // Page-world injection requires an element parent. Start fetching
                 // document-start scripts immediately, but wait only until <html>
@@ -2288,7 +2288,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                     await this.waitForDocumentRoot();
                     if (generation !== this.documentStartRequestGeneration) return;
                     if (fullScript.runAt === 'document-start' && !getCspNonce()) {
-                        if (fullScript.safariplusWaitForCspNonce || !this.inlinePageScriptsCanRun()) {
+                        if (fullScript.nimbWaitForCspNonce || !this.inlinePageScriptsCanRun()) {
                             await this.waitForCspNonce();
                         }
                     }
@@ -2318,7 +2318,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 } else if (injectInto === 'auto') {
                     // Try page context first, fall back to content if CSP blocks
                     if (!this.tryInjectInPageContext(fullScript)) {
-                        safariPlusLog(`[Safari+] Page injection blocked (likely CSP), falling back to content context for ${fullScript.name}`);
+                        nimbLog(`[Nimb] Page injection blocked (likely CSP), falling back to content context for ${fullScript.name}`);
                         this.injectInContentContext(fullScript);
                     }
                 } else {
@@ -2328,7 +2328,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
 
                 if (generation === this.documentStartRequestGeneration) {
                     this.injectedScripts.add(executionKey);
-                    safariPlusLog(`[Safari+] Successfully injected and registered userscript: ${fullScript.name} at ${fullScript.runAt || 'document-end'}`);
+                    nimbLog(`[Nimb] Successfully injected and registered userscript: ${fullScript.name} at ${fullScript.runAt || 'document-end'}`);
                 }
             } finally {
                 if (this.injectingScripts.get(executionKey) === generation) {
@@ -2346,7 +2346,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 id: script.id || '',
                 version: script.version || '1.0.0',
                 description: script.description || '',
-                namespace: script.namespace || 'safariplus',
+                namespace: script.namespace || 'nimb',
                 updateURL: script.updateURL || '',
                 downloadURL: script.downloadURL || '',
                 resources: script.resources || {},
@@ -2355,7 +2355,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 exposeGMGlobals: isContent || exposePageGlobals,
                 exposePageGlobals,
                 storageBridgeKind: isContent ? 'content' : (isTubeCleanerPageScript(script) ? 'tube' : (exposePageGlobals ? 'popup' : 'none')),
-                debug: SAFARIPLUS_DEBUG_LOGGING
+                debug: NIMB_DEBUG_LOGGING
             };
         }
 
@@ -2363,7 +2363,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             if (!features || typeof features !== 'object') return;
             const scriptElement = this.pageFeatureBridges.get(executionKey);
             if (!scriptElement || typeof scriptElement.dispatchEvent !== 'function') return;
-            scriptElement.dispatchEvent(new CustomEvent('safariplus-features-update', {
+            scriptElement.dispatchEvent(new CustomEvent('nimb-features-update', {
                 detail: JSON.stringify(features)
             }));
         }
@@ -2386,7 +2386,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             }
             (document.head || document.documentElement).appendChild(scriptElement);
             scriptElement.remove();
-            safariPlusLog(`[Safari+] Injected ${script.name} in page context via <script> tag`);
+            nimbLog(`[Nimb] Injected ${script.name} in page context via <script> tag`);
         }
 
         // Try page context, return false if CSP blocks
@@ -2403,7 +2403,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 const env = createGMRuntime(cfg, {
                     menuBridgeId: script.menuBridgeId || '',
                     portBridgeId: script.portBridgeId || '',
-                    contentMenuBridge: window.__safariPlusMenuCommandBridge || null,
+                    contentMenuBridge: window.__nimbMenuCommandBridge || null,
                     sendMessage: typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage
                         ? (msg) => browser.runtime.sendMessage(msg) : null,
                     listenPort: typeof browser !== 'undefined' && browser.runtime && browser.runtime.onMessage
@@ -2413,15 +2413,15 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                 const executeScript = new Function(...params, `'use strict';\n${script.content}\n`);
                 try {
                     executeScript(...params.map(name => env[name]));
-                    safariPlusLog(`[Safari+ UserScript] Finished executing: ${cfg.name}`);
+                    nimbLog(`[Nimb UserScript] Finished executing: ${cfg.name}`);
                 } catch (error) {
-                    safariPlusError(`[Safari+ UserScript Execution Error] in ${cfg.name}:`, error);
-                    safariPlusError('[Safari+ UserScript Error Stack]:', error && error.stack);
-                    safariPlusWarn(`[Safari+] Error in userscript "${cfg.name}": ${error && error.message ? error.message : String(error)}`);
+                    nimbError(`[Nimb UserScript Execution Error] in ${cfg.name}:`, error);
+                    nimbError('[Nimb UserScript Error Stack]:', error && error.stack);
+                    nimbWarn(`[Nimb] Error in userscript "${cfg.name}": ${error && error.message ? error.message : String(error)}`);
                 }
-                safariPlusLog(`[Safari+] Injected ${script.name} in content context (CSP-safe)`);
+                nimbLog(`[Nimb] Injected ${script.name} in content context (CSP-safe)`);
             } catch (error) {
-                safariPlusError(`[Safari+] Content context execution failed for ${script.name}:`, error);
+                nimbError(`[Nimb] Content context execution failed for ${script.name}:`, error);
             }
         }
 
@@ -2432,9 +2432,9 @@ if (window.safariPlusUserscriptInjectorHasRun) {
         injectStyleElement(style, css) {
             const styleElement = document.createElement('style');
             styleElement.textContent = css;
-            styleElement.setAttribute('data-safariplus-userstyle', style.name || '');
+            styleElement.setAttribute('data-nimb-userstyle', style.name || '');
             (document.head || document.documentElement).appendChild(styleElement);
-            safariPlusLog(`[Safari+] Injected userstyle ${style.name} (${css.length} chars)`);
+            nimbLog(`[Nimb] Injected userstyle ${style.name} (${css.length} chars)`);
             return styleElement;
         }
 
@@ -2443,7 +2443,7 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             const readyState = document.readyState;
             let shouldRun = false;
 
-            safariPlusLog(`[Safari+] Checking shouldRunScript for ${script.name}: runAt='${runAt}', document.readyState='${readyState}'`);
+            nimbLog(`[Nimb] Checking shouldRunScript for ${script.name}: runAt='${runAt}', document.readyState='${readyState}'`);
 
             switch (runAt) {
                 case 'document-start':
@@ -2459,15 +2459,15 @@ if (window.safariPlusUserscriptInjectorHasRun) {
                     shouldRun = readyState === 'complete';
                     break;
                 default:
-                    safariPlusWarn(`[Safari+] Unknown runAt value: '${runAt}' for script ${script.name}. Defaulting to document-end behavior.`);
+                    nimbWarn(`[Nimb] Unknown runAt value: '${runAt}' for script ${script.name}. Defaulting to document-end behavior.`);
                     shouldRun = readyState === 'interactive' || readyState === 'complete';
                     break;
             }
             
             if (!shouldRun) {
-                safariPlusLog(`[Safari+] Userscript ${script.name} will NOT run at this time (runAt: '${runAt}', readyState: '${readyState}').`);
+                nimbLog(`[Nimb] Userscript ${script.name} will NOT run at this time (runAt: '${runAt}', readyState: '${readyState}').`);
             } else {
-                safariPlusLog(`[Safari+] Userscript ${script.name} WILL run at this time (runAt: '${runAt}', readyState: '${readyState}').`);
+                nimbLog(`[Nimb] Userscript ${script.name} WILL run at this time (runAt: '${runAt}', readyState: '${readyState}').`);
             }
             return shouldRun;
         }
@@ -2478,13 +2478,13 @@ if (window.safariPlusUserscriptInjectorHasRun) {
             return `(function() {
     const __g = (${PAGE_GM_RUNTIME_SRC})(${JSON.stringify(cfg)});
     const { GM, GM_info, GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_getResourceURL, GM_getResourceUrl, GM_getResourceText, GM_addElement, GM_addValueChangeListener, GM_removeValueChangeListener, GM_addStyle, GM_setClipboard, GM_openInTab, GM_notification, GM_download, GM_xmlhttpRequest, GM_xmlHttpRequest, GM_registerMenuCommand, GM_unregisterMenuCommand, unsafeWindow, __runWindow } = __g;
-    var __safariPlusRunUserScript = function(${exposePageGlobals ? 'window' : ''}) {
+    var __nimbRunUserScript = function(${exposePageGlobals ? 'window' : ''}) {
 ${script.content}
     };
     try {
-        __safariPlusRunUserScript(${exposePageGlobals ? '__runWindow' : ''});
+        __nimbRunUserScript(${exposePageGlobals ? '__runWindow' : ''});
     } catch (error) {
-        console.error('[Safari+ UserScript Execution Error] in', ${JSON.stringify(cfg.name)}, error);
+        console.error('[Nimb UserScript Execution Error] in', ${JSON.stringify(cfg.name)}, error);
     }
 })();`;
         }
@@ -2497,5 +2497,5 @@ ${script.content}
 
 // Ensure that if this script is injected multiple times (e.g. in iframes),
 // each frame gets its own engine, but a single frame doesn't run it multiple times.
-// The window.safariPlusUserscriptInjectorHasRun flag handles the single-frame case.
+// The window.nimbUserscriptInjectorHasRun flag handles the single-frame case.
 })();

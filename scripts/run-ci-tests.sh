@@ -10,7 +10,7 @@ touch "$TMP/started"
 # domain, so drop the ones this run created.
 cleanup() {
   find "$HOME/Library/Preferences" -maxdepth 1 -name '*.plist' -newer "$TMP/started" \
-    \( -iname '*test*' -o -iname '*probe*' -o -name 'safariplus.*' -o -name 'issue-*' \) -delete 2>/dev/null || true
+    \( -iname '*test*' -o -iname '*probe*' -o -name 'nimb.*' -o -name 'issue-*' \) -delete 2>/dev/null || true
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -33,28 +33,28 @@ fi
 
 # CI supplies its cached build directory. Local tests use the signed build
 # Safari already uses instead of creating another unsigned app installation.
-if [[ -z "${SAFARIPLUS_DERIVED_DATA:-}" ]]; then
-  for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/SafariPlus-*/Build/Products/Debug/SafariPlus.app; do
+if [[ -z "${NIMB_DERIVED_DATA:-}" ]]; then
+  for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/Nimb-*/Build/Products/Debug/Nimb.app; do
     if [[ -d "$candidate" ]]; then
-      SAFARIPLUS_DERIVED_DATA="${candidate%/Build/Products/Debug/SafariPlus.app}"
+      NIMB_DERIVED_DATA="${candidate%/Build/Products/Debug/Nimb.app}"
       break
     fi
   done
 fi
-: "${SAFARIPLUS_DERIVED_DATA:?Set SAFARIPLUS_DERIVED_DATA to the existing signed Xcode build directory (add SAFARIPLUS_UNSIGNED=1 for an unsigned one)}"
+: "${NIMB_DERIVED_DATA:?Set NIMB_DERIVED_DATA to the existing signed Xcode build directory (add NIMB_UNSIGNED=1 for an unsigned one)}"
 build_args=()
-# The app scheme builds SafariPlusCore too, and catches app and extension
+# The app scheme builds NimbCore too, and catches app and extension
 # code that no longer compiles against it. CI's build jobs already compile the
 # app, so here CI builds only the framework.
-scheme=SafariPlus
+scheme=Nimb
 if [[ "${CI:-}" == "true" ]]; then
-  scheme=SafariPlusCore
+  scheme=NimbCore
   build_args+=(CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES)
-elif [[ "${SAFARIPLUS_UNSIGNED:-}" == 1 ]]; then
+elif [[ "${NIMB_UNSIGNED:-}" == 1 ]]; then
   # For a local build directory made with CODE_SIGNING_ALLOWED=NO.
   build_args+=(CODE_SIGNING_ALLOWED=NO)
 fi
-CORE_DERIVED_DATA="$SAFARIPLUS_DERIVED_DATA"
+CORE_DERIVED_DATA="$NIMB_DERIVED_DATA"
 # Xcode resolves the WBEngine package against this XCFramework, so it must be
 # current before the build starts.
 echo "[test] building WBE.xcframework"
@@ -65,7 +65,7 @@ echo "[test] building WBE.xcframework"
 echo "[test] building $scheme"
 (
   started=$SECONDS
-  xcodebuild -project SafariPlus.xcodeproj \
+  xcodebuild -project Nimb.xcodeproj \
     -scheme "$scheme" \
     -configuration Debug \
     -destination 'platform=macOS,arch=arm64' \
@@ -78,14 +78,14 @@ echo "[test] building $scheme"
 ) &
 core_build=$!
 CORE_PRODUCTS="$CORE_DERIVED_DATA/Build/Products/Debug"
-export SAFARIPLUS_CORE_PRODUCTS="$CORE_PRODUCTS"
+export NIMB_CORE_PRODUCTS="$CORE_PRODUCTS"
 COMPILER_BUNDLES=(
-  SAFARIPLUS_LESS_BUNDLE="$ROOT/SafariPlusCore/Resources/UserStyleCompiler/less.min.js"
-  SAFARIPLUS_STYLUS_BUNDLE="$ROOT/SafariPlusCore/Resources/UserStyleCompiler/stylus/stylus-jsc.js"
+  NIMB_LESS_BUNDLE="$ROOT/NimbCore/Resources/UserStyleCompiler/less.min.js"
+  NIMB_STYLUS_BUNDLE="$ROOT/NimbCore/Resources/UserStyleCompiler/stylus/stylus-jsc.js"
 )
 
 # Native tests are queued as scripts in $TMP/jobs and run in parallel. Jobs of
-# kind "core" start once the SafariPlusCore build above has finished.
+# kind "core" start once the NimbCore build above has finished.
 mkdir "$TMP/jobs"
 job_count=0
 job() {
@@ -108,18 +108,18 @@ compile_core_test() {
   local test="$2"
   shift 2
   local test_source="$TMP/$name.swift"
-  if grep -Eq '^(@testable )?import SafariPlusCore' "$test"; then
+  if grep -Eq '^(@testable )?import NimbCore' "$test"; then
     cp "$test" "$test_source"
   else
     {
-      echo 'import SafariPlusCore'
+      echo 'import NimbCore'
       cat "$test"
     } > "$test_source"
   fi
   job core "$name ($test)"
   step swiftc -parse-as-library \
     -F "$CORE_PRODUCTS" -I "$CORE_PRODUCTS" -I "$CORE_PRODUCTS/include" -L "$CORE_PRODUCTS" \
-    -framework SafariPlusCore \
+    -framework NimbCore \
     -Xlinker -rpath -Xlinker "$CORE_PRODUCTS" \
     "$@" "$test_source" -o "$TMP/$name"
   step "$TMP/$name"
@@ -136,63 +136,63 @@ compile_direct_test() {
 
 # Standalone AppKit / WebKit tests (run concurrently with the core framework build).
 compile_direct_test macos-ui \
-  SafariPlus/InfoPresentation.swift \
-  SafariPlus/MacReorderableList.swift \
-  SafariPlus/LiquidGlassDesignSystem.swift \
-  SafariPlus/SwiftUICompatibility.swift \
-  SafariPlus/Haptics.swift \
-  SafariPlus/ListDisplayOrder.swift \
-  SafariPlus/StableSnapshot.swift \
-  SafariPlus/AppTabView.swift \
-  SafariPlus/MainWindowFrameRestorer.swift \
-  SafariPlus/SwipeBackNavigation.swift \
+  Nimb/InfoPresentation.swift \
+  Nimb/MacReorderableList.swift \
+  Nimb/LiquidGlassDesignSystem.swift \
+  Nimb/SwiftUICompatibility.swift \
+  Nimb/Haptics.swift \
+  Nimb/ListDisplayOrder.swift \
+  Nimb/StableSnapshot.swift \
+  Nimb/AppTabView.swift \
+  Nimb/MainWindowFrameRestorer.swift \
+  Nimb/SwipeBackNavigation.swift \
   scripts/test_macos_ui.swift
 compile_direct_test userscript-world-isolation scripts/test_userscript_world_isolation.swift
 
-# Core-module API tests (linked against the freshly built SafariPlusCore framework).
+# Core-module API tests (linked against the freshly built NimbCore framework).
 job core "policy proofs and Swift conformance"
 step npm --prefix scripts/proofs ci --ignore-scripts --no-audit --no-fund
 step npm --prefix scripts/proofs test
 
 compile_core_test content-blocker-pipeline scripts/test_content_blocker_pipeline.swift \
-  scripts/helpers/content_blocker_verdict.swift SafariPlus/ListDisplayOrder.swift
+  scripts/helpers/content_blocker_verdict.swift Nimb/ListDisplayOrder.swift
 compile_core_test content-blocker-cache-fast-paths scripts/test_content_blocker_cache_fast_paths.swift
 compile_core_test zapper scripts/test_zapper.swift
 compile_core_test site-and-feature-preferences scripts/test_site_and_feature_preferences.swift
 compile_core_test userscripts scripts/test_userscripts.swift
-compile_core_test backup-restore scripts/test_backup_restore.swift SafariPlus/BackupManager.swift
+compile_core_test backup-restore scripts/test_backup_restore.swift Nimb/BackupManager.swift
 compile_core_test protobuf-and-persistence scripts/test_protobuf_and_persistence.swift
 compile_core_test filter-downloads-and-validation scripts/test_filter_downloads_and_validation.swift
 compile_core_test auto-update-and-locks scripts/test_auto_update_and_locks.swift
 compile_core_test dnr-rules scripts/test_dnr_rules.swift
 compile_core_test extension-rulesets scripts/test_extension_rulesets.swift
 compile_core_test catalog-and-app-presentation scripts/test_catalog_and_app_presentation.swift \
-  SafariPlus/FilterListSetup.swift \
-  SafariPlus/AnnoyanceTopic.swift \
-  SafariPlus/FilterListLoader.swift \
-  SafariPlus/LocalizationHelpers.swift \
-  SafariPlus/ConcurrentLogManager.swift \
-  SafariPlus/LogTimeZone.swift \
-  SafariPlus/FilterListPresentation.swift \
-  SafariPlus/ListDisplayOrder.swift \
-  SafariPlus/ContentRowMetadata.swift \
-  SafariPlus/LiquidGlassDesignSystem.swift \
-  SafariPlus/Haptics.swift \
-  SafariPlus/SwiftUICompatibility.swift \
-  SafariPlus/FilterListDuplicates.swift \
-  SafariPlus/ApplyFilterConfiguration.swift \
-  SafariPlus/ApplyChangesViewModel.swift \
-  SafariPlus/SafariExtensionSetupSupport.swift \
-  SafariPlus/AppMode.swift \
-  SafariPlus/BasicBundle.swift \
-  SafariPlus/FilterCategorySupport.swift \
-  SafariPlus/SafariHealth.swift \
-  SafariPlus/AdGuardSyntaxHighlighter.swift
+  Nimb/FilterListSetup.swift \
+  Nimb/AnnoyanceTopic.swift \
+  Nimb/FilterListLoader.swift \
+  Nimb/LocalizationHelpers.swift \
+  Nimb/ConcurrentLogManager.swift \
+  Nimb/LogTimeZone.swift \
+  Nimb/FilterListPresentation.swift \
+  Nimb/ListDisplayOrder.swift \
+  Nimb/ContentRowMetadata.swift \
+  Nimb/LiquidGlassDesignSystem.swift \
+  Nimb/Haptics.swift \
+  Nimb/SwiftUICompatibility.swift \
+  Nimb/FilterListDuplicates.swift \
+  Nimb/ApplyFilterConfiguration.swift \
+  Nimb/ApplyChangesViewModel.swift \
+  Nimb/SafariExtensionSetupSupport.swift \
+  Nimb/AppMode.swift \
+  Nimb/BasicBundle.swift \
+  Nimb/FilterCategorySupport.swift \
+  Nimb/SafariHealth.swift \
+  Nimb/AdGuardSyntaxHighlighter.swift
 
 job core "userstyle-compiler (scripts/test_userstyle_compiler.swift)"
 step swiftc -parse-as-library \
   -F "$CORE_PRODUCTS" -I "$CORE_PRODUCTS" -I "$CORE_PRODUCTS/include" -L "$CORE_PRODUCTS" \
-  -framework SafariPlusCore -Xlinker -rpath -Xlinker "$CORE_PRODUCTS" \
+  -framework NimbCore -Xlinker -rpath -Xlinker "$CORE_PRODUCTS" \
   scripts/test_userstyle_compiler.swift -o "$TMP/userstyle-compiler"
 step env "${COMPILER_BUNDLES[@]}" "$TMP/userstyle-compiler"
 
@@ -200,7 +200,7 @@ for test in scripts/test_*.sh; do
   queue direct bash "$test"
 done
 
-JOBS="${SAFARIPLUS_TEST_JOBS:-$(sysctl -n hw.ncpu)}"
+JOBS="${NIMB_TEST_JOBS:-$(sysctl -n hw.ncpu)}"
 run_jobs() {
   local file
   for file in "$TMP"/jobs/*."$1".sh; do
@@ -229,6 +229,6 @@ for log in "$TMP"/jobs/*.log; do
   echo "=== FAILED: $(head -1 "$log")"
   cat "$log"
 done
-if [[ -e "$TMP/core-build.failed" ]]; then echo "SafariPlusCore build failed; core tests did not run"; exit 1; fi
+if [[ -e "$TMP/core-build.failed" ]]; then echo "NimbCore build failed; core tests did not run"; exit 1; fi
 if (( failed > 0 )); then echo "$failed of $job_count native tests failed"; exit 1; fi
 echo "All $job_count native tests passed"

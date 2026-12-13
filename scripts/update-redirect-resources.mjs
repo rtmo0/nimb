@@ -11,8 +11,8 @@ const projectRoot = path.dirname(__dirname);
 const DEFAULT_VERSION = '3.0.0';
 const version = process.argv[2] || DEFAULT_VERSION;
 
-const outputDir = path.join(projectRoot, 'SafariPlus Extension', 'Resources', 'redirects');
-const swiftOutputFile = path.join(projectRoot, 'SafariPlusCore', 'RedirectResourceCatalog.swift');
+const outputDir = path.join(projectRoot, 'Nimb Extension', 'Resources', 'redirects');
+const swiftOutputFile = path.join(projectRoot, 'NimbCore', 'RedirectResourceCatalog.swift');
 
 // Content type to file extension mapping
 const contentTypeExtensions = {

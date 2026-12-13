@@ -8,6 +8,6 @@
 		<string>Application</string>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Safari+ adds downloaded audio to your Music library and playlist.</string>
+	<string>Nimb adds downloaded audio to your Music library and playlist.</string>
 </dict>
 </plist>

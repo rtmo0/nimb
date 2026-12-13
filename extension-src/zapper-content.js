@@ -1,4 +1,4 @@
-// Safari+ Element Zapper — lightweight rule-applier (WebExtension content script)
+// Nimb Element Zapper — lightweight rule-applier (WebExtension content script)
 //
 // - Persists per-site CSS selectors in browser.storage.local
 // - Applies saved selectors on every page load
@@ -20,16 +20,16 @@
   }
 
   // One copy per document.
-  if (window.__safariplusZapperLoaded) return;
-  window.__safariplusZapperLoaded = true;
+  if (window.__nimbZapperLoaded) return;
+  window.__nimbZapperLoaded = true;
 
-  const STORAGE_PREFIX = 'safariplus.zapperRules.v1:';
-  const META_PREFIX = 'safariplus.zapperMeta.v1:';
+  const STORAGE_PREFIX = 'nimb.zapperRules.v1:';
+  const META_PREFIX = 'nimb.zapperMeta.v1:';
   // Until native answers on a fresh page, the last known pause keeps rules off.
-  const PAUSED_CACHE_KEY = 'safariplus.zapperPaused.v1';
-  const HAS_RULES_CACHE_KEY = 'safariplus.zapperHasRules.v1';
-  const STYLE_ID = 'safariplus-zapper-style';
-  const TEMP_STYLE_ID = 'safariplus-zapper-temp-style';
+  const PAUSED_CACHE_KEY = 'nimb.zapperPaused.v1';
+  const HAS_RULES_CACHE_KEY = 'nimb.zapperHasRules.v1';
+  const STYLE_ID = 'nimb-zapper-style';
+  const TEMP_STYLE_ID = 'nimb-zapper-temp-style';
   const MAX_RULES_PER_SITE = 200;
   // Native state changes are pushed through the background port. Keep only a
   // coarse top-frame fallback for Safari sessions where that port is lost.
@@ -96,7 +96,7 @@
     if (!host) return null;
     try {
       return await withTimeout(browser.runtime.sendMessage({
-        action: 'safariplus:zapper:setDisabled',
+        action: 'nimb:zapper:setDisabled',
         hostname: host,
         disabled: Boolean(disabled)
       }), NATIVE_MESSAGE_TIMEOUT_MS, 'Zapper state update timed out.');
@@ -107,7 +107,7 @@
 
   async function migrateLegacyZapperRulesDisabled(host, rules = null, legacyDisabled) {
     if (!host) return false;
-    const key = `safariplus.zapperRulesDisabled.v1:${host}`;
+    const key = `nimb.zapperRulesDisabled.v1:${host}`;
     try {
       if (legacyDisabled === undefined) legacyDisabled = (await browser.storage.local.get(key))[key] === true;
       if (!legacyDisabled) {
@@ -129,7 +129,7 @@
     if (!host) return false;
     try {
       const response = await withTimeout(browser.runtime.sendMessage({
-        action: 'safariplus:getSiteDisabledState',
+        action: 'nimb:getSiteDisabledState',
         host
       }), NATIVE_MESSAGE_TIMEOUT_MS, 'Site state lookup timed out.');
       if (!response || response.ok !== true || typeof response.disabled !== 'boolean') {
@@ -214,7 +214,7 @@
   }
 
   async function loadSiteState(host) {
-    const legacyKey = `safariplus.zapperRulesDisabled.v1:${host}`;
+    const legacyKey = `nimb.zapperRulesDisabled.v1:${host}`;
     const cached = await browser.storage.local.get([
       storageKey(host), metaKey(host), legacyKey, PAUSED_CACHE_KEY, HAS_RULES_CACHE_KEY
     ]).catch(() => ({}));
@@ -262,7 +262,7 @@
     }
     try {
       const response = await withTimeout(browser.runtime.sendMessage({
-        action: 'safariplus:zapper:syncRules',
+        action: 'nimb:zapper:syncRules',
         hostname: host,
         ...payload
       }), NATIVE_MESSAGE_TIMEOUT_MS, 'Zapper sync timed out.');
@@ -290,10 +290,10 @@
   async function fetchRulesFromNative(host) {
     if (!host) return null;
     try {
-      const initialization = globalThis.__safariplusZapperInitialization;
-      delete globalThis.__safariplusZapperInitialization;
+      const initialization = globalThis.__nimbZapperInitialization;
+      delete globalThis.__nimbZapperInitialization;
       const response = await initialization || await withTimeout(browser.runtime.sendMessage({
-        action: 'safariplus:zapper:getRules',
+        action: 'nimb:zapper:getRules',
         hostname: host
       }), NATIVE_MESSAGE_TIMEOUT_MS, 'Zapper fetch timed out.');
       const nativeState = normalizeNativeZapperState(response);
@@ -384,7 +384,7 @@
       if (document.visibilityState === 'hidden') return;
       if (ruleSyncInFlight) return;
       ruleSyncInFlight = true;
-      browser.runtime.sendMessage({ action: 'safariplus:zapper:broadcastReload' })
+      browser.runtime.sendMessage({ action: 'nimb:zapper:broadcastReload' })
         .catch(() => {})
         .finally(() => {
           ruleSyncInFlight = false;
@@ -416,7 +416,7 @@
       && state.rules.length === 0
       && !cached.meta.pendingSync
       && !cached.legacyDisabled
-      && !globalThis.__safariplusZapperInitialization;
+      && !globalThis.__nimbZapperInitialization;
     if (skipNative) return;
 
     const nativeState = await fetchRulesFromNative(state.host);
@@ -476,7 +476,7 @@
     window.addEventListener('pageshow', (e) => { if (e.persisted) event.addListener(listener); });
   };
 
-  globalThis.__safariplusZapperCore = {
+  globalThis.__nimbZapperCore = {
     STYLE_ID,
     MAX_RULES_PER_SITE,
     state,
@@ -491,7 +491,7 @@
 
   listenWhileShown(browser.runtime.onMessage, (message, _sender, sendResponse) => {
     if (!message || typeof message !== 'object') return;
-    if (message.type === 'safariplus:zapper:reloadRules') {
+    if (message.type === 'nimb:zapper:reloadRules') {
       const reply = (payload) => {
         if (typeof sendResponse === 'function') sendResponse(payload);
         return payload;

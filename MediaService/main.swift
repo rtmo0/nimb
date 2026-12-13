@@ -2,12 +2,12 @@
 //  main.swift
 //  MediaService
 //
-//  An unsandboxed XPC service inside Safari+.app. It runs yt-dlp and ffmpeg,
+//  An unsandboxed XPC service inside Nimb.app. It runs yt-dlp and ffmpeg,
 //  which the sandboxed app cannot launch, and talks to the Music app.
 //
 
 import Foundation
-import SafariPlusCore
+import NimbCore
 
 final class ServiceDelegate: NSObject, NSXPCListenerDelegate {
     // One exported object for every connection, so the queue outlives reconnects.

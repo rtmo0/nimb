@@ -1,8 +1,8 @@
 import Foundation
-@testable import SafariPlusCore
+@testable import NimbCore
 
 // How selected lists split between the one content blocker and the
-// declarativeNetRequest rulesets bundled with the Safari+ extension.
+// declarativeNetRequest rulesets bundled with the Nimb extension.
 
 private func fail(_ message: String) -> Never {
     fputs("FAIL: \(message)\n", stderr)

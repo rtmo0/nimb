@@ -3,7 +3,7 @@
 //  MediaService
 //
 //  Runs Claude Code and Codex for the app, signed in with the user's own
-//  subscription. Safari+ never sees or keeps the login: each program keeps
+//  subscription. Nimb never sees or keeps the login: each program keeps
 //  it in its own home (~/.claude, ~/.codex), as when used in Terminal.
 //  Like AI Studio's SubscriptionBackend (Apache-2.0), from which this is
 //  ported, it answers in words only: Claude Code runs with its tools off,
@@ -11,7 +11,7 @@
 //
 
 import Foundation
-import SafariPlusCore
+import NimbCore
 
 struct AIRunnerError: LocalizedError {
     let message: String
@@ -70,7 +70,7 @@ enum AIPrograms {
 
     /// A new empty folder for one run, so there is nothing of the user's for the program to look at.
     static func emptyFolder() throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SafariPlusAI-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("NimbAI-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
     }
@@ -166,7 +166,7 @@ final class CodexServer: @unchecked Sendable {
     var lastErrors: String { lock.withLock { errorTail } }
 
     func connect() async throws {
-        _ = try await request("initialize", ["clientInfo": ["name": "safari_plus", "title": "Safari+", "version": "1.0"]])
+        _ = try await request("initialize", ["clientInfo": ["name": "safari_plus", "title": "Nimb", "version": "1.0"]])
         try notify("initialized")
     }
 
@@ -625,7 +625,7 @@ actor AIRunner {
 
         try await server.connect()
         guard try await server.account().signedIn else {
-            throw AIRunnerError("ChatGPT isn’t signed in. Sign in under Safari+ Settings › AI.")
+            throw AIRunnerError("ChatGPT isn’t signed in. Sign in under Nimb Settings › AI.")
         }
         // Answering in words only: nothing it runs may write, nothing is asked, the thread not kept.
         var thread: [String: Any] = ["approvalPolicy": "never", "sandbox": "read-only", "ephemeral": true, "serviceName": "safari_plus"]

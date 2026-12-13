@@ -1,9 +1,9 @@
 import Foundation
 import Darwin
 import os.log
-import SafariPlusCore
+import NimbCore
 
-let logger = Logger(subsystem: "com.rtmo0.SafariPlus.FilterUpdateAgent", category: "AutoUpdate")
+let logger = Logger(subsystem: "com.rtmo0.Nimb.FilterUpdateAgent", category: "AutoUpdate")
 
 Task {
     logger.info("Launch agent helper started")

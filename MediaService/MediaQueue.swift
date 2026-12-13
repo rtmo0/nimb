@@ -7,14 +7,14 @@
 //
 
 import Foundation
-import SafariPlusCore
+import NimbCore
 import os.log
 import XPC
 
 actor MediaQueue {
     static let shared = MediaQueue()
 
-    private let log = Logger(subsystem: "com.rtmo0.SafariPlus.MediaService", category: "Queue")
+    private let log = Logger(subsystem: "com.rtmo0.Nimb.MediaService", category: "Queue")
     private let maxConcurrent = 2
     private let historyLimit = 100
 
@@ -207,8 +207,8 @@ actor MediaQueue {
         }
         let home = FileManager.default.homeDirectoryForCurrentUser
         return request.kind == .audio
-            ? home.appendingPathComponent("Music/Safari+", isDirectory: true)
-            : home.appendingPathComponent("Movies/Safari+", isDirectory: true)
+            ? home.appendingPathComponent("Music/Nimb", isDirectory: true)
+            : home.appendingPathComponent("Movies/Nimb", isDirectory: true)
     }
 
     private func cancelled(_ id: String) async {

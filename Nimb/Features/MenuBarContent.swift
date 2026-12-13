@@ -1,0 +1,131 @@
+//
+//  MenuBarContent.swift
+//  Nimb
+//
+//  Nimb in the menu bar: blocking on or paused, the Music player,
+//  downloads, the assistants and the search engine, without opening the app.
+//
+
+import NimbCore
+import SwiftUI
+
+enum MenuBarPreference {
+    static let key = "menuBar.show"
+}
+
+struct MenuBarContent: View {
+    @ObservedObject var filterManager: AppFilterManager
+    @ObservedObject private var downloads = MediaDownloadManager.shared
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+    @State private var search = SearchPreferences.load()
+
+    private var open: FeatureOpeners { FeatureOpeners(openWindow: openWindow, openSettings: openSettings) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            Divider().padding(.vertical, 8)
+            NowPlayingView()
+            Divider().padding(.vertical, 8)
+            VStack(alignment: .leading, spacing: 2) {
+                row("Downloads", systemImage: "arrow.down.circle", detail: downloadsDetail) { open.downloads() }
+                row("Page Assistant", systemImage: "sparkles", detail: "⌥⌘A") { open.assistant() }
+                row("Call Assistant", systemImage: "phone.bubble", detail: "⌥⌘C") { open.callAssistant() }
+            }
+            Divider().padding(.vertical, 8)
+            searchSection
+            Divider().padding(.vertical, 8)
+            HStack {
+                Button("Open Nimb") { FeatureOpeners.mainWindow() }
+                Button("Settings…") { open.settings(.general) }
+                Spacer()
+                Button("Quit") { NSApp.terminate(nil) }
+            }
+            .controlSize(.small)
+        }
+        .padding(12)
+        .frame(width: 300)
+        .onAppear {
+            search = SearchPreferences.load()
+            downloads.viewAppeared()
+        }
+        .onDisappear { downloads.viewDisappeared() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: filterManager.isBlockingPaused ? "shield.slash" : "shield.lefthalf.filled")
+                .font(.title2)
+                .foregroundStyle(filterManager.isBlockingPaused ? Color.orange : Color.accentColor)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Nimb").font(.headline)
+                Text(filterManager.isBlockingPaused ? "Blocking is paused" : "Blocking is on")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { !filterManager.isBlockingPaused },
+                set: { on in Task { await filterManager.setBlockingPaused(!on) } }
+            ))
+            .toggleStyle(.switch)
+            .labelsHidden()
+            .disabled(filterManager.isReloadBusy)
+            .help(filterManager.isBlockingPaused ? "Resume Blocking" : "Pause Blocking")
+        }
+    }
+
+    private var downloadsDetail: String {
+        let active = downloads.activeCount
+        return active > 0 ? String(localized: "\(active) downloading") : ""
+    }
+
+    private var searchSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Search with", isOn: Binding(
+                get: { search.redirectEnabled },
+                set: { search.redirectEnabled = $0; SearchPreferences.save(search) }
+            ))
+            .controlSize(.small)
+            Picker("Engine", selection: Binding(
+                get: { search.engineID },
+                set: { search.engineID = $0; SearchPreferences.save(search) }
+            )) {
+                ForEach(SearchPreferences.engines) { engine in
+                    Text(engine.name).tag(engine.id)
+                }
+                if !search.customTemplate.isEmpty {
+                    Text("Custom").tag(SearchPreferences.customEngineID)
+                }
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            .disabled(!search.redirectEnabled)
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, systemImage: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Label(title, systemImage: systemImage)
+                Spacer()
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+            .padding(.vertical, 4)
+            .padding(.horizontal, 6)
+        }
+        .buttonStyle(MenuRowStyle())
+    }
+}
+
+private struct MenuRowStyle: ButtonStyle {
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(configuration.isPressed ? 0.14 : (hovering ? 0.08 : 0))))
+            .onHover { hovering = $0 }
+    }
+}

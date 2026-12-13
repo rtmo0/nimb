@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import SafariPlusCore
+import NimbCore
 
 class ServiceDelegate: NSObject, NSXPCListenerDelegate {
     

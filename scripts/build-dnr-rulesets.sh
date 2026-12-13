@@ -1,20 +1,20 @@
 #!/bin/bash
 # Compiles every catalog list to a declarativeNetRequest ruleset bundled with
-# the Safari+ extension, for lists that do not fit the one content blocker.
+# the Nimb extension, for lists that do not fit the one content blocker.
 #
 # Usage: scripts/build-dnr-rulesets.sh PRODUCTS_DIR
-#   PRODUCTS_DIR holds a built SafariPlusCore.framework (and its include/).
+#   PRODUCTS_DIR holds a built NimbCore.framework (and its include/).
 #
-# Writes SafariPlus Extension/Resources/rulesets/*.json, lists them in the
-# extension manifest, and writes SafariPlusCore/Resources/dnr-rulesets.json.
+# Writes Nimb Extension/Resources/rulesets/*.json, lists them in the
+# extension manifest, and writes NimbCore/Resources/dnr-rulesets.json.
 # The release script restores the committed manifest and index afterwards.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PRODUCTS="$1"
-RESOURCES="$ROOT/SafariPlus Extension/Resources"
+RESOURCES="$ROOT/Nimb Extension/Resources"
 OUT="$RESOURCES/rulesets"
-INDEX="$ROOT/SafariPlusCore/Resources/dnr-rulesets.json"
+INDEX="$ROOT/NimbCore/Resources/dnr-rulesets.json"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -26,29 +26,29 @@ echo "==> Building the catalog fetcher"
 cd "$ROOT"
 swiftc -parse-as-library -O \
   -F "$PRODUCTS" -I "$PRODUCTS" -I "$PRODUCTS/include" -L "$PRODUCTS" \
-  -framework SafariPlusCore -Xlinker -rpath -Xlinker "$PRODUCTS" \
+  -framework NimbCore -Xlinker -rpath -Xlinker "$PRODUCTS" \
   scripts/fetch_catalog_lists.swift \
-  SafariPlus/FilterListSetup.swift \
-  SafariPlus/AnnoyanceTopic.swift \
-  SafariPlus/FilterListLoader.swift \
-  SafariPlus/LocalizationHelpers.swift \
-  SafariPlus/ConcurrentLogManager.swift \
-  SafariPlus/LogTimeZone.swift \
-  SafariPlus/FilterListPresentation.swift \
-  SafariPlus/ListDisplayOrder.swift \
-  SafariPlus/ContentRowMetadata.swift \
-  SafariPlus/LiquidGlassDesignSystem.swift \
-  SafariPlus/Haptics.swift \
-  SafariPlus/SwiftUICompatibility.swift \
-  SafariPlus/FilterListDuplicates.swift \
-  SafariPlus/ApplyFilterConfiguration.swift \
-  SafariPlus/ApplyChangesViewModel.swift \
-  SafariPlus/SafariExtensionSetupSupport.swift \
-  SafariPlus/AppMode.swift \
-  SafariPlus/BasicBundle.swift \
-  SafariPlus/FilterCategorySupport.swift \
-  SafariPlus/SafariHealth.swift \
-  SafariPlus/AdGuardSyntaxHighlighter.swift \
+  Nimb/FilterListSetup.swift \
+  Nimb/AnnoyanceTopic.swift \
+  Nimb/FilterListLoader.swift \
+  Nimb/LocalizationHelpers.swift \
+  Nimb/ConcurrentLogManager.swift \
+  Nimb/LogTimeZone.swift \
+  Nimb/FilterListPresentation.swift \
+  Nimb/ListDisplayOrder.swift \
+  Nimb/ContentRowMetadata.swift \
+  Nimb/LiquidGlassDesignSystem.swift \
+  Nimb/Haptics.swift \
+  Nimb/SwiftUICompatibility.swift \
+  Nimb/FilterListDuplicates.swift \
+  Nimb/ApplyFilterConfiguration.swift \
+  Nimb/ApplyChangesViewModel.swift \
+  Nimb/SafariExtensionSetupSupport.swift \
+  Nimb/AppMode.swift \
+  Nimb/BasicBundle.swift \
+  Nimb/FilterCategorySupport.swift \
+  Nimb/SafariHealth.swift \
+  Nimb/AdGuardSyntaxHighlighter.swift \
   -o "$WORK/fetch"
 
 echo "==> Downloading catalog lists"

@@ -1,0 +1,7 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <title>Planet</title>
+  <circle cx="512" cy="512" r="236" fill="#2C58C9"/>
+  <circle cx="484" cy="484" r="200" fill="#4878E4"/>
+  <circle cx="456" cy="456" r="140" fill="#6E9EF5"/>
+  <circle cx="430" cy="428" r="70" fill="#A9C8FF"/>
+</svg>

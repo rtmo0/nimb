@@ -8,7 +8,7 @@
 //
 
 import Foundation
-import SafariPlusCore
+import NimbCore
 
 enum VideoTranscriber {
     static func transcript(for pageURL: String) async -> VideoTranscript {

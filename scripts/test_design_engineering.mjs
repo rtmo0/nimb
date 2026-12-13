@@ -13,7 +13,7 @@ function check(name, cond, detail = '') {
 
 // 1. Concentric corner geometry (R_outer == R_inner + inset) & continuous squircles
 {
-  const iconBadge = read('SafariPlus/IconBadge.swift');
+  const iconBadge = read('Nimb/IconBadge.swift');
   check(
     'IconBadge concentric ringCornerRadius',
     iconBadge.includes('cornerRadius + ringOutset') && !iconBadge.includes('ringSize * 0.25'),
@@ -25,7 +25,7 @@ function check(name, cond, detail = '') {
     'CoreTileBadge must use a destinationOut cutout mask instead of a painted cutoutBackground disc',
   );
 
-  const basicFilters = read('SafariPlus/BasicFiltersView.swift');
+  const basicFilters = read('Nimb/BasicFiltersView.swift');
   check(
     'CoreProtectionTile concentric macOS shape and matching hit shape',
     !basicFilters.includes('RoundedRectangle(cornerRadius: 12, style: .continuous)\n                    .fill(cardBackground)')
@@ -33,7 +33,7 @@ function check(name, cond, detail = '') {
     'CoreProtectionTile macOS shape must use concentric radius matching its contentShape and drop cutoutBackground',
   );
 
-  for (const rel of ['SafariPlus/OnboardingView.swift', 'SafariPlus/SelectionIndicator.swift', 'SafariPlus/StatCard.swift']) {
+  for (const rel of ['Nimb/OnboardingView.swift', 'Nimb/SelectionIndicator.swift', 'Nimb/StatCard.swift']) {
     const src = read(rel);
     const circularRect = /RoundedRectangle\(\s*cornerRadius:\s*[^,)]+\s*\)/g;
     const matches = src.match(circularRect) || [];
@@ -47,7 +47,7 @@ function check(name, cond, detail = '') {
 
 // 2. Unified SwiftUI motion physics & Reduce Motion discipline
 {
-  const designSystem = read('SafariPlus/LiquidGlassDesignSystem.swift');
+  const designSystem = read('Nimb/LiquidGlassDesignSystem.swift');
   check(
     'LiquidGlassDesignSystem defines unified Motion tokens',
     designSystem.includes('enum Motion')
@@ -66,18 +66,18 @@ function check(name, cond, detail = '') {
 
   // Key refactored UI files should use Motion tokens instead of stray raw easeInOut/spring durations.
   const swiftFiles = [
-    'SafariPlus/BasicFiltersView.swift',
-    'SafariPlus/BasicExtrasView.swift',
-    'SafariPlus/ProtectionHero.swift',
-    'SafariPlus/OnboardingView.swift',
-    'SafariPlus/SettingsView.swift',
-    'SafariPlus/ApplyProgressField.swift',
-    'SafariPlus/SheetDesignSystem.swift',
-    'SafariPlus/FilterInfoView.swift',
-    'SafariPlus/ContentInfoMetadata.swift',
-    'SafariPlus/LogsView.swift',
-    'SafariPlus/ContentSettingsView.swift',
-    'SafariPlus/SourceViewerControls.swift',
+    'Nimb/BasicFiltersView.swift',
+    'Nimb/BasicExtrasView.swift',
+    'Nimb/ProtectionHero.swift',
+    'Nimb/OnboardingView.swift',
+    'Nimb/SettingsView.swift',
+    'Nimb/ApplyProgressField.swift',
+    'Nimb/SheetDesignSystem.swift',
+    'Nimb/FilterInfoView.swift',
+    'Nimb/ContentInfoMetadata.swift',
+    'Nimb/LogsView.swift',
+    'Nimb/ContentSettingsView.swift',
+    'Nimb/SourceViewerControls.swift',
   ];
   const rawAnimPattern = /\.(?:easeInOut|easeOut|easeIn)\s*\(\s*duration:|\.spring\s*\(\s*response:|\.smooth\s*\(\s*duration:/g;
   for (const rel of swiftFiles) {
@@ -93,14 +93,14 @@ function check(name, cond, detail = '') {
 
 // 3. macOS/iOS Sheet sizing, UX state graph, and copy integrity
 {
-  const sheetDS = read('SafariPlus/SheetDesignSystem.swift');
+  const sheetDS = read('Nimb/SheetDesignSystem.swift');
   check(
     'SheetDesignSystem provides macSheetSize clamping helper',
     sheetDS.includes('func macSheetSize('),
     'Add macSheetSize(width:idealHeight:) to clamp macOS sheets to host window height',
   );
 
-  const upgradeNotice = read('SafariPlus/UpgradeNoticeView.swift');
+  const upgradeNotice = read('Nimb/UpgradeNoticeView.swift');
   check(
     'UpgradeNoticeView has no stale Show All Filter Lists footer or Settings -> Advanced copy',
     !upgradeNotice.includes('Show All Filter Lists at the bottom')
@@ -110,42 +110,42 @@ function check(name, cond, detail = '') {
   check(
     'UpgradeNoticeView routes mode switch through unified notification',
     !upgradeNotice.includes('appMode = appMode == .basic')
-      && upgradeNotice.includes('.safariPlusSetAppModeRequest'),
-    'UpgradeNoticeView must post .safariPlusSetAppModeRequest instead of mutating appMode directly',
+      && upgradeNotice.includes('.nimbSetAppModeRequest'),
+    'UpgradeNoticeView must post .nimbSetAppModeRequest instead of mutating appMode directly',
   );
   const noticeBodies = [
-    'Safari+ now opens with a simpler layout, with a few switches in place of the long list. It uses the same engine, and your enabled protection stays active. Turn on Show All Lists in Settings → General anytime, or choose Show All Lists below.',
-    'Safari+ has a new simpler layout with a few switches in place of the long list. Because you have custom lists or userscripts, Safari+ kept showing all your lists. Try the simpler layout below or toggle Show All Lists anytime in Settings → General.',
-    "This upgrade replaces the AdGuard converter with Safari+'s own engine built for uBlock Origin rules, so more rules work in Safari. Your enabled AdGuard lists are swapped for matching uBO lists once downloaded.",
+    'Nimb now opens with a simpler layout, with a few switches in place of the long list. It uses the same engine, and your enabled protection stays active. Turn on Show All Lists in Settings → General anytime, or choose Show All Lists below.',
+    'Nimb has a new simpler layout with a few switches in place of the long list. Because you have custom lists or userscripts, Nimb kept showing all your lists. Try the simpler layout below or toggle Show All Lists anytime in Settings → General.',
+    "This upgrade replaces the AdGuard converter with Nimb's own engine built for uBlock Origin rules, so more rules work in Safari. Your enabled AdGuard lists are swapped for matching uBO lists once downloaded.",
     'Your custom lists, userscripts, Element Zapper rules, and site settings stay with you, aside from a few retired lists removed for compatibility. Most AdGuard lists remain available under Show All Lists if you want them back.',
   ];
-  for (const dir of readdirSync(resolve(root, 'SafariPlus')).filter((d) => d.endsWith('.lproj'))) {
-    const loc = read(`SafariPlus/${dir}/Localizable.strings`);
+  for (const dir of readdirSync(resolve(root, 'Nimb')).filter((d) => d.endsWith('.lproj'))) {
+    const loc = read(`Nimb/${dir}/Localizable.strings`);
     for (const key of noticeBodies) {
       check(
         `${dir} localizes UpgradeNoticeView copy`,
         loc.includes(`"${key}" =`),
-        `Missing UpgradeNoticeView localization key in SafariPlus/${dir}/Localizable.strings`,
+        `Missing UpgradeNoticeView localization key in Nimb/${dir}/Localizable.strings`,
       );
     }
   }
 
-  const safariPlusApp = read('SafariPlus/SafariPlusApp.swift');
+  const nimbApp = read('Nimb/NimbApp.swift');
   check(
-    'safariPlusApp menu toggle routes mode switch through unified notification',
-    !safariPlusApp.includes('appMode = newMode')
-      && safariPlusApp.includes('.safariPlusSetAppModeRequest'),
-    'safariPlusApp menu bar Show All Lists toggle must post .safariPlusSetAppModeRequest',
+    'nimbApp menu toggle routes mode switch through unified notification',
+    !nimbApp.includes('appMode = newMode')
+      && nimbApp.includes('.nimbSetAppModeRequest'),
+    'nimbApp menu bar Show All Lists toggle must post .nimbSetAppModeRequest',
   );
 
-  const contentView = read('SafariPlus/ContentView.swift');
+  const contentView = read('Nimb/ContentView.swift');
   check(
     'Basic mode rule-limit presentation does not use an unclosable macOS .sheet',
     !contentView.includes('.sheet(isPresented: $showingBasicRuleLimitSheet)'),
     'Use .infoPresentation for Basic rule-limit capacity detail on macOS',
   );
 
-  const onboarding = read('SafariPlus/OnboardingView.swift');
+  const onboarding = read('Nimb/OnboardingView.swift');
   check(
     'OnboardingView uses OnboardingFlowReducer',
     onboarding.includes('OnboardingFlowReducer') && !onboarding.includes('HStack(alignment: .top, spacing: 12)'),
@@ -155,9 +155,9 @@ function check(name, cond, detail = '') {
 
 // 4. Extension Popup CSS/HTML/JS & Element Zapper optical, concentricity, motion, and a11y invariants
 {
-  const popupCSS = read('SafariPlus Extension/Resources/pages/popup/popup.css');
-  const popupHTML = read('SafariPlus Extension/Resources/pages/popup/popup.html');
-  const popupJS = read('SafariPlus Extension/Resources/pages/popup/popup.js');
+  const popupCSS = read('Nimb Extension/Resources/pages/popup/popup.css');
+  const popupHTML = read('Nimb Extension/Resources/pages/popup/popup.html');
+  const popupJS = read('Nimb Extension/Resources/pages/popup/popup.js');
 
   check(
     'popup.css defines unified motion custom properties',
@@ -205,11 +205,11 @@ function check(name, cond, detail = '') {
   );
 
   const zapperPickerSrc = read('extension-src/zapper-picker.js');
-  const zapperPickerShipped = read('SafariPlus Extension/Resources/zapper-picker.js');
-  const zapperContentShipped = read('SafariPlus Extension/Resources/zapper-content.js');
+  const zapperPickerShipped = read('Nimb Extension/Resources/zapper-picker.js');
+  const zapperContentShipped = read('Nimb Extension/Resources/zapper-content.js');
   check(
     'zapper-picker.js concentric radii (22 - 1 - 8 = 13px panel buttons; 14 - 1 - 4 = 9px overflow)',
-    zapperPickerSrc.includes('border-radius: 13px;') && zapperPickerSrc.includes('.safariplus-rule-form { display: flex; flex-direction: column; gap: 6px; padding: 0; }'),
+    zapperPickerSrc.includes('border-radius: 13px;') && zapperPickerSrc.includes('.nimb-rule-form { display: flex; flex-direction: column; gap: 6px; padding: 0; }'),
     'Panel buttons must use 13px radius and rule-form padding 0 for exact concentricity',
   );
   check(
@@ -237,14 +237,14 @@ function check(name, cond, detail = '') {
   );
   check(
     'shipped Resources/zapper-content.js excludes picker UI overlay',
-    !zapperContentShipped.includes('safariplus-zapper-root'),
+    !zapperContentShipped.includes('nimb-zapper-root'),
     'zapper-content.js must remain lightweight without picker UI',
   );
 }
 
 // 5. CodeMirror polish
 {
-  const cm = read('SafariPlus/Resources/CodeMirror/codemirror.html');
+  const cm = read('Nimb/Resources/CodeMirror/codemirror.html');
   check(
     'codemirror.html uses Apple system colors and hover media guard',
     cm.includes('-apple-system-label') && cm.includes('@media (hover: hover)'),
@@ -252,7 +252,7 @@ function check(name, cond, detail = '') {
   );
 
   const cmSource = read('scripts/codemirror-build/editor.js');
-  const cmBundle = read('SafariPlus/Resources/CodeMirror/codemirror.bundle.js');
+  const cmBundle = read('Nimb/Resources/CodeMirror/codemirror.bundle.js');
   check(
     'CodeMirror uses non-sticky gutters so transparent line numbers do not overlap scrolled text',
     cmSource.includes('gutters({ fixed: false })') && cmBundle.includes('fixed:!1'),
@@ -262,7 +262,7 @@ function check(name, cond, detail = '') {
 
 // 6. Basic Hero clipping prevention & "Other" wording across all locales
 {
-  const hero = read('SafariPlus/ProtectionHero.swift');
+  const hero = read('Nimb/ProtectionHero.swift');
   check(
     'ExtensionStatusRing insets perimeter strokes inside medallionSize',
     hero.includes('applyingRingLayer\n                    .padding(ringLineWidth / 2)')
@@ -276,8 +276,8 @@ function check(name, cond, detail = '') {
     'Keep TimelineView scoped to subtitleView so ProtectionHero layout updates cleanly inside iOS List cells',
   );
 
-  const basicFilters = read('SafariPlus/BasicFiltersView.swift');
-  const basicExtras = read('SafariPlus/BasicExtrasView.swift');
+  const basicFilters = read('Nimb/BasicFiltersView.swift');
+  const basicExtras = read('Nimb/BasicExtrasView.swift');
   check(
     'Basic Filters and Extras use "Other" instead of "Also on"',
     !basicFilters.includes('Text("Also on")')
@@ -288,20 +288,20 @@ function check(name, cond, detail = '') {
     'Rename "Also on" to "Other" in BasicFiltersView and BasicExtrasView',
   );
 
-  for (const dir of readdirSync(resolve(root, 'SafariPlus')).filter((d) => d.endsWith('.lproj'))) {
-    const loc = read(`SafariPlus/${dir}/Localizable.strings`);
+  for (const dir of readdirSync(resolve(root, 'Nimb')).filter((d) => d.endsWith('.lproj'))) {
+    const loc = read(`Nimb/${dir}/Localizable.strings`);
     check(
       `${dir} localizes "Other" and removes obsolete "Also on"`,
       loc.includes('"Other" =') && !loc.includes('"Also on" ='),
-      `Ensure SafariPlus/${dir}/Localizable.strings defines "Other" and omits "Also on"`,
+      `Ensure Nimb/${dir}/Localizable.strings defines "Other" and omits "Also on"`,
     );
   }
 }
 
 // 7. Filters header simplification & engine-split Applied Rules sheet
 {
-  const contentView = read('SafariPlus/ContentView.swift');
-  const ruleCounts = read('SafariPlus/AppFilterManager+RuleCounts.swift');
+  const contentView = read('Nimb/ContentView.swift');
+  const ruleCounts = read('Nimb/AppFilterManager+RuleCounts.swift');
   check(
     'Filters header uses single StatsCardsView row without total Filter Lists card or FiltersRuleCapacityCard',
     !contentView.includes('struct FiltersRuleCapacityCard')
@@ -329,10 +329,10 @@ function check(name, cond, detail = '') {
     'Keep macOS free of byte-size warnings, warn only at >=95% overall capacity, and preserve iOS byte-budget visibility when sizeLimit > 0',
   );
   check(
-    'Applied Rules sheet separates Safari Content Blockers and Safari+ Extension with accurate slot copy',
+    'Applied Rules sheet separates Safari Content Blockers and Nimb Extension with accurate slot copy',
     contentView.includes('Label("Applied Rules"')
       && contentView.includes('sectionCaption("Safari Content Blockers")')
-      && contentView.includes('sectionCaption("Safari+ Extension")')
+      && contentView.includes('sectionCaption("Nimb Extension")')
       && !contentView.includes('fills as few as it can'),
     'Keep Applied Rules split by engine and remove stale "fills as few as it can" slot packing copy',
   );
@@ -341,19 +341,19 @@ function check(name, cond, detail = '') {
     !contentView.includes('private func sectionCaption(_ title: LocalizedStringKey) -> some View {\n        Text(title)\n            .font(.caption.weight(.semibold))\n            .foregroundStyle(.secondary)\n            .textCase(.uppercase)'),
     'Remove .textCase(.uppercase) from RuleCapacityPopoverView.sectionCaption so headers keep natural casing',
   );
-  for (const dir of readdirSync(resolve(root, 'SafariPlus')).filter((d) => d.endsWith('.lproj'))) {
-    const loc = read(`SafariPlus/${dir}/Localizable.strings`);
+  for (const dir of readdirSync(resolve(root, 'Nimb')).filter((d) => d.endsWith('.lproj'))) {
+    const loc = read(`Nimb/${dir}/Localizable.strings`);
     for (const key of [
       '"Applied Rules" =',
       '"Safari Content Blockers" =',
-      '"Safari+ Extension" =',
+      '"Nimb Extension" =',
       '"Scripts & Advanced CSS" =',
       '"No rule limit" =',
     ]) {
       check(
         `${dir} localizes ${key}`,
         loc.includes(key),
-        `Missing ${key} in SafariPlus/${dir}/Localizable.strings`,
+        `Missing ${key} in Nimb/${dir}/Localizable.strings`,
       );
     }
   }
@@ -361,7 +361,7 @@ function check(name, cond, detail = '') {
 
 // 8. Cross-tab stat card geometry parity, sheet chrome consistency, and CopyURLButton style
 {
-  const statCard = read('SafariPlus/StatCard.swift');
+  const statCard = read('Nimb/StatCard.swift');
   check(
     'StatCard omits bottom capacity meter bar so card spacing and height stay uniform across tabs',
     !statCard.includes('struct Meter') && !statCard.includes('RuleTypeCapacityBar('),
@@ -374,16 +374,16 @@ function check(name, cond, detail = '') {
     'Remove the active blue fill/stroke highlight from StatCard',
   );
 
-  const credits = read('SafariPlus/BuiltInFilterCredits.swift');
+  const credits = read('Nimb/BuiltInFilterCredits.swift');
   check(
     'BuiltInFilterCredits capitalizes EasyList Team',
     credits.includes('"EasyList Team"') && !credits.includes('"EasyList team"'),
     'Capitalize "EasyList Team" in BuiltInFilterCredits.swift',
   );
 
-  const macList = read('SafariPlus/MacReorderableList.swift');
-  const contentView = read('SafariPlus/ContentView.swift');
-  const userScripts = read('SafariPlus/UserScriptManagerView.swift');
+  const macList = read('Nimb/MacReorderableList.swift');
+  const contentView = read('Nimb/ContentView.swift');
+  const userScripts = read('Nimb/UserScriptManagerView.swift');
   check(
     'Filters and Userscripts context menus use the same Fallbacks icon',
     contentView.includes('Label("Fallbacks", systemImage: "point.topleft.down.curvedto.point.bottomright.up")')
@@ -398,8 +398,8 @@ function check(name, cond, detail = '') {
     'Match MacReorderableList horizontal/top insets to macOS grouped Form 20pt margins',
   );
 
-  const sheetDS = read('SafariPlus/SheetDesignSystem.swift');
-  const redirects = read('SafariPlus/RegexRedirectsView.swift');
+  const sheetDS = read('Nimb/SheetDesignSystem.swift');
+  const redirects = read('Nimb/RegexRedirectsView.swift');
   check(
     'Regex redirects auto-save without a redundant apply button or unconfirmed Safari success',
     !redirects.includes('"Apply Now"') && !redirects.includes('"Applied to Safari"')
@@ -415,7 +415,7 @@ function check(name, cond, detail = '') {
       && redirectList.indexOf('} header: {') > redirectList.indexOf('Text("No Matching Redirects")')
       && redirectList.indexOf('Label("Saved"') > redirectList.indexOf('} header: {'),
   );
-  const siteOverrides = read('SafariPlus/SiteOverridesView.swift');
+  const siteOverrides = read('Nimb/SiteOverridesView.swift');
   check(
     'Edit Redirect and Add Site Override use FormActionSheet for consistent macOS sheet chrome',
     sheetDS.includes('struct FormActionSheet')
@@ -424,10 +424,10 @@ function check(name, cond, detail = '') {
     'Use FormActionSheet so macOS edit/add sheets avoid NavigationStack leading title gap and bottom toolbar divider',
   );
 
-  const contentInfo = read('SafariPlus/ContentInfoMetadata.swift');
-  const filterInfo = read('SafariPlus/FilterInfoView.swift');
-  const appTabView = read('SafariPlus/AppTabView.swift');
-  const settingsView = read('SafariPlus/SettingsView.swift');
+  const contentInfo = read('Nimb/ContentInfoMetadata.swift');
+  const filterInfo = read('Nimb/FilterInfoView.swift');
+  const appTabView = read('Nimb/AppTabView.swift');
+  const settingsView = read('Nimb/SettingsView.swift');
   check(
     'PauseBlockingBanner floats as a bottom Liquid Glass accessory instead of a top bar banner',
     contentView.includes('isBottomAccessoryEnabled: showBottomAccessory')
@@ -462,7 +462,7 @@ function check(name, cond, detail = '') {
 
   // Full-screen/sheet-level .confirmationDialog anchors its iPadOS popover to the entire container,
   // collapsing the dialog into an untappable sliver behind the top tab bar.
-  for (const rel of ['SafariPlus/SettingsView.swift', 'SafariPlus/BasicExtrasView.swift', 'SafariPlus/SponsorBlockTransferView.swift']) {
+  for (const rel of ['Nimb/SettingsView.swift', 'Nimb/BasicExtrasView.swift', 'Nimb/SponsorBlockTransferView.swift']) {
     const src = read(rel);
     check(
       `${rel} uses .alert instead of container-level .confirmationDialog`,

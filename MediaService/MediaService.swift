@@ -4,7 +4,7 @@
 //
 
 import Foundation
-import SafariPlusCore
+import NimbCore
 
 final class MediaService: NSObject, MediaServiceProtocol {
     private let queue = MediaQueue.shared

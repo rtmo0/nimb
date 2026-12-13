@@ -1,9 +1,9 @@
 {
-  "name": "safariplus-codemirror",
+  "name": "nimb-codemirror",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild editor.js --bundle --minify --format=iife --outfile=../../SafariPlus/Resources/CodeMirror/codemirror.bundle.js"
+    "build": "esbuild editor.js --bundle --minify --format=iife --outfile=../../Nimb/Resources/CodeMirror/codemirror.bundle.js"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",

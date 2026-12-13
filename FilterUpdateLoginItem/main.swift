@@ -1,9 +1,9 @@
 import Foundation
 import Darwin
 import os.log
-import SafariPlusCore
+import NimbCore
 
-let logger = Logger(subsystem: "com.rtmo0.SafariPlus.FilterUpdateLoginItem", category: "AutoUpdate")
+let logger = Logger(subsystem: "com.rtmo0.Nimb.FilterUpdateLoginItem", category: "AutoUpdate")
 
 if #available(macOS 13.0, *) {
     logger.info("Legacy login item is not used on macOS 13 or newer")

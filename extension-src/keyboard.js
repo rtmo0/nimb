@@ -1,4 +1,4 @@
-// Safari+ keyboard shortcuts for web pages.
+// Nimb keyboard shortcuts for web pages.
 //
 // Option-F        show hints on links and buttons; type a hint to click it
 // Option-Shift-F  the same, but links open in a background tab
@@ -9,16 +9,16 @@
 //
 // Keys are read by physical position (event.code), so they work in any
 // keyboard layout. Nothing fires while typing in a field. The shortcuts can
-// be turned off in the Safari+ popup (storage key safariplusKeyboardV1).
+// be turned off in the Nimb popup (storage key nimbKeyboardV1).
 
 (() => {
   "use strict";
 
   const api = typeof browser !== "undefined" ? browser : chrome;
-  if (window.top !== window || window.__safariPlusKeyboard) return;
-  window.__safariPlusKeyboard = true;
+  if (window.top !== window || window.__nimbKeyboard) return;
+  window.__nimbKeyboard = true;
 
-  const SETTINGS_KEY = "safariplusKeyboardV1";
+  const SETTINGS_KEY = "nimbKeyboardV1";
   const HINT_LETTERS = "SADFJKLEWCMPGHRUIO";
   const CLICKABLE = [
     "a[href]", "button", "summary", "select", "textarea",
@@ -101,7 +101,7 @@
 
   const copyAddress = async (markdown) => {
     const raw = window.location.href;
-    const url = window.__safariPlusLinkCleaner?.cleanURL(raw) || raw;
+    const url = window.__nimbLinkCleaner?.cleanURL(raw) || raw;
     const title = (document.title || url).replace(/[\[\]]/g, (c) => `\\${c}`);
     const ok = await copyText(markdown ? `[${title}](${url})` : url);
     showToast(ok
@@ -205,7 +205,7 @@
       return;
     }
     const host = document.createElement("div");
-    host.setAttribute("data-safariplus-hints", "");
+    host.setAttribute("data-nimb-hints", "");
     Object.assign(host.style, { position: "fixed", inset: "0", zIndex: "2147483647", pointerEvents: "none" });
     const root = host.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
@@ -241,7 +241,7 @@
   const activate = (el, background) => {
     const link = el.closest("a[href]");
     if (background && link && /^https?:/i.test(link.href)) {
-      api.runtime.sendMessage({ action: "safariplus:openLinkInBackground", url: link.href }).catch(() => {});
+      api.runtime.sendMessage({ action: "nimb:openLinkInBackground", url: link.href }).catch(() => {});
       return;
     }
     if (isEditable(el) || el.tagName === "SELECT") {
