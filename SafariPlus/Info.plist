@@ -31,6 +31,10 @@
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Safari+ adds downloaded audio to your Music library and playlist.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Safari+ transcribes your side of a call in the call assistant, on this Mac.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Safari+ turns a call’s speech into text on this Mac for the call assistant.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUEnableInstallerLauncherService</key>
