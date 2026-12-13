@@ -8,7 +8,9 @@
 #
 # Installed copies update themselves with Sparkle from
 # https://github.com/rtmo0/safari-plus/releases/latest/download/appcast.xml,
-# so every release uploads the archive and a one-item appcast.xml.
+# so every release uploads the archive and a one-item appcast.xml. People
+# installing by hand get SafariPlus-X.Y.Z.dmg (scripts/make-dmg.sh), with a
+# command and a read-me for removing the download quarantine.
 #
 # Needs: Xcode, rustup, gh (logged in), the "Apple Development" certificate for
 # team 9RPGMR27AY, and the Sparkle EdDSA key "safari-plus" in the login keychain
@@ -110,6 +112,10 @@ ditto -c -k --sequesterRsrc --keepParent "$APP" "$ARCHIVE"
 signature="$("$SPARKLE/bin/sign_update" --account "$SPARKLE_ACCOUNT" "$ARCHIVE")"
 [[ "$signature" == *"sparkle:edSignature="* ]] || die "sign_update failed: $signature"
 
+step "Disk image"
+DMG="$OUT/SafariPlus-$VERSION.dmg"
+"$ROOT/scripts/make-dmg.sh" "$VERSION" "$APP" "$DMG" >/dev/null
+
 if [[ -n "$NOTES_FILE" ]]; then
   cp "$NOTES_FILE" "$OUT/notes.md"
 else
@@ -152,6 +158,7 @@ fi
 if [[ "$DRY_RUN" -eq 1 ]]; then
   step "Dry run: nothing published"
   echo "Archive:  $ARCHIVE"
+  echo "Disk image: $DMG"
   echo "Appcast:  $OUT/appcast.xml"
   exit 0
 fi
@@ -162,6 +169,6 @@ git push origin main "$TAG"
 gh release create "$TAG" -R "$REPO" \
   --title "Safari+ $VERSION" \
   --notes-file "$OUT/notes.md" \
-  "$ARCHIVE" "$OUT/appcast.xml"
+  "$DMG" "$ARCHIVE" "$OUT/appcast.xml"
 echo
 echo "Published https://github.com/$REPO/releases/tag/$TAG"
