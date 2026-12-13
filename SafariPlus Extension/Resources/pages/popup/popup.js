@@ -2357,6 +2357,241 @@ async function setupTabsSection() {
     renderSessions();
 }
 
+// MARK: Save — read-later list and the web clipper (Markdown, Notes, Obsidian).
+
+const LATER_KEY = 'safariplusLaterV1';
+const LATER_LIMIT = 300;
+
+// Runs inside the page: the article (or the selection) as Markdown and as plain HTML.
+function clipPageContent() {
+    const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'NAV', 'ASIDE', 'FOOTER', 'FORM', 'BUTTON', 'SVG', 'IFRAME', 'DIALOG', 'INPUT', 'SELECT', 'TEXTAREA', 'CANVAS', 'VIDEO', 'AUDIO']);
+    const KEEP_HTML = new Set(['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'P', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'A', 'B', 'STRONG', 'I', 'EM', 'BR', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'IMG']);
+    const selection = window.getSelection();
+    let root;
+    if (selection && !selection.isCollapsed && String(selection).trim().length > 20) {
+        root = document.createElement('div');
+        for (let i = 0; i < selection.rangeCount; i += 1) root.appendChild(selection.getRangeAt(i).cloneContents());
+    } else {
+        root = document.querySelector('article') || document.querySelector('main, [role=main]');
+        if (!root) {
+            let best = document.body;
+            let bestScore = 0;
+            for (const el of document.querySelectorAll('div, section')) {
+                let score = 0;
+                for (const child of el.children) if (child.tagName === 'P') score += child.textContent.length;
+                if (score > bestScore) { bestScore = score; best = el; }
+            }
+            root = best;
+        }
+    }
+    const isHidden = (el) => {
+        if (!el.isConnected) return false;
+        const style = getComputedStyle(el);
+        return style.display === 'none' || style.visibility === 'hidden';
+    };
+    const abs = (value) => { try { return new URL(value, location.href).href; } catch { return ''; } };
+    const squash = (text) => text.replace(/\s+/g, ' ');
+
+    const inline = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) return squash(node.textContent).replace(/([*_`\[\]])/g, '\\$1');
+        if (node.nodeType !== Node.ELEMENT_NODE || SKIP.has(node.tagName) || isHidden(node)) return '';
+        const inner = () => Array.from(node.childNodes).map(inline).join('');
+        switch (node.tagName) {
+            case 'BR': return '  \n';
+            case 'A': {
+                const text = inner().trim();
+                const href = abs(node.getAttribute('href') || '');
+                return text && /^https?:/.test(href) ? `[${text}](${href})` : text;
+            }
+            case 'STRONG': case 'B': { const text = inner().trim(); return text ? `**${text}**` : ''; }
+            case 'EM': case 'I': { const text = inner().trim(); return text ? `*${text}*` : ''; }
+            case 'CODE': return '`' + node.textContent.replace(/`/g, '\\`') + '`';
+            case 'IMG': {
+                const src = abs(node.currentSrc || node.getAttribute('src') || '');
+                return /^https?:/.test(src) ? `![${squash(node.alt || '').trim()}](${src})` : '';
+            }
+            default: return inner();
+        }
+    };
+    const BLOCKS = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'MAIN', 'HEADER', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'TABLE', 'FIGURE', 'FIGCAPTION', 'HR', 'DL', 'DT', 'DD']);
+    const blocks = (node, depth = 0) => {
+        const out = [];
+        let line = '';
+        const flush = () => { if (line.trim()) out.push(line.trim()); line = ''; };
+        for (const child of node.childNodes) {
+            if (child.nodeType === Node.ELEMENT_NODE && (SKIP.has(child.tagName) || isHidden(child))) continue;
+            if (child.nodeType !== Node.ELEMENT_NODE || !BLOCKS.has(child.tagName)) { line += inline(child); continue; }
+            flush();
+            const tag = child.tagName;
+            if (/^H[1-6]$/.test(tag)) { const text = inline(child).trim(); if (text) out.push('#'.repeat(Number(tag[1])) + ' ' + text); }
+            else if (tag === 'UL' || tag === 'OL') {
+                // One block per list; a nested list is indented by its parent item.
+                let n = 1;
+                const lines = [];
+                for (const item of child.children) {
+                    if (item.tagName !== 'LI' || isHidden(item)) continue;
+                    const marker = tag === 'OL' ? `${n++}. ` : '- ';
+                    const body = blocks(item, depth + 1).join('\n').trim();
+                    if (body) lines.push(marker + body.replace(/\n/g, '\n' + ' '.repeat(marker.length)));
+                }
+                if (lines.length) out.push(lines.join('\n'));
+            }
+            else if (tag === 'BLOCKQUOTE') { const body = blocks(child, depth).join('\n\n'); if (body) out.push(body.split('\n').map((l) => '> ' + l).join('\n')); }
+            else if (tag === 'PRE') out.push('```\n' + child.textContent.replace(/\n$/, '') + '\n```');
+            else if (tag === 'HR') out.push('---');
+            else if (tag === 'TABLE') {
+                const rows = Array.from(child.querySelectorAll('tr')).map((tr) => Array.from(tr.children).map((cell) => inline(cell).trim().replace(/\|/g, '\\|')));
+                if (rows.length) {
+                    const width = Math.max(...rows.map((r) => r.length));
+                    const fmt = (r) => '| ' + Array.from({ length: width }, (_, i) => r[i] || '').join(' | ') + ' |';
+                    out.push([fmt(rows[0]), '|' + ' --- |'.repeat(width), ...rows.slice(1).map(fmt)].join('\n'));
+                }
+            }
+            else out.push(...blocks(child, depth));
+        }
+        flush();
+        return out;
+    };
+    const markdown = blocks(root).join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+
+    const escapeHTML = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const VOID = new Set(['BR', 'HR', 'IMG']);
+    const PLAIN_BLOCKS = new Set(['DIV', 'SECTION', 'FIGURE', 'FIGCAPTION', 'HEADER', 'ARTICLE', 'MAIN', 'DL', 'DT', 'DD']);
+    const toHTML = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) return escapeHTML(node.textContent);
+        if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return '';
+        const inner = () => Array.from(node.childNodes).map(toHTML).join('');
+        if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) return inner();
+        if (SKIP.has(node.tagName) || isHidden(node)) return '';
+        const tag = node.tagName;
+        if (!KEEP_HTML.has(tag)) return PLAIN_BLOCKS.has(tag) ? `<div>${inner()}</div>` : inner();
+        let attrs = '';
+        if (tag === 'A') { const href = abs(node.getAttribute('href') || ''); if (/^https?:/.test(href)) attrs = ` href="${escapeHTML(href)}"`; }
+        if (tag === 'IMG') {
+            const src = abs(node.currentSrc || node.getAttribute('src') || '');
+            if (!/^https?:/.test(src)) return '';
+            attrs = ` src="${escapeHTML(src)}" alt="${escapeHTML(node.alt || '')}"`;
+        }
+        const name = tag.toLowerCase();
+        return VOID.has(tag) ? `<${name}${attrs}>` : `<${name}${attrs}>${inner()}</${name}>`;
+    };
+    return { title: document.title || location.href, url: location.href, markdown, html: toHTML(root) };
+}
+
+async function setupSaveSection() {
+    const section = document.getElementById('save-section');
+    const status = document.getElementById('save-status');
+    if (!section || !status || !(await isMacPlatform())) return;
+    section.hidden = false;
+    const tab = await getActiveTab().catch(() => null);
+    const pageUsable = hasUsableHttpUrl(tab) && hasTabId(tab);
+    const list = document.getElementById('later-list');
+    const count = document.getElementById('later-count');
+    const showStatus = (text) => {
+        status.hidden = !text;
+        status.textContent = text || '';
+    };
+    for (const id of ['later-add', 'clip-markdown', 'clip-notes', 'clip-obsidian']) {
+        const button = document.getElementById(id);
+        if (button && !pageUsable) button.disabled = true;
+    }
+
+    const loadLater = async () => {
+        const stored = await browser.storage.local.get(LATER_KEY).catch(() => ({}));
+        return Array.isArray(stored?.[LATER_KEY]) ? stored[LATER_KEY] : [];
+    };
+    const saveLater = (items) => browser.storage.local.set({ [LATER_KEY]: items.slice(0, LATER_LIMIT) });
+    const renderLater = async () => {
+        const items = await loadLater();
+        count.textContent = items.length ? String(items.length) : '';
+        list.textContent = '';
+        list.hidden = items.length === 0;
+        for (const entry of items.slice(0, 12)) {
+            const item = document.createElement('li');
+            item.className = 'tabs-session';
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.className = 'tabs-result';
+            const title = document.createElement('span');
+            title.className = 'tabs-result-title';
+            title.textContent = entry.title || entry.url;
+            const host = document.createElement('span');
+            host.className = 'tabs-result-host';
+            try { host.textContent = new URL(entry.url).hostname.replace(/^www\./, ''); } catch { host.textContent = ''; }
+            open.append(title, host);
+            open.title = entry.url;
+            open.addEventListener('click', async () => {
+                // Read means done: the page leaves the list as it opens.
+                await saveLater((await loadLater()).filter((other) => other.url !== entry.url));
+                await browser.tabs.create({ url: entry.url }).catch(() => {});
+                window.close();
+            });
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'icon-button tabs-session-remove';
+            remove.setAttribute('aria-label', t('popup_tabs_delete', undefined, 'Delete'));
+            remove.textContent = '×';
+            remove.addEventListener('click', async () => {
+                await saveLater((await loadLater()).filter((other) => other.url !== entry.url));
+                renderLater();
+            });
+            item.append(open, remove);
+            list.append(item);
+        }
+        if (items.length > 12) {
+            const more = document.createElement('li');
+            more.className = 'hint';
+            more.textContent = t('popup_later_more', [String(items.length - 12)], `And ${items.length - 12} more`);
+            list.append(more);
+        }
+    };
+
+    document.getElementById('later-add')?.addEventListener('click', async () => {
+        const items = (await loadLater()).filter((entry) => entry.url !== tab.url);
+        items.unshift({ url: tab.url, title: tab.title || tab.url, savedAt: Date.now() });
+        await saveLater(items);
+        showStatus(t('popup_later_added', undefined, 'Saved to read later.'));
+        renderLater();
+    });
+
+    const clip = async () => {
+        try {
+            const [result] = await browser.scripting.executeScript({ target: { tabId: tab.id }, func: clipPageContent });
+            const value = result?.result;
+            if (!value || !value.markdown) throw new Error('empty');
+            return value;
+        } catch (error) {
+            console.error('[Safari+] Clipping failed:', error);
+            showStatus(t('popup_clip_failed', undefined, 'Safari+ could not read this page.'));
+            return null;
+        }
+    };
+    const copy = async (text) => {
+        try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+    };
+    document.getElementById('clip-markdown')?.addEventListener('click', async () => {
+        const page = await clip();
+        if (!page) return;
+        const text = `# ${page.title}\n\n${page.url}\n\n${page.markdown}\n`;
+        showStatus(await copy(text)
+            ? t('popup_clip_copied', undefined, 'Markdown copied.')
+            : t('popup_clip_failed', undefined, 'Safari+ could not read this page.'));
+    });
+    const sendClip = async (action) => {
+        const page = await clip();
+        if (!page) return;
+        showStatus(t('popup_clip_sending', undefined, 'Saving…'));
+        const response = await sendNativeMessage({ action, title: page.title, url: page.url, markdown: page.markdown, html: page.html })
+            .catch((error) => ({ ok: false, error: String(error) }));
+        showStatus(response?.ok
+            ? t(action === 'clipToNotes' ? 'popup_clip_notes_done' : 'popup_clip_obsidian_done', undefined, 'Saved.')
+            : (response?.error || t('popup_clip_failed', undefined, 'Safari+ could not read this page.')));
+    };
+    document.getElementById('clip-notes')?.addEventListener('click', () => { sendClip('clipToNotes'); });
+    document.getElementById('clip-obsidian')?.addEventListener('click', () => { sendClip('clipToObsidian'); });
+    renderLater();
+}
+
 // MARK: Page — per-site look (site-style.js applies it) and one-off page tools.
 
 const SITE_STYLE_KEY = 'safariplusSiteStyleV1';
@@ -3613,6 +3848,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupMediaSection().catch((error) => console.error('[Safari+] Media section failed:', error));
     setupAISection().catch((error) => console.error('[Safari+] AI section failed:', error));
     setupTabsSection().catch((error) => console.error('[Safari+] Tabs section failed:', error));
+    setupSaveSection().catch((error) => console.error('[Safari+] Save section failed:', error));
     setupPageSection().catch((error) => console.error('[Safari+] Page section failed:', error));
     setupFocusSection().catch((error) => console.error('[Safari+] Focus section failed:', error));
     setupKeyboardSection().catch((error) => console.error('[Safari+] Keyboard section failed:', error));

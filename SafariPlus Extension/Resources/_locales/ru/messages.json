@@ -596,5 +596,49 @@
   },
   "popup_page_unlocked": {
     "message": "Выделение, копирование и контекстное меню снова работают."
+  },
+  "popup_save": {
+    "message": "Сохранить"
+  },
+  "popup_later_add": {
+    "message": "Прочитать позже"
+  },
+  "popup_clip_markdown": {
+    "message": "Копировать Markdown"
+  },
+  "popup_clip_notes": {
+    "message": "В Заметки"
+  },
+  "popup_clip_obsidian": {
+    "message": "В Obsidian"
+  },
+  "popup_clip_hint": {
+    "message": "Выделите текст, чтобы сохранить только его."
+  },
+  "popup_later_more": {
+    "message": "И ещё $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_later_added": {
+    "message": "Добавлено в «Прочитать позже»."
+  },
+  "popup_clip_failed": {
+    "message": "Safari+ не смог прочитать эту страницу."
+  },
+  "popup_clip_copied": {
+    "message": "Markdown скопирован."
+  },
+  "popup_clip_sending": {
+    "message": "Сохраняю…"
+  },
+  "popup_clip_notes_done": {
+    "message": "Сохранено в Заметки."
+  },
+  "popup_clip_obsidian_done": {
+    "message": "Открыто в Obsidian."
   }
 }

@@ -254,6 +254,25 @@
             <div id="tabs-status" class="hint" role="status" aria-live="polite" hidden></div>
         </details>
 
+        <details id="save-section" class="section tabs-section" hidden>
+            <summary class="label section-label">
+                <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h8v12l-4-3-4 3z"/></svg>
+                <span data-i18n="popup_save">Save</span>
+                <span id="later-count" class="tabs-count"></span>
+            </summary>
+            <div class="button-row tabs-actions">
+                <button id="later-add" class="btn btn-secondary" type="button" data-i18n="popup_later_add">Read Later</button>
+                <button id="clip-markdown" class="btn btn-secondary" type="button" data-i18n="popup_clip_markdown">Copy Markdown</button>
+            </div>
+            <div class="button-row tabs-actions">
+                <button id="clip-notes" class="btn btn-secondary" type="button" data-i18n="popup_clip_notes">To Notes</button>
+                <button id="clip-obsidian" class="btn btn-secondary" type="button" data-i18n="popup_clip_obsidian">To Obsidian</button>
+            </div>
+            <div class="hint" data-i18n="popup_clip_hint">Select text first to save only that part.</div>
+            <ul id="later-list" class="tabs-results" hidden></ul>
+            <div id="save-status" class="hint" role="status" aria-live="polite" hidden></div>
+        </details>
+
         <details id="page-section" class="section tabs-section" hidden>
             <summary class="label section-label">
                 <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13M6.5 8.5h4M6.5 11h4"/></svg>

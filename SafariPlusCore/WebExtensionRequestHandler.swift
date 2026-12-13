@@ -299,6 +299,20 @@ public enum WebExtensionRequestHandler {
             case "askAI":
                 handleAskAI(message: message!, context: context)
                 return
+            case "clipToNotes", "clipToObsidian":
+                let title = String(((message?["title"] as? String) ?? "").prefix(500))
+                let url = String(((message?["url"] as? String) ?? "").prefix(4_000))
+                let isNotes = action == "clipToNotes"
+                let html = (message?["html"] as? String) ?? ""
+                let markdown = (message?["markdown"] as? String) ?? ""
+                let vault = (message?["vault"] as? String) ?? ""
+                Task {
+                    let result = isNotes
+                        ? await WebClipper.saveToNotes(title: title, html: html, url: url)
+                        : await WebClipper.openInObsidian(title: title, markdown: markdown, url: url, vault: vault)
+                    reply(context, ["ok": result.ok, "error": result.error])
+                }
+                return
             case "getSearchConfig":
                 reply(context, ["ok": true, "searchConfig": SearchPreferences.extensionPayload()])
                 return

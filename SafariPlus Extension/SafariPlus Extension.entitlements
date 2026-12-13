@@ -13,6 +13,7 @@
 	<key>com.apple.security.temporary-exception.apple-events</key>
 	<array>
 		<string>com.apple.Music</string>
+		<string>com.apple.Notes</string>
 	</array>
 </dict>
 </plist>

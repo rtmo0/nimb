@@ -611,5 +611,49 @@
   },
   "popup_page_unlocked": {
     "message": "Selecting, copying and the context menu work again."
+  },
+  "popup_save": {
+    "message": "Save"
+  },
+  "popup_later_add": {
+    "message": "Read Later"
+  },
+  "popup_clip_markdown": {
+    "message": "Copy Markdown"
+  },
+  "popup_clip_notes": {
+    "message": "To Notes"
+  },
+  "popup_clip_obsidian": {
+    "message": "To Obsidian"
+  },
+  "popup_clip_hint": {
+    "message": "Select text first to save only that part."
+  },
+  "popup_later_more": {
+    "message": "And $VALUE$ more",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_later_added": {
+    "message": "Saved to read later."
+  },
+  "popup_clip_failed": {
+    "message": "Safari+ could not read this page."
+  },
+  "popup_clip_copied": {
+    "message": "Markdown copied."
+  },
+  "popup_clip_sending": {
+    "message": "Saving…"
+  },
+  "popup_clip_notes_done": {
+    "message": "Saved to Notes."
+  },
+  "popup_clip_obsidian_done": {
+    "message": "Opened in Obsidian."
   }
 }

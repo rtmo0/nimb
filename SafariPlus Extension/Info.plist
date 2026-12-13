@@ -5,7 +5,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>Safari+</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Safari+ shows what Music is playing and controls playback from its Safari popup.</string>
+	<string>Safari+ shows what Music is playing, controls playback from its Safari popup, and saves pages you clip to Notes.</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>
