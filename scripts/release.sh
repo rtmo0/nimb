@@ -170,5 +170,14 @@ gh release create "$TAG" -R "$REPO" \
   --title "Safari+ $VERSION" \
   --notes-file "$OUT/notes.md" \
   "$DMG" "$ARCHIVE" "$OUT/appcast.xml"
+
+# A built copy left in DerivedData stays registered with LaunchServices, and
+# Safari lists its extensions next to the installed ones. Nothing in build/
+# is needed once the release is up.
+step "Removing build products"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+for extension in "$APP"/Contents/PlugIns/*.appex; do pluginkit -r "$extension" 2>/dev/null || true; done
+"$LSREGISTER" -u "$APP" 2>/dev/null || true
+rm -rf "$DERIVED_DATA" "$OUT"
 echo
 echo "Published https://github.com/$REPO/releases/tag/$TAG"

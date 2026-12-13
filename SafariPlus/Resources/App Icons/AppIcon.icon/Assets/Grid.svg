@@ -1,0 +1,11 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <title>Grid</title>
+  <g fill="none" stroke="#7CC4FF" stroke-width="14" stroke-linecap="round">
+    <ellipse cx="512" cy="512" rx="120" ry="292"/>
+    <ellipse cx="512" cy="512" rx="230" ry="292"/>
+    <line x1="512" y1="220" x2="512" y2="804"/>
+    <path d="M 262 362 Q 512 410 762 362"/>
+    <line x1="220" y1="512" x2="804" y2="512"/>
+    <path d="M 262 662 Q 512 614 762 662"/>
+  </g>
+</svg>

@@ -198,9 +198,15 @@ struct safariPlusApp: App {
         .handlesExternalEvents(matching: Set<String>())
 
         // Not for a headless launch (a background filter update).
+        // Writes only real changes: SwiftUI hands back the same value while it
+        // builds the scene, and storing it again re-renders the whole app,
+        // which hands it back again — a loop that pinned the main thread.
         MenuBarExtra(isInserted: Binding(
             get: { showsMenuBarItem && !HeadlessLaunch.isHeadlessProcess },
-            set: { showsMenuBarItem = $0 }
+            set: { newValue in
+                guard !HeadlessLaunch.isHeadlessProcess, newValue != showsMenuBarItem else { return }
+                showsMenuBarItem = newValue
+            }
         )) {
             MenuBarContent(filterManager: filterManager)
                 .modifier(AppAppearanceModifier(appearance: appearance))
