@@ -11,7 +11,7 @@ const projectRoot = path.dirname(__dirname);
 const DEFAULT_VERSION = '3.0.0';
 const version = process.argv[2] || DEFAULT_VERSION;
 
-const outputDir = path.join(projectRoot, 'wBlock Scripts (iOS)', 'Resources', 'redirects');
+const outputDir = path.join(projectRoot, 'wBlock Scripts', 'Resources', 'redirects');
 const swiftOutputFile = path.join(projectRoot, 'wBlockCoreService', 'RedirectResourceCatalog.swift');
 
 // Content type to file extension mapping

@@ -20,7 +20,7 @@ const suite = createSuite("background config cache, retention, and frame-style c
 const { check } = suite;
 
 const canonicalSource = readRepo("extension-src", "background.js");
-const bundleSource = readRepo("wBlock Scripts (iOS)", "Resources", "background.js");
+const bundleSource = readRepo("wBlock Scripts", "Resources", "background.js");
 
 const CACHE_KEY = "wblockConfigCacheV2";
 const WARMUP_URL = "https://warmup.wblock.invalid/";

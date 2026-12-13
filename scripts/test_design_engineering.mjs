@@ -155,9 +155,9 @@ function check(name, cond, detail = '') {
 
 // 4. Extension Popup CSS/HTML/JS & Element Zapper optical, concentricity, motion, and a11y invariants
 {
-  const popupCSS = read('wBlock Scripts (iOS)/Resources/pages/popup/popup.css');
-  const popupHTML = read('wBlock Scripts (iOS)/Resources/pages/popup/popup.html');
-  const popupJS = read('wBlock Scripts (iOS)/Resources/pages/popup/popup.js');
+  const popupCSS = read('wBlock Scripts/Resources/pages/popup/popup.css');
+  const popupHTML = read('wBlock Scripts/Resources/pages/popup/popup.html');
+  const popupJS = read('wBlock Scripts/Resources/pages/popup/popup.js');
 
   check(
     'popup.css defines unified motion custom properties',
@@ -205,8 +205,8 @@ function check(name, cond, detail = '') {
   );
 
   const zapperPickerSrc = read('extension-src/zapper-picker.js');
-  const zapperPickerShipped = read('wBlock Scripts (iOS)/Resources/zapper-picker.js');
-  const zapperContentShipped = read('wBlock Scripts (iOS)/Resources/zapper-content.js');
+  const zapperPickerShipped = read('wBlock Scripts/Resources/zapper-picker.js');
+  const zapperContentShipped = read('wBlock Scripts/Resources/zapper-content.js');
   check(
     'zapper-picker.js concentric radii (22 - 1 - 8 = 13px panel buttons; 14 - 1 - 4 = 9px overflow)',
     zapperPickerSrc.includes('border-radius: 13px;') && zapperPickerSrc.includes('.wblock-rule-form { display: flex; flex-direction: column; gap: 6px; padding: 0; }'),

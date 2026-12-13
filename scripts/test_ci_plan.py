@@ -5,7 +5,7 @@ from ci_plan import select_checks
 class CIPlanTests(unittest.TestCase):
     def test_javascript_and_pipeline_changes_need_no_mac_runner(self):
         plan = select_checks([
-            'extension-src/background.js', 'wBlock Scripts (iOS)/Resources/background.js',
+            'extension-src/background.js', 'wBlock Scripts/Resources/background.js',
             'scripts/test_background_config_cache.mjs', 'scripts/minify-extension-js.sh',
             '.github/workflows/ci.yml', 'scripts/ci_plan.py',
         ])
@@ -30,7 +30,7 @@ class CIPlanTests(unittest.TestCase):
 
     def test_unknown_and_packaging_files_fail_closed_to_native(self):
         for path in ('new-target/code.xyz', 'wBlock/Info.plist', 'wBlock.xcodeproj/project.pbxproj',
-                     'wBlock Scripts (iOS)/Resources/manifest.json', 'wBlock/Localizable.xcstrings',
+                     'wBlock Scripts/Resources/manifest.json', 'wBlock/Localizable.xcstrings',
                      'scripts/test_new_native.sh', 'wBlockCoreService/Utils.swift'):
             with self.subTest(path=path):
                 self.assertTrue(select_checks([path])['native'])

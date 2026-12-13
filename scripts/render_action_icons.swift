@@ -10,7 +10,7 @@ import AppKit
 // (or sides, whichever limits) and centered. Safari tints toolbar icons using
 // their alpha mask, so gray alone cannot distinguish disabled protection; the
 // disabled variant cuts a gap around a diagonal slash instead.
-let directory = URL(fileURLWithPath: "wBlock Scripts (iOS)/Resources/assets/images", isDirectory: true)
+let directory = URL(fileURLWithPath: "wBlock Scripts/Resources/assets/images", isDirectory: true)
 let source = URL(fileURLWithPath: "wBlock/Resources/App Icons/AppIcon.icon/Assets/2 - Layer 2.svg")
 let gray = CGColor(gray: 0.56, alpha: 1)
 

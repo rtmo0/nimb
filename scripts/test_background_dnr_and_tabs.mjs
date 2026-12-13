@@ -23,7 +23,7 @@ const suite = createSuite("background DNR, GPC, action-state, shut-out tab, and 
 const { check } = suite;
 
 const canonicalSource = readRepo("extension-src", "background.js");
-const bundleSource = readRepo("wBlock Scripts (iOS)", "Resources", "background.js");
+const bundleSource = readRepo("wBlock Scripts", "Resources", "background.js");
 const emptyPayload = { payload: { css: [], procedural: [], scriptlets: [], engineTimestamp: 1 } };
 
 // 1. RemoveParam DNR compatibility, capacity, atomicity, isolation, and Safari 17 regexSubstitution.

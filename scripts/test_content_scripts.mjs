@@ -22,8 +22,8 @@ const { check } = suite;
 
 const contentSource = process.argv[2]
   ? readFileSync(process.argv[2], "utf8")
-  : readRepo("wBlock Scripts (iOS)", "Resources", "content.js");
-const backgroundSource = readRepo("wBlock Scripts (iOS)", "Resources", "background.js");
+  : readRepo("wBlock Scripts", "Resources", "content.js");
+const backgroundSource = readRepo("wBlock Scripts", "Resources", "background.js");
 
 // 1. Blank-frame payload application (CSS, styles, procedural, no page scripts, empty)
 {
@@ -296,8 +296,8 @@ const backgroundSource = readRepo("wBlock Scripts (iOS)", "Resources", "backgrou
     return { jar, reloads };
   };
 
-  const setCookieSrc = readRepo("wBlock Scripts (iOS)", "Resources", "scriptlets", "set-cookie.js");
-  const setCookieReloadSrc = readRepo("wBlock Scripts (iOS)", "Resources", "scriptlets", "set-cookie-reload.js");
+  const setCookieSrc = readRepo("wBlock Scripts", "Resources", "scriptlets", "set-cookie.js");
+  const setCookieReloadSrc = readRepo("wBlock Scripts", "Resources", "scriptlets", "set-cookie-reload.js");
   const validPairs = [["bg", "-1"], ["min", "-32767"], ["max", "32767"], ["zero", "0"], ["quoted", '"-1"'], ["word", "Accept"], ["nopath", "-1", "none"], ["rootpath", "-1", "/"]];
   const { jar: okJar } = runScriptlet(setCookieSrc, "set-cookie", validPairs);
   const { jar: badJar } = runScriptlet(setCookieSrc, "set-cookie", [["under", "-32768"], ["over", "32768"], ["plus", "+1"], ["badword", "not_allowed"], ["emptyval", ""], ["", "-1"], ["badpath", "-1", "/search"]]);

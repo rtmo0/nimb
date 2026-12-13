@@ -26,7 +26,7 @@ resources.push({
   content: readFileSync(path.join(here, 'youtube-backoff-recovery.js'), 'utf8'),
 });
 // The silent stand-ins are the bundled noop files, so the page and the redirect rules share one copy of each.
-const bundledRedirect = name => readFileSync(path.join(here, '../../../wBlock Scripts (iOS)/Resources/redirects', name)).toString('base64');
+const bundledRedirect = name => readFileSync(path.join(here, '../../../wBlock Scripts/Resources/redirects', name)).toString('base64');
 resources.push({
   name: 'trusted-spotify-ad-media.js',
   content: readFileSync(path.join(here, 'spotify-ad-media.js'), 'utf8')

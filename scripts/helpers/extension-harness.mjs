@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { runtimeMessageListener } from "./runtime-message.mjs";
 
 export const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-export const resDir = path.join(repoRoot, "wBlock Scripts (iOS)", "Resources");
+export const resDir = path.join(repoRoot, "wBlock Scripts", "Resources");
 export const readRepo = (...parts) => readFileSync(path.join(repoRoot, ...parts), "utf8");
 
 export const BACKGROUND_FILES = [
@@ -369,7 +369,7 @@ export function makeFakeElement(tagName = "div", id = "") {
 }
 
 export function makeContentHarness({
-  source = readRepo("wBlock Scripts (iOS)", "Resources", "content.js"),
+  source = readRepo("wBlock Scripts", "Resources", "content.js"),
   href = "https://example.com/", readyState = "complete", title = "page", topLevel = true,
   marker = "", querySelector = () => null, sendMessage = async () => ({}),
   wbeProcedural = null, fakeTimers = false, ElementClass = null,

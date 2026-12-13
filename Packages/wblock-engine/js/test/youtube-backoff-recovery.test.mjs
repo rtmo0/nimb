@@ -4,7 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../youtube-backoff-recovery.js', import.meta.url), 'utf8');
-const shipped = readFileSync(new URL('../../../../wBlock Scripts (iOS)/Resources/scriptlets/trusted-youtube-backoff-recovery.js', import.meta.url), 'utf8');
+const shipped = readFileSync(new URL('../../../../wBlock Scripts/Resources/scriptlets/trusted-youtube-backoff-recovery.js', import.meta.url), 'utf8');
 function setup(readyState = 'loading') {
     let now = 0, next = 0;
     const timers = new Map(), listeners = new Map(), reloads = [];

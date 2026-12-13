@@ -1,4 +1,4 @@
-// Behavioral test for No Autoplay ("wBlock Scripts (iOS)/Resources/no-autoplay.js").
+// Behavioral test for No Autoplay ("wBlock Scripts/Resources/no-autoplay.js").
 // Run: node scripts/test_no_autoplay.mjs [path/to/no-autoplay.js]
 
 import { readFileSync } from "node:fs";

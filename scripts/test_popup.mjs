@@ -17,7 +17,7 @@ import {
 const suite = createSuite("popup checks");
 const { check } = suite;
 
-const rawPopupSource = readRepo("wBlock Scripts (iOS)", "Resources", "pages", "popup", "popup.js");
+const rawPopupSource = readRepo("wBlock Scripts", "Resources", "pages", "popup", "popup.js");
 const instrumentedPopup = rawPopupSource.replace(
   "const load = refreshUi();",
   "const load = globalThis.__popupLoadPromise = refreshUi();",

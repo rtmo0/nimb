@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Minifies the unminified extension JS sources in extension-src/ and the
 # procedural cosmetic engine in Packages/wblock-engine/js/ into the shipped
-# Safari extension resources in "wBlock Scripts (iOS)/Resources/".
+# Safari extension resources in "wBlock Scripts/Resources/".
 #
 # extension-src/*.js and Packages/wblock-engine/js/procedural.js are the source
 # of truth. The Resources copies are generated artifacts — never edit them.
@@ -29,7 +29,7 @@ error()   { echo -e "${RED}[error]${RESET} $*" >&2; }
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="${ROOT_DIR}/extension-src"
 ENGINE_JS_DIR="${ROOT_DIR}/Packages/wblock-engine/js"
-RES_DIR="${ROOT_DIR}/wBlock Scripts (iOS)/Resources"
+RES_DIR="${ROOT_DIR}/wBlock Scripts/Resources"
 
 FAIL=0
 

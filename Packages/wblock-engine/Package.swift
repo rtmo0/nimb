@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "WBEngine",
-    platforms: [.macOS("12.3"), .iOS("15.4")],
+    platforms: [.macOS("26.0")],
     products: [.library(name: "WBEngine", targets: ["WBEngine"])],
     targets: [
         .binaryTarget(name: "WBE", path: "build/WBE.xcframework"),

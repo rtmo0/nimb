@@ -27,7 +27,7 @@ import WebKit
           return {ok:true};
         }}};
         """
-        let injector = try String(contentsOfFile: "wBlock Scripts (iOS)/Resources/userscript-injector.js", encoding: .utf8)
+        let injector = try String(contentsOfFile: "wBlock Scripts/Resources/userscript-injector.js", encoding: .utf8)
         configuration.userContentController.addUserScript(WKUserScript(
             source: bootstrap + injector, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world
         ))
