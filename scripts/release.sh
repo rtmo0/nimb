@@ -113,7 +113,7 @@ signature="$("$SPARKLE/bin/sign_update" --account "$SPARKLE_ACCOUNT" "$ARCHIVE")
 if [[ -n "$NOTES_FILE" ]]; then
   cp "$NOTES_FILE" "$OUT/notes.md"
 else
-  previous_tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+  previous_tag="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
   range="${previous_tag:+$previous_tag..}HEAD"
   git log --no-merges --format='- %s' $range > "$OUT/notes.md"
 fi
