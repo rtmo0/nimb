@@ -721,5 +721,41 @@
     },
     "popup_youtube_quality_mobile": {
         "message": "On a hotspot"
+    },
+    "popup_media_state_queued": {
+        "message": "Waiting to start…"
+    },
+    "popup_media_state_tools": {
+        "message": "Getting download tools…"
+    },
+    "popup_media_state_downloading": {
+        "message": "Downloading"
+    },
+    "popup_media_state_converting": {
+        "message": "Converting…"
+    },
+    "popup_media_state_music": {
+        "message": "Adding to Music…"
+    },
+    "popup_media_state_finished": {
+        "message": "Done"
+    },
+    "popup_media_state_failed": {
+        "message": "Download failed"
+    },
+    "popup_media_state_cancelled": {
+        "message": "Cancelled"
+    },
+    "popup_media_done_music": {
+        "message": "Added to Music"
+    },
+    "popup_media_done_audio": {
+        "message": "Saved to Music › Nimb"
+    },
+    "popup_media_done_video": {
+        "message": "Saved to Movies › Nimb"
+    },
+    "popup_media_no_news": {
+        "message": "Nimb has not started the download yet. Open Downloads from the menu bar."
     }
 }

@@ -296,6 +296,9 @@ public enum WebExtensionRequestHandler {
             case "downloadMedia":
                 handleDownloadMedia(message: message!, context: context)
                 return
+            case "getMediaDownloads":
+                reply(context, ["ok": true, "jobs": MediaDownloadBoard.read()])
+                return
             case "askAI":
                 handleAskAI(message: message!, context: context)
                 return

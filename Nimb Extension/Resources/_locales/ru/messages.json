@@ -706,5 +706,41 @@
     },
     "popup_youtube_quality_mobile": {
         "message": "Через точку доступа"
+    },
+    "popup_media_state_queued": {
+        "message": "Ждёт начала…"
+    },
+    "popup_media_state_tools": {
+        "message": "Загружаю инструменты…"
+    },
+    "popup_media_state_downloading": {
+        "message": "Скачивается"
+    },
+    "popup_media_state_converting": {
+        "message": "Конвертирую…"
+    },
+    "popup_media_state_music": {
+        "message": "Добавляю в Музыку…"
+    },
+    "popup_media_state_finished": {
+        "message": "Готово"
+    },
+    "popup_media_state_failed": {
+        "message": "Не удалось скачать"
+    },
+    "popup_media_state_cancelled": {
+        "message": "Отменено"
+    },
+    "popup_media_done_music": {
+        "message": "Добавлено в Музыку"
+    },
+    "popup_media_done_audio": {
+        "message": "Сохранено в Музыка › Nimb"
+    },
+    "popup_media_done_video": {
+        "message": "Сохранено в Фильмы › Nimb"
+    },
+    "popup_media_no_news": {
+        "message": "Nimb ещё не начал загрузку. Откройте «Загрузки» в строке меню."
     }
 }

@@ -126,7 +126,10 @@ final class MediaDownloadManager: ObservableObject {
         }
         guard let snapshot = try? JSONDecoder().decode(MediaServiceSnapshot.self, from: data) else { return }
         notifyTransitions(snapshot.jobs)
-        if snapshot.jobs != jobs { jobs = snapshot.jobs }
+        if snapshot.jobs != jobs || !hasLoaded {
+            jobs = snapshot.jobs
+            MediaDownloadBoard.publish(snapshot.jobs)
+        }
         if snapshot.tools != tools { tools = snapshot.tools }
         hasLoaded = true
     }

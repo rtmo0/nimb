@@ -2040,6 +2040,8 @@ async function showYouTubeQuality(siteHost) {
     const section = document.getElementById('youtube-quality');
     if (!section) return;
     section.hidden = !/(^|\.)youtube\.com$/.test(siteHost);
+    const more = document.getElementById('youtube-quality-more');
+    if (more) more.hidden = section.hidden;
     if (section.hidden || section.dataset.ready) return;
     const keys = ['youtubeWifi', 'youtubeMobile'];
     const prefs = await browser.storage.local.get(keys);
@@ -2061,54 +2063,13 @@ async function showYouTubeQuality(siteHost) {
     section.dataset.ready = 'true';
 }
 
-// Media: Music mini-player, Apple Music search, page speed and volume, and
-// downloads. Downloads go through the native handler, which wakes Nimb in
-// the background to run yt-dlp; Music is driven by AppleScript in the handler.
+// Media: page speed and volume, and downloads. Downloads go through the
+// native handler, which wakes Nimb in the background to run yt-dlp.
 const MEDIA_RATE_STEP = 0.25;
 
 function formatRate(rate) {
     const value = Math.round(Number(rate || 1) * 100) / 100;
     return `${Number.isInteger(value) ? value.toFixed(1) : value}×`;
-}
-
-function appleMusicCountry() {
-    const region = (navigator.language || 'en-US').split('-')[1];
-    return /^[A-Za-z]{2}$/.test(region || '') ? region.toLowerCase() : 'us';
-}
-
-// "Artist - Song (Official Video) - YouTube" -> "Artist - Song"
-function cleanMediaTitle(title) {
-    let value = String(title || '');
-    value = value.replace(/^\(\d+\)\s*/, '');
-    value = value.replace(/\s*[-–—|]\s*(YouTube Music|YouTube|SoundCloud|VK|ВКонтакте|Vimeo|Яндекс Музыка)\s*$/i, '');
-    value = value.replace(/[([【][^)\]】]*(official|video|audio|lyrics?|visuali[sz]er|hd|4k|mv|m\/v|clip|клип|премьера|remaster(ed)?)[^)\]】]*[)\]】]/gi, '');
-    value = value.replace(/\s*\|\s*.*$/, '');
-    return value.replace(/["“”«»]/g, '').replace(/\s{2,}/g, ' ').trim();
-}
-
-async function searchAppleMusic(term) {
-    const country = appleMusicCountry();
-    const url = `https://itunes.apple.com/search?media=music&entity=song&limit=1&country=${country}&term=${encodeURIComponent(term)}`;
-    const response = await withTimeout(fetch(url), 6000);
-    if (!response.ok) throw new Error(`iTunes search ${response.status}`);
-    const data = await response.json();
-    return (data && Array.isArray(data.results) && data.results[0]) || null;
-}
-
-function artworkURL(result, size = 120) {
-    const raw = result && result.artworkUrl100;
-    return typeof raw === 'string' ? raw.replace(/\/\d+x\d+bb\./, `/${size}x${size}bb.`) : '';
-}
-
-function setArtwork(img, url) {
-    if (!img) return;
-    if (url) {
-        img.src = url;
-        img.hidden = false;
-    } else {
-        img.hidden = true;
-        img.removeAttribute('src');
-    }
 }
 
 // AI: the page's text goes to the Nimb assistant panel, which answers with
@@ -2836,33 +2797,104 @@ async function setupMediaSection() {
         status.textContent = text || '';
     };
 
+    // The Music player and Apple Music search live in the menu bar; the
+    // popup keeps only what acts on this page.
     if (isWebPage) {
         setupMediaDownloads(tab, showStatus);
-        setupAppleMusicSearch(tab, showStatus);
     }
     refreshVisibility();
-    setupMusicPlayer(showStatus, (visible) => { parts.music = visible; refreshVisibility(); });
     if (tab && hasTabId(tab)) {
         setupPageMediaControls(tab, showStatus, (visible) => { parts.page = visible; refreshVisibility(); });
     }
 }
 
+// How a download for this page is going: the app posts its jobs to the app
+// group and the popup reads them while it is open.
+const MEDIA_STATE_TEXT = {
+    queued: ['popup_media_state_queued', 'Waiting to start…'],
+    preparingTools: ['popup_media_state_tools', 'Getting download tools…'],
+    downloading: ['popup_media_state_downloading', 'Downloading'],
+    converting: ['popup_media_state_converting', 'Converting…'],
+    addingToMusic: ['popup_media_state_music', 'Adding to Music…'],
+    finished: ['popup_media_state_finished', 'Done'],
+    failed: ['popup_media_state_failed', 'Download failed'],
+    cancelled: ['popup_media_state_cancelled', 'Cancelled'],
+};
+const MEDIA_ACTIVE_STATES = new Set(['queued', 'preparingTools', 'downloading', 'converting', 'addingToMusic']);
+
 function setupMediaDownloads(tab, showStatus) {
     const row = document.getElementById('media-download-row');
+    const progress = document.getElementById('media-progress');
     if (!row) return;
     row.hidden = false;
     const buttons = ['media-audio', 'media-video'].map((id) => document.getElementById(id)).filter(Boolean);
+    let startedAt = 0;
+    let timer = null;
+    let sawJob = false;
+
+    const render = (job) => {
+        if (!progress) return;
+        const active = job && MEDIA_ACTIVE_STATES.has(job.state);
+        progress.hidden = !job;
+        row.hidden = Boolean(active);
+        if (!job) return;
+        const [key, fallback] = MEDIA_STATE_TEXT[job.state] || ['', job.state];
+        let label = t(key, undefined, fallback);
+        if (job.state === 'finished') {
+            label = job.kind === 'audio' && job.addedToMusic
+                ? t('popup_media_done_music', undefined, 'Added to Music')
+                : (job.kind === 'audio'
+                    ? t('popup_media_done_audio', undefined, 'Saved to Music › Nimb')
+                    : t('popup_media_done_video', undefined, 'Saved to Movies › Nimb'));
+        }
+        if (job.state === 'failed' && job.error) label += `: ${job.error}`;
+        document.getElementById('media-progress-label').textContent = label;
+        const percent = job.state === 'downloading' && job.progress >= 0 ? Math.round(job.progress * 100) : null;
+        document.getElementById('media-progress-value').textContent = percent === null ? '' : `${percent}%`;
+        const bar = document.getElementById('media-progress-bar');
+        progress.dataset.state = job.state;
+        bar.classList.toggle('indeterminate', active && percent === null);
+        bar.style.width = job.state === 'finished' ? '100%' : (percent === null ? '' : `${percent}%`);
+        document.getElementById('media-progress-title').textContent = job.title || '';
+        buttons.forEach((button) => { button.disabled = Boolean(active); });
+    };
+
+    // The newest job for this page: the one just started, or one already running.
+    const poll = async () => {
+        let jobs = [];
+        try {
+            const response = await sendNativeMessage({ action: 'getMediaDownloads' });
+            jobs = Array.isArray(response?.jobs) ? response.jobs : [];
+        } catch (_) { /* The app may still be starting. */ }
+        const mine = jobs
+            .filter((job) => job.url === tab.url && (job.createdAt >= startedAt - 5000 || MEDIA_ACTIVE_STATES.has(job.state)))
+            .sort((a, b) => b.createdAt - a.createdAt)[0];
+        if (mine) {
+            sawJob = true;
+            showStatus('');
+            render(mine);
+        }
+        const keepGoing = mine ? MEDIA_ACTIVE_STATES.has(mine.state) : (startedAt && Date.now() - startedAt < 20000);
+        if (!mine && startedAt && !sawJob && Date.now() - startedAt >= 20000) {
+            showStatus(t('popup_media_no_news', undefined, 'Nimb has not started the download yet. Open Downloads from the menu bar.'));
+        }
+        clearTimeout(timer);
+        if (keepGoing) timer = setTimeout(poll, 700);
+    };
+
     const start = async (kind) => {
         buttons.forEach((button) => { button.disabled = true; });
-        showStatus(t('popup_media_sending', undefined, 'Sending to Nimb…'));
+        startedAt = Date.now();
+        sawJob = false;
+        render({ state: 'queued', kind, progress: -1, title: '' });
         try {
             const response = await sendNativeMessage({ action: 'downloadMedia', url: tab.url, kind });
             if (!response || response.ok !== true) throw new Error((response && response.error) || 'failed');
-            showStatus(kind === 'audio'
-                ? t('popup_media_queued_audio', undefined, 'Downloading. The track will appear in Music.')
-                : t('popup_media_queued_video', undefined, 'Downloading to Movies › Nimb.'));
+            poll();
         } catch (error) {
             console.error('[Nimb] Media download failed:', error);
+            render(null);
+            row.hidden = false;
             showStatus(t('popup_media_failed', undefined, 'Nimb could not start the download.'));
             buttons.forEach((button) => { button.disabled = false; });
         }
@@ -2870,100 +2902,8 @@ function setupMediaDownloads(tab, showStatus) {
     const [audioButton, videoButton] = buttons;
     if (audioButton) audioButton.addEventListener('click', () => { start('audio'); });
     if (videoButton) videoButton.addEventListener('click', () => { start('video'); });
-}
-
-function setupAppleMusicSearch(tab, showStatus) {
-    const findButton = document.getElementById('music-find');
-    const match = document.getElementById('music-match');
-    const term = cleanMediaTitle(tab.title);
-    if (!findButton || !match || !term) return;
-    findButton.hidden = false;
-    let link = '';
-    const openButton = document.getElementById('music-match-open');
-    if (openButton) {
-        openButton.addEventListener('click', async () => {
-            if (!link) return;
-            const response = await sendNativeMessage({ action: 'openInMusic', url: link }).catch(() => null);
-            if (response && response.ok === true) window.close();
-            else showStatus((response && response.error) || t('popup_media_music_failed', undefined, 'Could not open Music.'));
-        });
-    }
-    findButton.addEventListener('click', async () => {
-        findButton.disabled = true;
-        showStatus(t('popup_media_searching', undefined, 'Searching Apple Music…'));
-        try {
-            const result = await searchAppleMusic(term);
-            const nameEl = document.getElementById('music-match-name');
-            const artistEl = document.getElementById('music-match-artist');
-            if (result && result.trackViewUrl) {
-                link = result.trackViewUrl;
-                nameEl.textContent = result.trackName || '';
-                artistEl.textContent = [result.artistName, result.collectionName].filter(Boolean).join(' — ');
-                setArtwork(document.getElementById('music-match-artwork'), artworkURL(result));
-                showStatus('');
-            } else {
-                // No exact song: open the search in Music instead.
-                link = `https://music.apple.com/${appleMusicCountry()}/search?term=${encodeURIComponent(term)}`;
-                nameEl.textContent = term;
-                artistEl.textContent = t('popup_media_search_in_music', undefined, 'Search in Music');
-                setArtwork(document.getElementById('music-match-artwork'), '');
-                showStatus('');
-            }
-            findButton.hidden = true;
-            match.hidden = false;
-        } catch (error) {
-            console.error('[Nimb] Apple Music search failed:', error);
-            showStatus(t('popup_media_search_failed', undefined, 'Apple Music search is unavailable.'));
-        } finally {
-            findButton.disabled = false;
-        }
-    });
-}
-
-function setupMusicPlayer(showStatus, setVisible) {
-    const player = document.getElementById('music-player');
-    if (!player) return;
-    const nameEl = document.getElementById('music-name');
-    const artistEl = document.getElementById('music-artist');
-    const artwork = document.getElementById('music-artwork');
-    const playPause = document.getElementById('music-playpause');
-    let artworkKey = '';
-    let timer = null;
-
-    const render = (info) => {
-        const playing = Boolean(info && info.ok && info.running && info.state && info.state !== 'stopped' && info.name);
-        player.hidden = !playing;
-        setVisible(playing);
-        if (!playing) return;
-        nameEl.textContent = info.name;
-        artistEl.textContent = info.artist || info.album || '';
-        playPause.dataset.playing = info.state === 'playing' ? 'true' : 'false';
-        const key = `${info.artist}|${info.name}`;
-        if (key !== artworkKey) {
-            artworkKey = key;
-            setArtwork(artwork, '');
-            searchAppleMusic(`${info.artist || ''} ${info.name}`.trim())
-                .then((result) => { if (artworkKey === key) setArtwork(artwork, artworkURL(result, 80)); })
-                .catch(() => {});
-        }
-    };
-    const poll = async () => {
-        const info = await sendNativeMessage({ action: 'musicNowPlaying' }).catch(() => null);
-        render(info);
-    };
-    const command = async (name) => {
-        const info = await sendNativeMessage({ action: 'musicCommand', command: name }).catch(() => null);
-        if (info && info.ok === false && info.error) showStatus(info.error);
-        render(info && info.ok !== false ? info : null);
-        if (!info || info.ok === false) poll();
-    };
-    document.getElementById('music-previous')?.addEventListener('click', () => command('previous'));
-    playPause?.addEventListener('click', () => command('playpause'));
-    document.getElementById('music-next')?.addEventListener('click', () => command('next'));
-
+    // A download started earlier for this page shows when the popup opens again.
     poll();
-    timer = setInterval(poll, 3000);
-    window.addEventListener('pagehide', () => clearInterval(timer));
 }
 
 async function setupPageMediaControls(tab, showStatus, setVisible) {

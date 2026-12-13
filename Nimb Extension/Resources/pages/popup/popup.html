@@ -191,25 +191,19 @@
         </div>
         <div class="pane" data-pane="media" role="tabpanel">
         <div id="media-section" class="section" hidden>
-            <div id="music-player" class="music-player" hidden>
-                <img id="music-artwork" class="music-artwork" alt="" hidden>
-                <div class="music-text">
-                    <div id="music-name" class="music-name"></div>
-                    <div id="music-artist" class="music-artist"></div>
-                </div>
-                <div class="music-buttons">
-                    <button id="music-previous" class="icon-button" type="button" aria-label="Previous">
-                        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 3.5h1.5v9H3zM13 3.9v8.2c0 .5-.6.8-1 .5L6.2 8.5a.6.6 0 0 1 0-1L12 3.4c.4-.3 1 0 1 .5Z"/></svg>
-                    </button>
-                    <button id="music-playpause" class="icon-button" type="button" aria-label="Play or Pause">
-                        <svg class="icon-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.4c0-.65.72-1.05 1.28-.71l6.85 4.1c.54.33.54 1.11 0 1.44l-6.85 4.1c-.56.34-1.28-.06-1.28-.71V3.4Z"/></svg>
-                        <svg class="icon-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>
-                    </button>
-                    <button id="music-next" class="icon-button" type="button" aria-label="Next">
-                        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11.5 3.5H13v9h-1.5zM3 3.9v8.2c0 .5.6.8 1 .5l5.8-4.1a.6.6 0 0 0 0-1L4 3.4c-.4-.3-1 0-1 .5Z"/></svg>
-                    </button>
-                </div>
+            <div id="media-download-row" class="button-row" hidden>
+                <button id="media-audio" class="btn btn-secondary" type="button" data-i18n="popup_media_audio">Audio to Music</button>
+                <button id="media-video" class="btn btn-secondary" type="button" data-i18n="popup_media_video">Download Video</button>
             </div>
+            <div id="media-progress" class="media-progress" role="status" aria-live="polite" hidden>
+                <div class="media-progress-head">
+                    <span id="media-progress-label" class="media-progress-label"></span>
+                    <span id="media-progress-value" class="media-progress-value"></span>
+                </div>
+                <div class="media-progress-track"><div id="media-progress-bar" class="media-progress-bar"></div></div>
+                <div id="media-progress-title" class="media-progress-title"></div>
+            </div>
+            <div id="media-status" class="hint" role="status" aria-live="polite" hidden></div>
             <div id="page-media-controls" class="page-media" hidden>
                 <div class="toggle-row">
                     <span data-i18n="popup_media_speed">Speed</span>
@@ -228,25 +222,9 @@
                 </div>
                 <div class="hint" data-i18n="popup_media_shortcuts">Option-. faster · Option-, slower · Option-0 normal</div>
             </div>
-            <div id="media-download-row" class="button-row" hidden>
-                <button id="media-audio" class="btn btn-secondary" type="button" data-i18n="popup_media_audio">Audio to Music</button>
-                <button id="media-video" class="btn btn-secondary" type="button" data-i18n="popup_media_video">Download Video</button>
-            </div>
-            <button id="music-find" class="inline-link music-find" type="button" hidden data-i18n="popup_media_find">Find in Apple Music</button>
-            <div id="music-match" class="music-player" hidden>
-                <img id="music-match-artwork" class="music-artwork" alt="" hidden>
-                <div class="music-text">
-                    <div id="music-match-name" class="music-name"></div>
-                    <div id="music-match-artist" class="music-artist"></div>
-                </div>
-                <button id="music-match-open" class="btn btn-secondary music-open" type="button" data-i18n="popup_media_open">Open</button>
-            </div>
-            <div id="media-status" class="hint" role="status" aria-live="polite" hidden></div>
         </div>
 
         <div id="youtube-quality" class="section" hidden>
-            <label class="toggle-row"><span data-i18n="popup_youtube_quality_wifi">Video quality</span><select id="youtubeWifi"></select></label>
-            <label class="toggle-row"><span data-i18n="popup_youtube_quality_mobile">On a hotspot</span><select id="youtubeMobile"></select></label>
             <div class="row">
                 <div id="captions-title" class="label" data-i18n="popup_captions">Translate subtitles</div>
                 <label class="switch" for="captions-toggle">
@@ -254,8 +232,12 @@
                     <span class="slider" aria-hidden="true"></span>
                 </label>
             </div>
-            <div class="hint" data-i18n="popup_captions_hint">Player subtitles show translated above the originals.</div>
         </div>
+        <details id="youtube-quality-more" class="section tabs-section" hidden>
+            <summary class="label section-label"><span data-i18n="popup_youtube_quality_wifi">Video quality</span></summary>
+            <label class="toggle-row"><span data-i18n="popup_youtube_wifi">Wi-Fi or Ethernet</span><select id="youtubeWifi"></select></label>
+            <label class="toggle-row"><span data-i18n="popup_youtube_quality_mobile">On a hotspot</span><select id="youtubeMobile"></select></label>
+        </details>
 
         </div>
         <div class="pane" data-pane="tools" role="tabpanel">
