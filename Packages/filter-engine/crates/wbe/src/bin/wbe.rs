@@ -1,4 +1,5 @@
 //! `wbe compile [--safari 18.0] [--runtime-out FILE] [--trusted] LIST...`
+//! `wbe dnr` takes the same arguments and writes declarativeNetRequest JSON.
 //! writes Safari JSON to stdout and stats JSON to stderr. `--trusted` marks
 //! the list after it as trusted (may use `trusted-*` scriptlets).
 //! `wbe plan REQUEST.json OUTDIR` compiles every blocker of an apply request
@@ -18,7 +19,8 @@ use wbe::{compile, CompileOptions, ListInput};
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
-        Some("compile") => compile_cmd(&args[1..]),
+        Some("compile") => compile_cmd(&args[1..], false),
+        Some("dnr") => compile_cmd(&args[1..], true),
         Some("plan") => plan_cmd(&args[1..]),
         Some("engine-build") => engine_build_cmd(&args[1..]),
         Some("lookup") => lookup_cmd(&args[1..]),
@@ -26,6 +28,7 @@ fn main() {
             eprintln!(
                 "usage: wbe compile [--safari 18.0] [--runtime-out FILE] [--trusted] LIST..."
             );
+            eprintln!("       wbe dnr [--safari 26.0] [--runtime-out FILE] [--trusted] LIST...");
             eprintln!("       wbe plan REQUEST.json OUTDIR");
             eprintln!("       wbe engine-build --out FILE RUNTIME.txt");
             eprintln!("       wbe lookup [--bench N] ENGINE URL|URLFILE...");
@@ -172,7 +175,7 @@ fn bench_cmd(engine: &Engine, load_ms: f64, count: usize, url_text: &str) {
     println!("{report}");
 }
 
-fn compile_cmd(args: &[String]) {
+fn compile_cmd(args: &[String], dnr: bool) {
     let mut safari = SafariVersion::new(18, 0);
     let mut force_barrier = false;
     let mut trusted = false;
@@ -210,6 +213,16 @@ fn compile_cmd(args: &[String]) {
 
     let start = Instant::now();
     let opts = CompileOptions { safari };
+    if dnr {
+        let out = wbe::compile::dnr::compile_dnr(&inputs, &opts);
+        let compile_ms = start.elapsed().as_secs_f64() * 1000.0;
+        print!("{}", out.json);
+        if let Some(path) = runtime_out {
+            std::fs::write(path, out.runtime.join("\n")).expect("write runtime rules");
+        }
+        eprintln!("{}", serde_json::json!({ "compile_ms": compile_ms, "rules": out.rules, "stats": out.stats }));
+        return;
+    }
     let out = if force_barrier {
         wbe::compile::compile_with_barrier(&inputs, &opts)
     } else {

@@ -9,6 +9,7 @@
 //! network rule.
 
 pub(crate) mod cosmetic;
+pub mod dnr;
 pub(crate) mod network;
 pub(crate) mod prune;
 pub mod regex;
@@ -486,6 +487,25 @@ impl Emitted {
         json.push(b']');
         let total_rules = order.len() + network_front.rules() + usize::from(barrier_at.is_some());
         WebkitJson::from_ascii_bytes(json, total_rules)
+    }
+
+    /// Every rule with its tier, in tier order and without `prune`: a ruleset
+    /// is merged with others by priority, so an exception that cancels
+    /// nothing here may still cancel another list's block.
+    pub(crate) fn into_tiered_json(self) -> Vec<(Tier, Vec<u8>)> {
+        let mut buckets: [Vec<usize>; Tier::COUNT] = std::array::from_fn(|_| Vec::new());
+        for (i, entry) in self.entries.iter().enumerate() {
+            buckets[entry.tier as usize].push(i);
+        }
+        let mut out = Vec::with_capacity(self.entries.len());
+        for tier in TIERS {
+            for &i in &buckets[tier as usize] {
+                let mut json = Vec::new();
+                self.render(&self.entries[i], &mut json);
+                out.push((tier, json));
+            }
+        }
+        out
     }
 
     #[cfg(test)]
