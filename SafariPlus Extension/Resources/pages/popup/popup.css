@@ -1248,3 +1248,11 @@ html, body { font-size: 13px; }
 .switch { width: 26px; height: 15px; }
 .userscript-name, .command-label { font-size: 13px; line-height: 16px; letter-spacing: 0; }
 .stepper-button { width: 22px; height: 18px; font-size: 13px; border-radius: 5px; }
+
+/* One height for every pane, so switching tabs does not resize the popover;
+   a pane longer than this scrolls. */
+@media (hover: hover) and (pointer: fine) {
+  body { width: 360px; min-width: 360px; }
+  .popup { width: 360px; max-width: 360px; height: 560px; max-height: 560px; }
+}
+.call-open { flex: 0 0 auto; min-width: 72px; }

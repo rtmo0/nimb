@@ -3951,6 +3951,22 @@ function setupPanes() {
     refresh();
 }
 
+// Call Assistant lives in the app: a floating panel opened by a safariplus link.
+async function setupCallSection() {
+    const section = document.getElementById('call-section');
+    const button = document.getElementById('call-open');
+    if (!section || !button || !(await isMacPlatform())) return;
+    section.hidden = false;
+    button.addEventListener('click', async () => {
+        const response = await sendNativeMessage({ action: 'openApp', destination: 'call-assistant' }).catch(() => null);
+        if (response && response.ok === true) {
+            window.close();
+            return;
+        }
+        await openSafariPlusApp('call-assistant');
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     localizeStaticPopupText();
     setupPanes();
@@ -3962,6 +3978,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupPageSection().catch((error) => console.error('[Safari+] Page section failed:', error));
     setupFocusSection().catch((error) => console.error('[Safari+] Focus section failed:', error));
     setupKeyboardSection().catch((error) => console.error('[Safari+] Keyboard section failed:', error));
+    setupCallSection().catch((error) => console.error('[Safari+] Call section failed:', error));
     followActiveTab();
     loadPopup();
 });

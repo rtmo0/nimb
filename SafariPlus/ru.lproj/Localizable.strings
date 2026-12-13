@@ -1493,7 +1493,7 @@ To re-enable these filters, disable other large filters and apply changes again.
 "For example: a job interview for an iOS role" = "Например: собеседование на iOS-разработчика";
 "Let the people on the call know it is being transcribed. In many places recording or transcribing a call needs everyone’s consent." = "Сообщите участникам, что звонок расшифровывается. Во многих странах для записи или расшифровки звонка нужно согласие всех участников.";
 "Copy a Notice for the Chat" = "Скопировать предупреждение для чата";
-"Speech is turned into text and translated on this Mac; no audio is saved. Hints and the summary send the text to the model chosen for the call assistant in Settings › AI." = "Речь превращается в текст и переводится на этом Mac, звук не сохраняется. Для подсказок и итогов текст отправляется модели, выбранной для ассистента звонков в «Настройки › ИИ».";
+"Speech is turned into text and translated on this Mac; no audio is saved. Hints and the summary send the text to the model chosen above." = "Речь превращается в текст и переводится на этом Mac, звук не сохраняется. Для подсказок и итогов текст отправляется выбранной выше модели.";
 "Hints appear here when the other side pauses." = "Подсказки появятся здесь, когда собеседник сделает паузу.";
 "Hints are off. Use Hint Now when you need one." = "Подсказки выключены. Нажмите «Подсказать», когда понадобится.";
 "Thinking…" = "Думаю…";
@@ -1575,3 +1575,5 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Turn on Safari+ and Safari+ Blocker" = "Включите Safari+ и Safari+ Blocker";
 "Lists in the Extension" = "Списки в расширении";
 "These lists don't fit the content blocker, so Safari+ blocks with them itself. Their rules update with Safari+ updates." = "Эти списки не помещаются в блокировщик контента, поэтому по ним блокирует само расширение Safari+. Их правила обновляются вместе с Safari+.";
+"Hints and the summary come from:" = "Подсказки и итоги от:";
+"Sign in to ChatGPT or Claude for hints and the summary." = "Войдите в ChatGPT или Claude, чтобы получать подсказки и итоги.";

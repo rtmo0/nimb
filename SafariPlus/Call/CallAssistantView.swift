@@ -62,6 +62,8 @@ final class CallPanelController: NSObject, NSWindowDelegate {
 
 struct CallAssistantView: View {
     @ObservedObject var session: CallAssistantSession
+    @ObservedObject private var ai = AIStore.shared
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(spacing: 0) {
@@ -171,6 +173,31 @@ struct CallAssistantView: View {
                 }
             }
             Toggle("Hints from the model as they speak", isOn: $session.hintsEnabled)
+            Picker("Model:", selection: Binding(
+                get: { ai.assignments[.callAssistant] },
+                set: { ai.assign($0, to: .callAssistant) }
+            )) {
+                Text("Automatic").tag(AIProviderKind?.none)
+                ForEach(AIProviderKind.allCases) { kind in
+                    Text(kind.title).tag(AIProviderKind?.some(kind))
+                }
+            }
+            if let provider = ai.provider(for: .callAssistant), ai.isReady(provider) {
+                LabeledContent("Hints and the summary come from:") {
+                    Text(ai.displayName(provider)).foregroundStyle(.secondary)
+                }
+            } else {
+                HStack {
+                    Label("Sign in to ChatGPT or Claude for hints and the summary.", systemImage: "exclamationmark.circle")
+                        .foregroundStyle(.orange)
+                    Spacer()
+                    Button("AI Settings…") {
+                        SettingsRouter.shared.pane = .ai
+                        openSettings()
+                        NSApp.activate()
+                    }
+                }
+            }
             TextField("What is the call about?", text: $session.context, prompt: Text("For example: a job interview for an iOS role"), axis: .vertical)
                 .lineLimit(1...3)
 
@@ -181,7 +208,7 @@ struct CallAssistantView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Copy a Notice for the Chat") { session.copyConsentNotice() }
                 }
-                Text("Speech is turned into text and translated on this Mac; no audio is saved. Hints and the summary send the text to the model chosen for the call assistant in Settings › AI.")
+                Text("Speech is turned into text and translated on this Mac; no audio is saved. Hints and the summary send the text to the model chosen above.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

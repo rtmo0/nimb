@@ -84,12 +84,27 @@ final class CallAssistantSession: ObservableObject {
 
     // MARK: Setup
 
+    /// Desktop apps people take calls in.
+    static let meetingAppIDs: Set<String> = [
+        "com.microsoft.teams2", "com.microsoft.teams", "us.zoom.xos", "com.cisco.webexmeetingsapp",
+        "Cisco-Systems.Spark", "com.tinyspeck.slackmacgap", "com.hnc.Discord", "ru.keepcoder.Telegram",
+        "org.telegram.desktop", "com.apple.FaceTime", "com.skype.skype", "net.whatsapp.WhatsApp",
+        "ru.yandex.desktop.telemost",
+    ]
+
     func loadChoices() async {
         let apps = await CallAudioCapture.runningApps()
         var list: [CallAudioSource] = [.safari]
         list += apps.filter { $0.id != CallAudioSource.safari.id }
         list.append(.system)
         sources = list
+        // A meeting app that is running is almost always the call: pick it,
+        // unless the user already chose another app that is running.
+        let chosenIsRunningApp = apps.contains { $0.id == sourceID }
+        if !chosenIsRunningApp || sourceID == CallAudioSource.safari.id,
+           let meeting = apps.first(where: { Self.meetingAppIDs.contains($0.id) }) {
+            sourceID = meeting.id
+        }
         if languages.isEmpty { languages = await LiveTranscriber.supportedLocales() }
         if translationLanguages.isEmpty {
             var seen = Set<String>()

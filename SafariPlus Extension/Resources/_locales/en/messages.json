@@ -699,5 +699,17 @@
   "popup_pane_tools": {
     "message": "Tools",
     "description": "Popup pane tab"
+  },
+  "popup_call": {
+    "message": "Call Assistant",
+    "description": "Popup call assistant card"
+  },
+  "popup_call_open": {
+    "message": "Open",
+    "description": "Popup call assistant card"
+  },
+  "popup_call_hint": {
+    "message": "Live transcript, translation and hints for Teams, Zoom, Telegram or a call in Safari, in a floating panel. Choose the model there.",
+    "description": "Popup call assistant card"
   }
 }
