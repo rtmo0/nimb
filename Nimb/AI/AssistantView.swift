@@ -117,7 +117,8 @@ struct AssistantView: View {
             Spacer(minLength: 8)
             Button { session.clearChat(); question = "" } label: {
                 Image(systemName: "square.and.pencil")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.secondary)
                     .frame(width: 26, height: 24)
             }
             .buttonStyle(.borderless)
@@ -136,8 +137,10 @@ struct AssistantView: View {
         models.first { $0.id == chosen.model }?.efforts ?? ["low", "medium", "high"]
     }
 
-    private var modelName: String {
-        guard !chosen.model.isEmpty else { return "ChatGPT" }
+    /// The chosen model's name; none for the default model, where the
+    /// ChatGPT logo alone says what answers.
+    private var modelName: String? {
+        guard !chosen.model.isEmpty else { return nil }
         return models.first { $0.id == chosen.model }?.name ?? chosen.model
     }
 
@@ -162,17 +165,32 @@ struct AssistantView: View {
             .pickerStyle(.inline)
         } label: {
             HStack(spacing: 5) {
-                Text(modelName)
-                    .font(.system(size: 13, weight: .semibold))
+                Image("ChatGPTLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 14, height: 14)
+                    .accessibilityLabel("ChatGPT")
+                if let modelName {
+                    Text(modelName)
+                        .font(.system(size: 12, weight: .semibold))
+                }
                 if !chosen.effort.isEmpty {
                     Text(Self.effortTitle(chosen.effort))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 10)
+            .frame(height: 22)
+            .background(Capsule().fill(Color.primary.opacity(0.07)))
+            .contentShape(Capsule())
         }
         .menuStyle(.button)
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .fixedSize()
         .help("Model and Effort")
     }
@@ -192,14 +210,11 @@ struct AssistantView: View {
     // MARK: Empty states
 
     private func emptyState(symbol: String, title: LocalizedStringKey, message: LocalizedStringKey) -> some View {
-        VStack(spacing: 12) {
-            ZStack {
-                Circle().fill(Self.tint).frame(width: 56, height: 56)
-                Image(systemName: symbol)
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(.white)
-            }
-            .padding(.bottom, 4)
+        VStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 26, weight: .regular))
+                .foregroundStyle(Self.tint)
+                .padding(.bottom, 4)
             Text(title)
                 .font(.title3.weight(.semibold))
             Text(message)
@@ -208,14 +223,15 @@ struct AssistantView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(32)
+        .padding(.horizontal, 36)
+        .padding(.vertical, 20)
     }
 
     /// The full welcome when there is room, just its title in a short window.
     private var welcome: some View {
         ViewThatFits(in: .vertical) {
             emptyState(
-                symbol: "bubble.left.and.text.bubble.right",
+                symbol: "sparkles",
                 title: "Ask anything",
                 message: "Type or dictate a message. Attach files or drop them here."
             )
@@ -242,8 +258,8 @@ struct AssistantView: View {
                     Text("Sign In…")
                 }
             }
-            .buttonStyle(.borderedProminent)
-            .padding(.top, -20)
+            .buttonStyle(.glassProminent)
+            .padding(.top, -12)
         }
     }
 
@@ -291,118 +307,124 @@ struct AssistantView: View {
 
     // MARK: Input
 
+    /// One rounded composer: attachments, the message, and under it the
+    /// attach and dictate buttons with Send at the right.
     private var inputBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if session.messages.isEmpty, let error = session.error {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.caption)
                     .foregroundStyle(.red)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 6)
             }
             if let error = dictation.error {
                 Label(error, systemImage: "mic.slash")
                     .font(.caption)
                     .foregroundStyle(.red)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 6)
             }
-            if !session.attachments.isEmpty {
-                AttachmentChips(attachments: session.attachments, onRemove: session.remove)
-                    .padding(.horizontal, 14)
-            }
-            if dictation.isListening || dictation.isStarting {
-                recordingBar
-                    .padding(.horizontal, 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            HStack(alignment: .bottom, spacing: 8) {
-                Button(action: pickFiles) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 34, height: 34)
+            VStack(alignment: .leading, spacing: 8) {
+                if !session.attachments.isEmpty {
+                    AttachmentChips(attachments: session.attachments, onRemove: session.remove)
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .help("Attach Files")
-
-                HStack(alignment: .bottom, spacing: 4) {
+                if dictation.isListening || dictation.isStarting {
+                    recordingBar
+                        .transition(.opacity)
+                } else {
                     TextField("Message", text: $question, axis: .vertical)
                         .textFieldStyle(.plain)
-                        .lineLimit(1...6)
+                        .font(.system(size: 13))
+                        .lineLimit(1...8)
                         .focused($questionFocused)
                         .onSubmit(send)
-                        .padding(.vertical, 8)
-                        .padding(.leading, 14)
-                    Button { withAnimation(.snappy) { dictation.toggle() } } label: {
-                        Image(systemName: "mic")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 30, height: 30)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Dictate")
-                    .opacity(dictation.isListening || dictation.isStarting ? 0 : 1)
-                    .padding(.trailing, 3)
-                    .padding(.bottom, 2)
+                        .padding(.horizontal, 4)
+                        .padding(.top, 2)
                 }
-                .frame(minHeight: 34)
-                .background(Capsule().fill(Color.primary.opacity(0.07)))
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(questionFocused ? 0.22 : 0.1)))
-
-                Group {
-                    if session.isResponding {
-                        Button { session.stop() } label: {
-                            Image(systemName: "stop.fill")
-                                .font(.system(size: 12, weight: .bold))
-                                .frame(width: 34, height: 34)
-                        }
-                        .help("Stop")
-                    } else {
-                        Button(action: send) {
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 15, weight: .bold))
-                                .frame(width: 34, height: 34)
-                        }
-                        .disabled(!canSend)
-                        .keyboardShortcut(.return, modifiers: .command)
-                        .help("Send")
+                HStack(spacing: 2) {
+                    toolButton("paperclip", help: "Attach Files", action: pickFiles)
+                    toolButton(dictation.isListening ? "mic.fill" : "mic", help: "Dictate",
+                               color: dictation.isListening ? .red : .secondary) {
+                        withAnimation(.snappy) { dictation.toggle() }
                     }
+                    Spacer(minLength: 0)
+                    sendButton
                 }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.circle)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 10)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.06)))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(questionFocused ? 0.2 : 0.09))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .onTapGesture { questionFocused = true }
             .disabled(!session.isReady)
         }
-        .padding(.top, 8)
-        .padding(.bottom, 12)
+        .padding(.horizontal, 10)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
         .animation(.snappy, value: dictation.isListening)
         .animation(.snappy, value: session.attachments.count)
     }
 
-    /// While dictating: what is heard, and a clear way to stop.
+    private func toolButton(_ symbol: String, help: LocalizedStringKey, color: Color = .secondary, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 28, height: 26)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(color)
+        .help(help)
+    }
+
+    @ViewBuilder private var sendButton: some View {
+        if session.isResponding {
+            Button { session.stop() } label: {
+                Image(systemName: "stop.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(Circle().fill(Color.primary.opacity(0.75)))
+            }
+            .buttonStyle(.plain)
+            .help("Stop")
+        } else {
+            Button(action: send) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(canSend ? Color.white : Color.secondary)
+                    .frame(width: 26, height: 26)
+                    .background(Circle().fill(canSend ? AnyShapeStyle(Self.tint) : AnyShapeStyle(Color.primary.opacity(0.1))))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canSend)
+            .keyboardShortcut(.return, modifiers: .command)
+            .help("Send")
+        }
+    }
+
+    /// While dictating, in place of the text: what is heard, and Done.
     private var recordingBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Image(systemName: "waveform")
                 .foregroundStyle(.red)
                 .symbolEffect(.variableColor.iterative, isActive: dictation.isListening)
             Text(dictation.isStarting ? String(localized: "Getting ready…") : (dictation.partial.isEmpty ? String(localized: "Listening…") : dictation.partial))
-                .lineLimit(2)
+                .lineLimit(3)
                 .foregroundStyle(dictation.partial.isEmpty ? .secondary : .primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button { withAnimation(.snappy) { dictation.stop() } } label: {
-                Text("Done")
-                    .font(.callout.weight(.semibold))
-                    .padding(.horizontal, 6)
-            }
-            .buttonStyle(.glass)
-            .tint(.red)
+            Button("Done") { withAnimation(.snappy) { dictation.stop() } }
+                .buttonStyle(.borderless)
+                .font(.callout.weight(.semibold))
+                .tint(.red)
         }
-        .font(.callout)
-        .padding(.leading, 12)
-        .padding(.trailing, 6)
-        .padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.red.opacity(0.10)))
+        .font(.system(size: 13))
+        .padding(.horizontal, 4)
+        .padding(.top, 2)
     }
 
     private var canSend: Bool {
