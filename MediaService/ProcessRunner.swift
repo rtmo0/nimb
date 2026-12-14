@@ -76,8 +76,15 @@ enum ProcessRunner {
 
         let outReader = LineReader(onLine: onStdout)
         let errReader = LineReader(onLine: onStderr)
-        stdout.fileHandleForReading.readabilityHandler = { outReader.consume($0.availableData) }
-        stderr.fileHandleForReading.readabilityHandler = { errReader.consume($0.availableData) }
+        // At the end of the output, the handler is taken off: left on, it is called again and again for nothing.
+        stdout.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil } else { outReader.consume(data) }
+        }
+        stderr.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil } else { errReader.consume(data) }
+        }
 
         return try await withCheckedThrowingContinuation { continuation in
             process.terminationHandler = { finished in

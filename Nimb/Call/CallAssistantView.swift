@@ -76,6 +76,9 @@ struct CallAssistantView: View {
         VStack(spacing: 0) {
             header
                 .layoutPriority(2)
+                // Above the content: a scroll view below reaches up under the title bar and would take its clicks.
+                .contentShape(Rectangle())
+                .zIndex(1)
             Group {
                 if showsHistory {
                     CallHistoryView(history: session.history, opened: $openedRecord, confirmsClear: $confirmsClearHistory)

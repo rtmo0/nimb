@@ -150,8 +150,15 @@ final class CodexServer: @unchecked Sendable {
         process.standardError = errors
         let reader = LineReader { [weak self] line in self?.received(line) }
         let errorReader = LineReader { [weak self] line in self?.receivedError(line) }
-        output.fileHandleForReading.readabilityHandler = { reader.consume($0.availableData) }
-        errors.fileHandleForReading.readabilityHandler = { errorReader.consume($0.availableData) }
+        // At the end of the output, the handler is taken off: left on, it is called again and again for nothing.
+        output.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil } else { reader.consume(data) }
+        }
+        errors.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil } else { errorReader.consume(data) }
+        }
         process.terminationHandler = { [weak self] _ in self?.serverEnded() }
         try process.run()
     }

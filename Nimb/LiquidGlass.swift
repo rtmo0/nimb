@@ -89,6 +89,9 @@ struct StackWindowHeader<Trailing: View>: View {
         .padding(.leading, 78)
         .padding(.trailing, 10)
         .frame(height: 32)
+        // Above the content: a scroll view below reaches up under the title bar and would take its clicks.
+        .contentShape(Rectangle())
+        .zIndex(1)
     }
 }
 
