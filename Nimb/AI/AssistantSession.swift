@@ -8,6 +8,7 @@
 //
 
 import AppKit
+import Combine
 import Foundation
 import NimbCore
 import PDFKit
@@ -123,6 +124,13 @@ final class AssistantSession: ObservableObject {
 
     /// Past chats, newest first.
     let history = HistoryStore<ChatRecord>(name: "chats")
+    /// Passes the history's changes on, so views that watch the session redraw its list.
+    private var historyRelay: AnyCancellable?
+
+    init() {
+        historyRelay = history.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+    }
     /// This conversation's place in the history.
     private var conversationID = UUID()
 
