@@ -2883,17 +2883,17 @@ function saveMediaFormats(formats) {
 // Media: an Audio row and a Video row, each with its format and a Download
 // button; a download under way shows its progress and Cancel below them.
 function setupMediaDownloads(tab, showStatus) {
-    const progress = document.getElementById('media-progress');
-    const cancelButton = document.getElementById('media-cancel');
     const rows = {
         audio: { select: document.getElementById('media-audio-format'), button: document.getElementById('media-audio') },
         video: { select: document.getElementById('media-video-format'), button: document.getElementById('media-video') },
     };
-    if (!progress || !rows.audio.button || !rows.video.button) return;
+    if (!rows.audio.button || !rows.video.button) return;
 
     const formats = loadMediaFormats();
+    const startLabel = t('popup_media_start', undefined, 'Download');
     let startedAt = 0;
     let timer = null;
+    let doneTimer = null;
     let sawJob = false;
     let currentJob = null;
 
@@ -2913,48 +2913,55 @@ function setupMediaDownloads(tab, showStatus) {
         });
     }
 
-    const setBusy = (busy) => {
-        for (const { select, button } of Object.values(rows)) {
-            if (select) select.disabled = busy;
-            button.disabled = busy;
-        }
+    const setText = (button, text) => {
+        const span = button.querySelector('.media-button-text');
+        if (span) span.textContent = text; else button.textContent = text;
     };
 
+    // The button itself shows how the download goes: it fills as the file
+    // comes, and a click on it cancels. Nothing appears or goes away under
+    // the rows, so the popup keeps its height.
     const render = (job) => {
         currentJob = job;
-        if (!job) {
-            progress.hidden = true;
-            setBusy(false);
-            return;
-        }
-        const active = MEDIA_ACTIVE_STATES.has(job.state);
-        progress.hidden = false;
-        setBusy(active);
-        const [key, fallback] = MEDIA_STATE_TEXT[job.state] || ['', job.state];
-        let label = t(key, undefined, fallback);
-        if (job.state === 'finished') {
-            label = job.kind === 'audio' && job.addedToMusic
-                ? t('popup_media_done_music', undefined, 'Added to Music')
-                : (job.kind === 'audio'
-                    ? t('popup_media_done_audio', undefined, 'Saved to Music › Nimb')
-                    : t('popup_media_done_video', undefined, 'Saved to Movies › Nimb'));
-        }
-        if (job.state === 'failed' && job.error) label += `: ${job.error}`;
-        document.getElementById('media-progress-label').textContent = label;
-        const percent = job.state === 'downloading' && job.progress >= 0 ? Math.round(job.progress * 100) : null;
-        document.getElementById('media-progress-value').textContent = percent === null ? '' : `${percent}%`;
-        const bar = document.getElementById('media-progress-bar');
-        progress.dataset.state = job.state;
-        bar.classList.toggle('indeterminate', active && percent === null);
-        bar.style.width = job.state === 'finished' ? '100%' : (percent === null ? '' : `${percent}%`);
-        document.getElementById('media-progress-title').textContent = job.title || '';
-        if (cancelButton) {
-            // Cancel while it runs; afterwards the same place closes the line.
-            cancelButton.hidden = false;
-            cancelButton.disabled = active && !job.id;
-            cancelButton.textContent = active
-                ? t('popup_media_cancel', undefined, 'Cancel')
-                : t('popup_media_dismiss', undefined, 'OK');
+        clearTimeout(doneTimer);
+        const active = job && MEDIA_ACTIVE_STATES.has(job.state);
+        for (const [kind, { select, button }] of Object.entries(rows)) {
+            const mine = job && job.kind === kind;
+            if (select) select.disabled = Boolean(active);
+            button.disabled = Boolean(active && !mine);
+            button.classList.remove('is-busy', 'is-indeterminate', 'is-done');
+            button.style.removeProperty('--progress');
+            button.title = '';
+            if (!mine) { setText(button, startLabel); continue; }
+            if (active) {
+                const percent = job.state === 'downloading' && job.progress >= 0 ? Math.round(job.progress * 100) : null;
+                button.classList.add('is-busy');
+                if (percent === null) button.classList.add('is-indeterminate');
+                else button.style.setProperty('--progress', `${percent}%`);
+                setText(button, percent !== null
+                    ? `${percent}%`
+                    : (job.state === 'converting' || job.state === 'addingToMusic'
+                        ? t('popup_media_btn_converting', undefined, 'Converting')
+                        : t('popup_media_btn_preparing', undefined, 'Preparing')));
+                const [key, fallback] = MEDIA_STATE_TEXT[job.state] || ['', job.state];
+                button.title = `${t(key, undefined, fallback)}${job.title ? ` — ${job.title}` : ''}. ${t('popup_media_btn_cancel_hint', undefined, 'Click to cancel.')}`;
+            } else if (job.state === 'finished') {
+                button.classList.add('is-done');
+                setText(button, t('popup_media_btn_saved', undefined, 'Saved'));
+                button.title = job.kind === 'audio' && job.addedToMusic
+                    ? t('popup_media_done_music', undefined, 'Added to Music')
+                    : (job.kind === 'audio'
+                        ? t('popup_media_done_audio', undefined, 'Saved to Music › Nimb')
+                        : t('popup_media_done_video', undefined, 'Saved to Movies › Nimb'));
+                doneTimer = setTimeout(() => { startedAt = 0; render(null); }, 3000);
+            } else {
+                setText(button, startLabel);
+                if (job.state === 'failed') {
+                    showStatus(`${t('popup_media_state_failed', undefined, 'Download failed')}${job.error ? `: ${job.error}` : ''}`);
+                }
+                startedAt = 0;
+                currentJob = null;
+            }
         }
     };
 
@@ -2968,7 +2975,8 @@ function setupMediaDownloads(tab, showStatus) {
             jobs = Array.isArray(response?.jobs) ? response.jobs : [];
         } catch (_) { /* The app may still be starting. */ }
         const mine = jobs
-            .filter((job) => job.url === tab.url && (job.createdAt >= startedAt - 5000 || MEDIA_ACTIVE_STATES.has(job.state)))
+            .filter((job) => job.url === tab.url
+                && ((startedAt && job.createdAt >= startedAt - 5000) || MEDIA_ACTIVE_STATES.has(job.state)))
             .sort((a, b) => b.createdAt - a.createdAt)[0];
         if (mine) {
             sawJob = true;
@@ -2982,7 +2990,7 @@ function setupMediaDownloads(tab, showStatus) {
         }
         clearTimeout(timer);
         if (keepGoing) timer = setTimeout(poll, 700);
-        else if (!mine && startedAt && !sawJob) render(null);
+        else if (!mine && startedAt && !sawJob) { startedAt = 0; render(null); }
     };
 
     const start = async (kind) => {
@@ -2996,21 +3004,14 @@ function setupMediaDownloads(tab, showStatus) {
             poll();
         } catch (error) {
             console.error('[Nimb] Media download failed:', error);
+            startedAt = 0;
             render(null);
             showStatus(t('popup_media_failed', undefined, 'Nimb could not start the download.'));
         }
     };
 
-    const cancel = async () => {
-        const job = currentJob;
-        if (!job || !MEDIA_ACTIVE_STATES.has(job.state)) {
-            // A finished, failed or cancelled download: clear the line.
-            startedAt = 0;
-            render(null);
-            return;
-        }
+    const cancel = async (job) => {
         if (!job.id) return;
-        cancelButton.disabled = true;
         try {
             await browser.runtime.sendNativeMessage('application.id', { action: 'cancelMediaDownload', id: job.id });
         } catch (error) {
@@ -3020,12 +3021,17 @@ function setupMediaDownloads(tab, showStatus) {
         poll();
     };
 
-    rows.audio.button.addEventListener('click', () => { start('audio'); });
-    rows.video.button.addEventListener('click', () => { start('video'); });
-    cancelButton?.addEventListener('click', () => { cancel(); });
+    for (const kind of ['audio', 'video']) {
+        rows[kind].button.addEventListener('click', () => {
+            const job = currentJob;
+            if (job && job.kind === kind && MEDIA_ACTIVE_STATES.has(job.state)) { cancel(job); return; }
+            if (job && job.state === 'finished') { startedAt = 0; render(null); }
+            start(kind);
+        });
+    }
 
     render(null);
-    // A download started earlier for this page shows when the popup opens again.
+    // A download under way for this page shows when the popup opens again.
     poll();
 }
 

@@ -1347,3 +1347,26 @@ html, body { height: auto; }
 }
 .empty-note-title { font-weight: 600; margin-bottom: 4px; }
 .empty-note[hidden], #blocker-group[hidden], #blocker-section[hidden] { display: none !important; }
+
+/* Compact, at the size of Safari's own popovers: 28pt rows, 13pt text,
+   22pt controls. Last in the file, so it wins over the rules above. */
+.top .title { font-size: 13px; }
+.group-title { font-size: 11px; padding: 2px 12px 3px; }
+.section + .group-title, #media-section .group-title { padding-top: 6px; }
+.row, .toggle-row, .media .row { min-height: 28px; padding: 3px 10px 3px 12px; }
+.label, .media .label, .media-row .label { font-size: 13px; }
+.media-row { grid-template-columns: 1fr 96px 76px; gap: 6px; align-items: center; }
+.media-row select { width: 96px; height: 22px; font-size: 12px; }
+.btn-compact { height: 22px; padding: 0 8px; font-size: 12px; border-radius: 5px; }
+.media-hint { padding: 4px 12px 6px; font-size: 11px; line-height: 14px; }
+
+/* The download button shows the download: it fills as the file comes. */
+.media-button { position: relative; width: 76px; min-width: 76px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.media-button-text { position: relative; }
+.media-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); transition: width 0.4s var(--ease); }
+.media-button.is-busy { background: color-mix(in srgb, var(--accent) 35%, var(--fill)); color: #fff; }
+.media-button.is-busy .media-fill { width: var(--progress, 0%); }
+.media-button.is-indeterminate .media-fill { width: 35%; animation: media-progress-slide 1.2s var(--ease) infinite; }
+.media-button.is-done { background: var(--success); color: #fff; }
+.media-button:disabled:not(.is-busy) { opacity: 0.45; }
+@media (prefers-reduced-motion: reduce) { .media-button.is-indeterminate .media-fill { animation: none; width: 100%; opacity: 0.4; } }

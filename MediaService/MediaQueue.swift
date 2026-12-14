@@ -20,6 +20,9 @@ actor MediaQueue {
 
     private var jobs: [MediaJob] = []
     private var running: [String: ProcessHandle] = [:]
+    /// Per job: which of its streams is downloading (a video comes as picture,
+    /// then sound) and how far the current one had got.
+    private var streams: [String: (index: Int, last: Double)] = [:]
     private var loaded = false
 
     private var historyURL: URL {
@@ -96,6 +99,7 @@ actor MediaQueue {
     }
 
     private func finish(_ id: String) async {
+        streams[id] = nil
         running[id] = nil
         if running.isEmpty { xpc_transaction_end() }
         await save()
@@ -130,14 +134,18 @@ actor MediaQueue {
                                              toolsFolder: tools.binDirectory,
                                              tempFolder: tools.supportDirectory.appendingPathComponent("MediaTemp"))
         let environment = await tools.environment()
-        update(id) { $0.state = .downloading; $0.progress = 0 }
+        // No percentage until bytes flow: yt-dlp first reads the page, which
+        // on YouTube takes a while, and a 0% standing still looks stuck.
+        update(id) { $0.state = .downloading; $0.progress = nil }
+        streams[id] = (0, 0)
+        let isVideo = job.request.kind == .video
 
         let errors = ErrorCollector()
         let status: Int32
         do {
             status = try await ProcessRunner.stream(
                 ytDlp, arguments: arguments, environment: environment, handle: handle,
-                onStdout: { line in Task { await self.handleOutput(line, for: id) } },
+                onStdout: { line in Task { await self.handleOutput(line, for: id, isVideo: isVideo) } },
                 onStderr: { line in errors.append(line) }
             )
         } catch {
@@ -146,6 +154,7 @@ actor MediaQueue {
         }
         // Output lines are delivered through tasks; let them land before reading the job.
         try? await Task.sleep(nanoseconds: 200_000_000)
+        streams[id] = nil
         if handle.isCancelled { return await cancelled(id) }
 
         guard status == 0, let path = jobs.first(where: { $0.id == id })?.outputPath,
@@ -177,7 +186,14 @@ actor MediaQueue {
         await finish(id)
     }
 
-    private func handleOutput(_ line: String, for id: String) {
+    private func handleOutput(_ line: String, for id: String, isVideo: Bool) {
+        // Joining picture and sound, or converting the sound: past downloading.
+        if line.hasPrefix("[Merger]") || line.hasPrefix("[ExtractAudio]") || line.hasPrefix("[VideoConvertor]") {
+            update(id) { job in
+                if job.state == .downloading { job.state = .converting; job.progress = nil }
+            }
+            return
+        }
         if line.hasPrefix("SPTITLE ") {
             let title = String(line.dropFirst("SPTITLE ".count))
             update(id) { if $0.title == nil || $0.title == "NA" { $0.title = title } }
@@ -189,13 +205,18 @@ actor MediaQueue {
             guard fields.count >= 4 else { return }
             let done = fields[0]
             let total = fields[1] ?? fields[2]
+            guard let done, let total, total > 0 else { return }
+            let fraction = min(1, done / total)
+            // A new stream starts back at the beginning: the picture is done,
+            // the sound is coming. One bar for both: picture 0–90%, sound the rest.
+            var stream = streams[id] ?? (0, 0)
+            if fraction < stream.last - 0.5 { stream.index += 1 }
+            stream.last = fraction
+            streams[id] = stream
+            let overall = isVideo ? (stream.index == 0 ? fraction * 0.9 : 0.9 + fraction * 0.1) : fraction
             update(id) { job in
-                guard job.state == .downloading || job.state == .converting else { return }
-                if let done, let total, total > 0 {
-                    let fraction = min(1, done / total)
-                    job.progress = fraction
-                    job.state = fraction >= 1 ? .converting : .downloading
-                }
+                guard job.state == .downloading else { return }
+                job.progress = min(overall, 0.99)
                 job.speedBytesPerSecond = fields[3]
             }
         }

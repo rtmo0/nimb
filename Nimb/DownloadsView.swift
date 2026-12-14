@@ -156,9 +156,12 @@ private struct DownloadRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if job.state.isActive, job.state != .queued {
-                    ProgressView(value: job.progress ?? 0)
-                        .progressViewStyle(.linear)
-                        .opacity(job.progress == nil ? 0.4 : 1)
+                    // Moving while there is no percentage yet: it is working, not stuck.
+                    if let progress = job.progress {
+                        ProgressView(value: progress).progressViewStyle(.linear)
+                    } else {
+                        ProgressView().progressViewStyle(.linear)
+                    }
                 }
                 Text(statusLine)
                     .font(.caption)

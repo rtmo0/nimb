@@ -819,5 +819,17 @@
   },
   "popup_no_site_hint": {
     "message": "Open a website to turn blocking on or off for it."
+  },
+  "popup_media_btn_preparing": {
+    "message": "Preparing"
+  },
+  "popup_media_btn_converting": {
+    "message": "Converting"
+  },
+  "popup_media_btn_saved": {
+    "message": "Saved"
+  },
+  "popup_media_btn_cancel_hint": {
+    "message": "Click to cancel."
   }
 }

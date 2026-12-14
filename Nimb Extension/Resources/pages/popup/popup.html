@@ -68,23 +68,12 @@
                 <div class="row media-row">
                     <span class="label" data-i18n="popup_media_audio">Audio</span>
                     <select id="media-audio-format" aria-label="Audio format"></select>
-                    <button id="media-audio" class="btn btn-primary btn-compact" type="button" data-i18n="popup_media_start">Download</button>
+                    <button id="media-audio" class="btn btn-primary btn-compact media-button" type="button"><span class="media-fill" aria-hidden="true"></span><span class="media-button-text" data-i18n="popup_media_start">Download</span></button>
                 </div>
                 <div class="row media-row">
                     <span class="label" data-i18n="popup_media_video">Video</span>
                     <select id="media-video-format" aria-label="Video quality"></select>
-                    <button id="media-video" class="btn btn-primary btn-compact" type="button" data-i18n="popup_media_start">Download</button>
-                </div>
-                <div id="media-progress" class="media-progress" role="status" aria-live="polite" hidden>
-                    <div class="media-progress-head">
-                        <span id="media-progress-label" class="media-progress-label"></span>
-                        <span id="media-progress-value" class="media-progress-value"></span>
-                    </div>
-                    <div class="media-progress-track"><div id="media-progress-bar" class="media-progress-bar"></div></div>
-                    <div class="media-progress-foot">
-                        <div id="media-progress-title" class="media-progress-title"></div>
-                        <button id="media-cancel" class="btn btn-secondary btn-compact" type="button" data-i18n="popup_media_cancel">Cancel</button>
-                    </div>
+                    <button id="media-video" class="btn btn-primary btn-compact media-button" type="button"><span class="media-fill" aria-hidden="true"></span><span class="media-button-text" data-i18n="popup_media_start">Download</span></button>
                 </div>
                 <div id="media-status" class="hint media-hint" role="status" aria-live="polite" hidden></div>
             </div>

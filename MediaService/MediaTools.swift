@@ -37,7 +37,13 @@ actor MediaTools {
 
     let supportDirectory: URL
     let binDirectory: URL
-    var ytDlp: URL { binDirectory.appendingPathComponent("yt-dlp") }
+    /// yt-dlp's unpacked build: a folder with its program and libraries. The
+    /// one-file build unpacked itself on every run, and macOS checked the
+    /// unpacked libraries each time: eight seconds before any download began.
+    var ytDlpFolder: URL { binDirectory.appendingPathComponent("yt-dlp.dist", isDirectory: true) }
+    var ytDlp: URL { ytDlpFolder.appendingPathComponent("yt-dlp_macos") }
+    /// Where the one-file build was kept, removed once the folder is in place.
+    private var oldYtDlp: URL { binDirectory.appendingPathComponent("yt-dlp") }
     var ffmpeg: URL { binDirectory.appendingPathComponent("ffmpeg") }
     var ffprobe: URL { binDirectory.appendingPathComponent("ffprobe") }
     var deno: URL { binDirectory.appendingPathComponent("deno") }
@@ -101,9 +107,12 @@ actor MediaTools {
             return
         }
         if let last = lastUpdate(), Date().timeIntervalSince(last) < ytDlpUpdateInterval { return }
-        // A failed self-update leaves the working copy in place.
-        _ = try? await ProcessRunner.run(ytDlp, arguments: ["--update"], environment: environment())
         touchStamp()
+        // The unpacked build cannot update itself: a newer release is
+        // downloaded instead. A failure leaves the working copy in place.
+        if let latest = await latestYtDlpVersion(), latest != (await version(of: ytDlp, arguments: ["--version"])) {
+            try? await installYtDlp()
+        }
         _ = await refreshStatus()
     }
 
@@ -133,11 +142,7 @@ actor MediaTools {
         try fileManager.createDirectory(at: binDirectory, withIntermediateDirectories: true)
 
         if force || !isExecutable(ytDlp) {
-            let base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/"
-            let file = try await download(URL(string: base + "yt-dlp_macos")!, name: "yt-dlp")
-            let sums = try await text(URL(string: base + "SHA2-256SUMS")!, name: "yt-dlp checksums")
-            try verify(file.location, expected: checksum(in: sums, for: "yt-dlp_macos"), name: "yt-dlp")
-            try place(file.location, at: ytDlp)
+            try await installYtDlp()
         }
         if force || !isExecutable(deno) {
             let zip = "https://github.com/denoland/deno/releases/latest/download/deno-aarch64-apple-darwin.zip"
@@ -160,6 +165,42 @@ actor MediaTools {
             try verify(file.location, expected: checksum(in: sums, for: nil), name: tool)
             try await unzip(file.location, tool: tool, to: destination)
         }
+    }
+
+    /// Downloads yt-dlp's newest unpacked build and puts its folder in place.
+    private func installYtDlp() async throws {
+        let base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/"
+        let file = try await download(URL(string: base + "yt-dlp_macos.zip")!, name: "yt-dlp")
+        let sums = try await text(URL(string: base + "SHA2-256SUMS")!, name: "yt-dlp checksums")
+        try verify(file.location, expected: checksum(in: sums, for: "yt-dlp_macos.zip"), name: "yt-dlp")
+        let folder = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer {
+            try? fileManager.removeItem(at: folder)
+            try? fileManager.removeItem(at: file.location)
+        }
+        let result = try await ProcessRunner.run(
+            URL(fileURLWithPath: "/usr/bin/ditto"),
+            arguments: ["-x", "-k", file.location.path, folder.path],
+            environment: environment()
+        )
+        let program = folder.appendingPathComponent("yt-dlp_macos")
+        guard result.status == 0, fileManager.fileExists(atPath: program.path) else { throw MediaToolError.unpack("yt-dlp") }
+        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        if fileManager.fileExists(atPath: ytDlpFolder.path) { try fileManager.removeItem(at: ytDlpFolder) }
+        try fileManager.moveItem(at: folder, to: ytDlpFolder)
+        try? fileManager.removeItem(at: oldYtDlp)
+        // macOS checks the new libraries on the first run: here, not when a download starts.
+        _ = await version(of: ytDlp, arguments: ["--version"])
+    }
+
+    /// The newest yt-dlp release, from where GitHub's "latest" leads.
+    private func latestYtDlpVersion() async -> String? {
+        var request = URLRequest(url: URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest")!)
+        request.httpMethod = "HEAD"
+        guard let (_, response) = try? await URLSession.shared.data(for: request),
+              let url = (response as? HTTPURLResponse)?.url,
+              url.path.contains("/releases/tag/") else { return nil }
+        return url.lastPathComponent
     }
 
     /// The newest Apple silicon release (not snapshot) build of `tool` on the

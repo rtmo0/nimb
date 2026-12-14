@@ -804,5 +804,17 @@
   },
   "popup_no_site_hint": {
     "message": "Откройте сайт, чтобы включать или выключать блокировку на нём."
+  },
+  "popup_media_btn_preparing": {
+    "message": "Готовлю"
+  },
+  "popup_media_btn_converting": {
+    "message": "Сборка"
+  },
+  "popup_media_btn_saved": {
+    "message": "Готово"
+  },
+  "popup_media_btn_cancel_hint": {
+    "message": "Нажмите, чтобы отменить."
   }
 }
