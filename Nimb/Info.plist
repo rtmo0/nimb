@@ -36,7 +36,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nimb transcribes your side of a call and your dictation in the chat, on this Mac.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Nimb turns a call’s speech into text on this Mac for the call assistant.</string>
+	<string>Nimb turns speech into text on this Mac: a call for the call assistant and your dictation in the chat.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUEnableInstallerLauncherService</key>

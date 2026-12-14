@@ -146,6 +146,7 @@ final class LiveTranscriber: @unchecked Sendable {
 
     /// The languages' speech models, downloaded once when they are not on this Mac yet.
     static func prepare() async throws -> [Recognizer] {
+        try await requestSpeechPermission()
         let found = await recognizers()
         guard !found.isEmpty else {
             throw CallCaptureError(message: String(localized: "This language is not supported for transcription."))
@@ -156,6 +157,22 @@ final class LiveTranscriber: @unchecked Sendable {
             }
         }
         return found
+    }
+
+    /// Asks once for Speech Recognition, so Nimb shows up in System Settings ›
+    /// Privacy & Security › Speech Recognition. The speech stays on this Mac.
+    static func requestSpeechPermission() async throws {
+        let status: SFSpeechRecognizerAuthorizationStatus
+        if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+            status = await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+            }
+        } else {
+            status = SFSpeechRecognizer.authorizationStatus()
+        }
+        if status == .denied || status == .restricted {
+            throw CallCaptureError(message: String(localized: "Nimb may not use speech recognition. Allow it in System Settings › Privacy & Security › Speech Recognition."))
+        }
     }
 
     // MARK: Running

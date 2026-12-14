@@ -147,6 +147,9 @@ final class CallAssistantSession: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
+                if includeMicrophone, !(await AVAudioApplication.requestRecordPermission()) {
+                    throw CallCaptureError(message: String(localized: "Nimb may not use the microphone. Allow it in System Settings › Privacy & Security › Microphone."))
+                }
                 let recognizers = try await LiveTranscriber.prepare()
                 let locales = recognizers.map(\.locale)
                 let preferred = Locale(identifier: languageID).language.languageCode?.identifier
