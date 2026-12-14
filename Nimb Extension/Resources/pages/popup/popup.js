@@ -2803,9 +2803,6 @@ async function setupMediaSection() {
         setupMediaDownloads(tab, showStatus);
     }
     refreshVisibility();
-    if (tab && hasTabId(tab)) {
-        setupPageMediaControls(tab, showStatus, (visible) => { parts.page = visible; refreshVisibility(); });
-    }
 }
 
 // How a download for this page is going: the app posts its jobs to the app
@@ -2863,7 +2860,9 @@ function setupMediaDownloads(tab, showStatus) {
     const poll = async () => {
         let jobs = [];
         try {
-            const response = await sendNativeMessage({ action: 'getMediaDownloads' });
+            // Straight to the app: a background left over from before an update
+            // may not relay this action yet.
+            const response = await browser.runtime.sendNativeMessage('application.id', { action: 'getMediaDownloads' });
             jobs = Array.isArray(response?.jobs) ? response.jobs : [];
         } catch (_) { /* The app may still be starting. */ }
         const mine = jobs
@@ -2874,12 +2873,14 @@ function setupMediaDownloads(tab, showStatus) {
             showStatus('');
             render(mine);
         }
-        const keepGoing = mine ? MEDIA_ACTIVE_STATES.has(mine.state) : (startedAt && Date.now() - startedAt < 20000);
-        if (!mine && startedAt && !sawJob && Date.now() - startedAt >= 20000) {
+        const waited = Date.now() - startedAt;
+        const keepGoing = mine ? MEDIA_ACTIVE_STATES.has(mine.state) : (startedAt && waited < 60000);
+        if (!mine && startedAt && !sawJob && waited >= 15000) {
             showStatus(t('popup_media_no_news', undefined, 'Nimb has not started the download yet. Open Downloads from the menu bar.'));
         }
         clearTimeout(timer);
         if (keepGoing) timer = setTimeout(poll, 700);
+        else if (!mine && startedAt && !sawJob) { render(null); row.hidden = false; buttons.forEach((button) => { button.disabled = false; }); }
     };
 
     const start = async (kind) => {
@@ -2906,47 +2907,6 @@ function setupMediaDownloads(tab, showStatus) {
     poll();
 }
 
-async function setupPageMediaControls(tab, showStatus, setVisible) {
-    const panel = document.getElementById('page-media-controls');
-    if (!panel) return;
-    const rateLabel = document.getElementById('media-rate');
-    const boostRow = document.getElementById('media-boost-row');
-    const boostInput = document.getElementById('media-boost');
-    const boostLabel = document.getElementById('media-boost-value');
-    const send = (message) => browser.tabs.sendMessage(tab.id, message).catch(() => null);
-
-    const render = (state) => {
-        const hasMedia = Boolean(state && state.hasMedia);
-        panel.hidden = !hasMedia;
-        setVisible(hasMedia);
-        if (!hasMedia) return;
-        rateLabel.textContent = formatRate(state.rate);
-        boostRow.hidden = !state.canBoost;
-        const percent = Math.round((state.boost || 1) * 100);
-        boostInput.value = String(percent);
-        boostLabel.textContent = `${percent}%`;
-    };
-
-    let state = await send({ type: 'nimb:media:get' });
-    render(state);
-    const changeRate = async (delta) => {
-        const current = state && state.rate ? state.rate : 1;
-        state = await send({ type: 'nimb:media:setRate', rate: delta === 0 ? 1 : current + delta });
-        render(state);
-    };
-    document.getElementById('media-rate-down')?.addEventListener('click', () => changeRate(-MEDIA_RATE_STEP));
-    document.getElementById('media-rate-up')?.addEventListener('click', () => changeRate(MEDIA_RATE_STEP));
-    rateLabel?.addEventListener('click', () => changeRate(0));
-    boostInput?.addEventListener('input', () => { boostLabel.textContent = `${boostInput.value}%`; });
-    boostInput?.addEventListener('change', async () => {
-        const result = await send({ type: 'nimb:media:setBoost', boost: Number(boostInput.value) / 100 });
-        if (result && result.ok === false) {
-            showStatus(t('popup_media_boost_unsupported', undefined, 'This site does not allow a volume boost.'));
-        }
-        state = result || state;
-        render(state);
-    });
-}
 
 function setupListeners() {
     const rulesToggle = document.getElementById('zapper-rules-toggle');

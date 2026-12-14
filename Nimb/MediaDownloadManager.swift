@@ -45,6 +45,7 @@ final class MediaDownloadManager: ObservableObject {
     private var visibleViews = 0
     private var knownStates: [String: MediaJobState] = [:]
     private var hasLoaded = false
+    private var recentEnqueues: [String: Date] = [:]
 
     private init() {}
 
@@ -59,6 +60,12 @@ final class MediaDownloadManager: ObservableObject {
             serviceError = String(localized: "This is not a web page link.")
             return
         }
+        // The same link can arrive twice (the URL reaches both the scene and
+        // the app delegate); one download is enough.
+        let key = "\(kind.rawValue) \(trimmed)"
+        if let last = recentEnqueues[key], Date().timeIntervalSince(last) < 5 { return }
+        recentEnqueues = recentEnqueues.filter { Date().timeIntervalSince($0.value) < 5 }
+        recentEnqueues[key] = Date()
         requestNotificationPermissionIfNeeded()
         proxy()?.enqueue(data) { [weak self] id in
             Task { @MainActor in

@@ -23,11 +23,9 @@ struct MenuBarContent: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider().padding(.vertical, 8)
-            NowPlayingView()
-            Divider().padding(.vertical, 8)
             VStack(alignment: .leading, spacing: 2) {
                 row("Downloads", systemImage: "arrow.down.circle", detail: downloadsDetail) { open.downloads() }
-                row("Page Assistant", systemImage: "sparkles", detail: "⌥⌘A") { open.assistant() }
+                row("Chat", systemImage: "bubble.left.and.text.bubble.right", detail: "⌥⌘A") { open.assistant() }
                 row("Call Assistant", systemImage: "phone.bubble", detail: "⌥⌘C") { open.callAssistant() }
             }
             Divider().padding(.vertical, 8)

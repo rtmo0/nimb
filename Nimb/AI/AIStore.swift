@@ -65,7 +65,7 @@ enum AIFeature: String, Codable, CaseIterable, Identifiable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .pageAssistant: "Page Assistant"
+        case .pageAssistant: "Chat"
         case .callAssistant: "Call Assistant"
         }
     }

@@ -21,6 +21,8 @@ struct AIChatMessage: Codable, Identifiable, Equatable {
 struct AIRequest {
     var system: String
     var messages: [AIChatMessage]
+    /// Pictures that go with the last message.
+    var images: [AIImageInput] = []
 }
 
 protocol AIClient: Sendable {
@@ -212,7 +214,8 @@ struct SubscriptionClient: AIClient {
             prompt = system + "\n\n" + prompt
             system = ""
         }
-        let request = AISubscriptionRequest(program: program, model: model, effort: effort, system: system, prompt: prompt)
+        let request = AISubscriptionRequest(program: program, model: model, effort: effort, system: system, prompt: prompt,
+                                            images: chat.images.isEmpty ? nil : chat.images)
         return AsyncThrowingStream { continuation in
             let task = Task {
                 let service = AIServiceClient.shared

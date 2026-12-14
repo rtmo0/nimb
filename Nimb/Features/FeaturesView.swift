@@ -52,12 +52,6 @@ struct FeaturesView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
-                FeatureCard("Music", systemImage: "music.note", tint: .pink) {
-                    NowPlayingView()
-                } actions: {
-                    Button("Media Settings…") { open.settings(.media) }
-                }
-
                 FeatureCard("Downloads", systemImage: "arrow.down.circle", tint: .blue) {
                     Text(downloadsLine)
                         .foregroundStyle(.secondary)
@@ -69,10 +63,10 @@ struct FeaturesView: View {
                     Button("Show Downloads") { open.downloads() }
                 }
 
-                FeatureCard("Page Assistant", systemImage: "sparkles", tint: .purple) {
-                    Text(aiLine(for: .pageAssistant))
+                FeatureCard("Chat", systemImage: "bubble.left.and.text.bubble.right", tint: .purple) {
+                    Text(ai.isReady(.chatGPT) ? ai.displayName(.chatGPT) : String(localized: "Sign in to ChatGPT in Settings › AI"))
                         .foregroundStyle(.secondary)
-                    Text("Summaries and questions about the page from the Nimb button in Safari.")
+                    Text("ChatGPT: type or dictate, attach files and Safari pages.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } actions: {

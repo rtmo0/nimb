@@ -49,7 +49,9 @@ final class CallPanelController: NSObject, NSWindowDelegate {
         panel.delegate = self
         let host = NSHostingController(rootView: CallAssistantView(session: session))
         host.sizingOptions = []
-        panel.contentViewController = host
+        panel.contentViewController = LiquidGlassController(content: host)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         panel.setContentSize(NSSize(width: 420, height: 680))
         // Where it was last, or the top right of the screen the first time.
         // The name is set after: setting it saves the current frame at once.
@@ -71,7 +73,6 @@ struct CallAssistantView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
             if session.state == .idle && !session.hasTranscript {
                 setup
             } else {
@@ -92,6 +93,7 @@ struct CallAssistantView: View {
             controls
         }
         .frame(minWidth: 360, minHeight: 460)
+        .ignoresSafeArea(.container, edges: .top)
         .task { await session.loadChoices() }
         .translationTask(session.translationDownload) { translation in
             await session.downloadTranslation(translation)
@@ -100,20 +102,10 @@ struct CallAssistantView: View {
 
     // MARK: Header
 
+    /// One row with the window's buttons: what is happening, and where from.
     private var header: some View {
         HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(session.state == .running
-                          ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.98, green: 0.36, blue: 0.33), Color(red: 0.78, green: 0.13, blue: 0.16)], startPoint: .top, endPoint: .bottom))
-                          : AnyShapeStyle(LinearGradient(colors: [Color(red: 0.30, green: 0.58, blue: 0.95), Color(red: 0.09, green: 0.29, blue: 0.70)], startPoint: .top, endPoint: .bottom)))
-                Image(systemName: session.state == .running ? "waveform" : "phone.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 30, height: 30)
-
-            VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 switch session.state {
                 case .running:
                     HStack(spacing: 6) {
@@ -138,14 +130,15 @@ struct CallAssistantView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .truncationMode(.tail)
             }
             Spacer(minLength: 8)
             if case .preparing = session.state { ProgressView().controlSize(.small) }
             if session.state == .stopping { ProgressView().controlSize(.small) }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 4)
-        .padding(.bottom, 10)
+        .padding(.leading, 78)
+        .padding(.trailing, 12)
+        .frame(height: 32)
     }
 
     private var subtitle: String {
@@ -229,6 +222,7 @@ struct CallAssistantView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
     /// The languages are told apart on their own, so there is nothing to pick.
@@ -326,7 +320,7 @@ struct CallAssistantView: View {
                 }
                 .padding(12)
             }
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.5))
+            .background(Color.primary.opacity(0.03))
             .onChange(of: session.segments.count) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
             .onChange(of: session.volatile) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
         }

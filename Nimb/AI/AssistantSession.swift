@@ -2,138 +2,220 @@
 //  AssistantSession.swift
 //  Nimb
 //
-//  A conversation about one web page: the page's text goes into the system
-//  prompt, the user's questions and the model's streamed answers form the chat.
+//  The mini chat with ChatGPT: typed or dictated messages, with files and
+//  Safari pages attached. A page sent from Safari's Nimb button arrives as an
+//  attachment.
 //
 
+import AppKit
 import Foundation
 import NimbCore
+import PDFKit
+import UniformTypeIdentifiers
+
+/// Something attached to the next message.
+struct ChatAttachment: Identifiable, Equatable {
+    enum Content: Equatable {
+        /// Text read from a file, a PDF or a web page.
+        case text(String)
+        case image(Data)
+    }
+
+    var id = UUID()
+    var name: String
+    var symbol: String
+    var content: Content
+    /// For a web page: its address.
+    var url: String?
+
+    var isImage: Bool {
+        if case .image = content { true } else { false }
+    }
+
+    /// Small local files only: a chat is not the place for a whole archive.
+    static let maxFileSize = 20 * 1024 * 1024
+    static let maxTextLength = 400_000
+
+    /// Reads a file the user picked or dropped.
+    static func load(_ file: URL) throws -> ChatAttachment {
+        let access = file.startAccessingSecurityScopedResource()
+        defer { if access { file.stopAccessingSecurityScopedResource() } }
+        let name = file.lastPathComponent
+        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size <= maxFileSize else {
+            throw AIError(message: String(localized: "\(name) is larger than 20 MB."))
+        }
+        let ext = file.pathExtension.lowercased()
+        let type = UTType(filenameExtension: ext)
+        if AIImageInput.fileExtensions.contains(ext) || type?.conforms(to: .image) == true {
+            let data = try Data(contentsOf: file)
+            return ChatAttachment(name: name, symbol: "photo", content: .image(Self.sendable(image: data)))
+        }
+        if type?.conforms(to: .pdf) == true {
+            guard let document = PDFDocument(url: file), let text = document.string,
+                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw AIError(message: String(localized: "\(name) has no text to read."))
+            }
+            return ChatAttachment(name: name, symbol: "doc.richtext", content: .text(String(text.prefix(maxTextLength))))
+        }
+        let data = try Data(contentsOf: file)
+        guard !data.contains(0), let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1251) else {
+            throw AIError(message: String(localized: "\(name) is not text, a PDF or a picture."))
+        }
+        return ChatAttachment(name: name, symbol: "doc.text", content: .text(String(text.prefix(maxTextLength))))
+    }
+
+    static func page(_ context: AssistantPageContext) -> ChatAttachment {
+        var text = context.text
+        if !context.selection.isEmpty {
+            text = "Selected on the page:\n\(context.selection)\n\nThe whole page:\n\(text)"
+        }
+        let name = context.title.isEmpty ? (URL(string: context.url)?.host ?? context.url) : context.title
+        return ChatAttachment(name: name, symbol: "safari", content: .text(text), url: context.url)
+    }
+
+    /// Big photos are scaled down to what a model reads anyway; HEIC and the like become JPEG.
+    private static func sendable(image data: Data) -> Data {
+        guard let image = NSImage(data: data), let first = NSBitmapImageRep(data: data) ?? image.representations.first as? NSBitmapImageRep else {
+            return data
+        }
+        let width = first.pixelsWide, height = first.pixelsHigh
+        let longest = max(width, height)
+        let common = data.starts(with: [0x89, 0x50, 0x4E, 0x47]) || data.starts(with: [0xFF, 0xD8])
+        guard longest > 2048 || data.count > 4 * 1024 * 1024 || !common, longest > 0 else { return data }
+        let scale = min(1, 2048 / Double(longest))
+        let size = NSSize(width: (Double(width) * scale).rounded(), height: (Double(height) * scale).rounded())
+        guard let scaled = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
+                                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return data }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: scaled)
+        image.draw(in: NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        return scaled.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) ?? data
+    }
+}
 
 @MainActor
 final class AssistantSession: ObservableObject {
-    @Published private(set) var page: AssistantPageContext?
     @Published private(set) var messages: [AIChatMessage] = []
+    /// What was attached to each sent message, by message id.
+    @Published private(set) var sentAttachments: [UUID: [ChatAttachment]] = [:]
+    /// Attached to the next message.
+    @Published var attachments: [ChatAttachment] = []
     @Published private(set) var isResponding = false
     @Published var error: String?
-    @Published private(set) var pageWasShortened = false
-    @Published var providerKind: AIProviderKind?
-
-    private var task: Task<Void, Never>?
-    private let store = AIStore.shared
-
-    var provider: AIProviderKind? {
-        providerKind ?? store.provider(for: .pageAssistant)
-    }
-
-    // MARK: Quick actions
-
-    enum QuickAction: CaseIterable, Identifiable {
-        case summary, keyPoints, simpler, translate
-
-        var id: Self { self }
-
-        var title: String {
-            switch self {
-            case .summary: String(localized: "Summary")
-            case .keyPoints: String(localized: "Key Points")
-            case .simpler: String(localized: "Explain Simply")
-            case .translate: String(localized: "Translate")
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .summary: "text.alignleft"
-            case .keyPoints: "list.bullet"
-            case .simpler: "lightbulb"
-            case .translate: "character.bubble"
-            }
-        }
-
-        var prompt: String {
-            switch self {
-            case .summary:
-                String(localized: "Summarize this page in a few short paragraphs. Start with the single most important point.")
-            case .keyPoints:
-                String(localized: "List the key points of this page as short bullet points, with numbers and names where the page gives them.")
-            case .simpler:
-                String(localized: "Explain what this page says in plain words, as to someone new to the topic.")
-            case .translate:
-                String(localized: "Translate the main text of this page into my language. Keep headings and lists.")
-            }
-        }
-    }
-
-    // MARK: Actions
-
     /// True while yt-dlp reads a video's captions.
     @Published private(set) var isLoadingTranscript = false
-    /// The page is a video and its captions are in `page.text`.
-    @Published private(set) var hasTranscript = false
-    @Published private(set) var transcriptNote: String?
-    private var transcriptTask: Task<Void, Never>?
+    /// A question that got no answer, for the field to show again.
+    @Published var failedQuestion: String?
 
-    func open(_ context: AssistantPageContext) {
-        task?.cancel()
-        transcriptTask?.cancel()
-        page = context
-        messages = []
-        error = nil
-        isResponding = false
-        hasTranscript = false
-        transcriptNote = nil
-        isLoadingTranscript = false
-        guard VideoTranscript.isVideoPage(context.url) else {
-            start(context)
+    /// The texts the chat has been given: kept for the whole conversation.
+    private var context: [ChatAttachment] = []
+    private var task: Task<Void, Never>?
+    private var transcriptTask: Task<Void, Never>?
+    private let store = AIStore.shared
+
+    /// The chat talks to ChatGPT only.
+    let provider = AIProviderKind.chatGPT
+
+    var isReady: Bool { store.isReady(provider) || store.status.isEmpty }
+
+    // MARK: Safari pages
+
+    /// A page from Safari's Nimb button: attached to a new chat and asked about at once.
+    func open(_ page: AssistantPageContext) {
+        clearChat()
+        let isVideo = VideoTranscript.isVideoPage(page.url)
+        let request = page.request.trimmingCharacters(in: .whitespacesAndNewlines)
+        let question: String = if !request.isEmpty {
+            request
+        } else if !page.selection.isEmpty {
+            String(localized: "Explain the selected text.")
+        } else {
+            isVideo ? Self.videoSummaryPrompt : Self.pageSummaryPrompt
+        }
+        guard isVideo else {
+            attachments = [.page(page)]
+            ask(question)
             return
         }
         // A video page's text is mostly comments; its captions say what the video does.
         isLoadingTranscript = true
         transcriptTask = Task { [weak self] in
-            let transcript = await AIServiceClient.shared.videoTranscript(context.url)
-            guard let self, !Task.isCancelled, self.page == context else { return }
+            let transcript = await AIServiceClient.shared.videoTranscript(page.url)
+            guard let self, !Task.isCancelled else { return }
             self.isLoadingTranscript = false
-            var updated = context
-            if transcript.text.isEmpty {
-                self.transcriptNote = String(localized: "No captions for this video: \(transcript.error ?? "unknown reason"). The assistant reads the page instead.")
-            } else {
+            var updated = page
+            if !transcript.text.isEmpty {
                 if !transcript.title.isEmpty { updated.title = transcript.title }
                 var body = ""
                 if !transcript.description.isEmpty { body += "Video description:\n\(transcript.description)\n\n" }
-                body += "Transcript (\(transcript.language)\(transcript.automatic ? ", automatic captions" : "")):\n\(transcript.text)"
+                body += "Transcript (\(transcript.language)\(transcript.automatic ? ", automatic captions" : ""), with [m:ss] times):\n\(transcript.text)"
                 updated.text = String(body.prefix(AssistantHandoff.maxTextLength))
-                self.page = updated
-                self.hasTranscript = true
             }
-            self.start(updated)
+            var attachment = ChatAttachment.page(updated)
+            attachment.symbol = transcript.text.isEmpty ? "safari" : "play.rectangle"
+            self.attachments = [attachment]
+            self.ask(question)
         }
     }
 
-    private func start(_ context: AssistantPageContext) {
-        let request = context.request.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !request.isEmpty {
-            ask(request)
-        } else if !context.selection.isEmpty {
-            ask(String(localized: "Explain the selected text."))
-        } else {
-            ask(hasTranscript ? Self.videoSummaryPrompt : QuickAction.summary.prompt)
-        }
-    }
-
+    static let pageSummaryPrompt = String(localized: "Summarize this page in a few short paragraphs. Start with the single most important point.")
     static let videoSummaryPrompt = String(localized: "Summarize this video: first the main idea in one or two sentences, then the key moments as a list with their times.")
 
-    func ask(_ question: String) {
-        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isResponding else { return }
-        guard let provider else {
-            error = String(localized: "Sign in to ChatGPT or Claude in Settings › AI first.")
+    // MARK: Files
+
+    func attach(_ files: [URL]) {
+        for file in files {
+            do {
+                attachments.append(try ChatAttachment.load(file))
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    func remove(_ attachment: ChatAttachment) {
+        attachments.removeAll { $0.id == attachment.id }
+    }
+
+    // MARK: Chat
+
+    var canSend: Bool { !isResponding && !isLoadingTranscript }
+
+    func ask(_ text: String) {
+        var question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canSend else { return }
+        if question.isEmpty, !attachments.isEmpty {
+            question = String(localized: "Look at what I attached and tell me what matters in it.")
+        }
+        guard !question.isEmpty else { return }
+        guard isReady else {
+            error = String(localized: "Sign in to ChatGPT in Settings › AI first.")
             return
         }
         error = nil
-        messages.append(AIChatMessage(role: .user, text: trimmed))
+        failedQuestion = nil
+        let sent = attachments
+        attachments = []
+        let message = AIChatMessage(role: .user, text: question)
+        if !sent.isEmpty { sentAttachments[message.id] = sent }
+        context += sent.filter { !$0.isImage }
+        messages.append(message)
         messages.append(AIChatMessage(role: .assistant, text: ""))
+
+        let pictures = sent.filter(\.isImage)
+        let images = pictures.compactMap { attachment -> AIImageInput? in
+            guard case .image(let data) = attachment.content else { return nil }
+            return AIImageInput(name: attachment.name, data: data)
+        }
+        var history = Array(messages.dropLast())
+        if !pictures.isEmpty, let last = history.indices.last {
+            history[last].text += "\n\n(Pictures attached: \(pictures.map(\.name).joined(separator: ", ")).)"
+        }
         let client = store.client(for: provider)
-        let request = AIRequest(system: systemPrompt(budget: client.contextCharacterBudget), messages: Array(messages.dropLast()))
+        let request = AIRequest(system: systemPrompt(), messages: history, images: images)
         isResponding = true
         task = Task { [weak self] in
             do {
@@ -146,8 +228,14 @@ final class AssistantSession: ObservableObject {
             }
             guard let self else { return }
             if let last = self.messages.last, last.role == .assistant, last.text.isEmpty {
+                // Nothing came back: the message and its files go back to the field.
                 self.messages.removeLast()
-                self.messages.removeLast()
+                if let question = self.messages.popLast() {
+                    let returned = self.sentAttachments.removeValue(forKey: question.id) ?? []
+                    self.context.removeAll { item in returned.contains { $0.id == item.id } }
+                    self.attachments = returned + self.attachments
+                    self.failedQuestion = question.text
+                }
             }
             self.isResponding = false
         }
@@ -163,32 +251,29 @@ final class AssistantSession: ObservableObject {
     func clearChat() {
         stop()
         messages = []
+        sentAttachments = [:]
+        attachments = []
+        context = []
         error = nil
+        failedQuestion = nil
     }
 
     // MARK: Prompt
 
-    private func systemPrompt(budget: Int?) -> String {
+    private func systemPrompt() -> String {
         let language = Locale.preferredLanguages.first.flatMap { Locale.current.localizedString(forIdentifier: $0) } ?? "English"
         var text = """
-        You are the reading assistant in Nimb, a Safari companion app. The user is reading the web page below and asks about it.
-        Answer from the page. When the page does not cover something, say so briefly, then answer from general knowledge and mark that part as such.
-        Write in \(language) unless the user writes in another language. Be concise; use Markdown lists only when they help.
+        You are the chat in Nimb, a small Mac assistant. Answer the user's messages directly and concisely.
+        Write in \(language) unless the user writes in another language. Use Markdown lists only when they help.
+        When files or web pages are attached below, answer from them; when they do not cover something, say so briefly, then answer from general knowledge.
         """
-        guard let page else { return text }
-        var body = page.text
-        pageWasShortened = false
-        if let budget, body.count > budget {
-            // Small local models cannot take a long page; keep its beginning.
-            body = String(body.prefix(budget))
-            pageWasShortened = true
-        }
-        text += "\n\n<page title=\"\(page.title)\" url=\"\(page.url)\">\n\(body)\n</page>"
-        if hasTranscript {
-            text += "\nThis page is a video; the page text is its transcript, with [m:ss] times. Give times when you point to a moment."
-        }
-        if !page.selection.isEmpty {
-            text += "\n\n<selection>\n\(page.selection)\n</selection>\nThe user selected this text on the page; questions are likely about it."
+        for item in context {
+            guard case .text(let body) = item.content else { continue }
+            if let url = item.url {
+                text += "\n\n<page title=\"\(item.name)\" url=\"\(url)\">\n\(body)\n</page>"
+            } else {
+                text += "\n\n<file name=\"\(item.name)\">\n\(body)\n</file>"
+            }
         }
         return text
     }

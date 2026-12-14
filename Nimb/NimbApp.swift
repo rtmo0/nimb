@@ -151,7 +151,7 @@ struct nimbApp: App {
                     .keyboardShortcut("e", modifiers: [.command, .option])
                     .disabled(appMode == .basic)
                 OpenDownloadsButton()
-                Button("Assistant") { AssistantPanelController.shared.show() }
+                Button("Chat") { AssistantPanelController.shared.show() }
                     .keyboardShortcut("a", modifiers: [.command, .option])
                 Button("Call Assistant") { CallPanelController.shared.show() }
                     .keyboardShortcut("c", modifiers: [.command, .option])
@@ -207,6 +207,15 @@ struct nimbApp: App {
         if url.host == "settings" || url.host == "ai-settings" {
             let pane = url.host == "ai-settings" ? SettingsPane.ai.rawValue : url.pathComponents.dropFirst().first
             NotificationCenter.default.post(name: .nimbOpenSettingsRequest, object: pane)
+            return
+        }
+        // A download from Safari's popup: queued quietly, never a window.
+        if let media = MediaDownloadLink.parse(url) {
+            MediaDownloadManager.shared.enqueue(url: media.pageURL, kind: media.kind)
+            return
+        }
+        if AssistantHandoff.isAssistantLink(url) {
+            AssistantPanelController.shared.show(AssistantHandoff.take(from: url))
             return
         }
         if url.host == "assistant" {

@@ -638,7 +638,23 @@ actor AIRunner {
         }
         state.threadID = threadID
 
-        var turn: [String: Any] = ["threadId": threadID, "input": [["type": "text", "text": request.prompt]]]
+        // Pictures go to Codex as files of its own, removed when the turn ends.
+        var input: [[String: Any]] = [["type": "text", "text": request.prompt]]
+        let imageFolder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NimbChatImages", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: imageFolder) }
+        if let images = request.images, !images.isEmpty {
+            try FileManager.default.createDirectory(at: imageFolder, withIntermediateDirectories: true)
+            for (index, image) in images.prefix(8).enumerated() {
+                let ext = URL(fileURLWithPath: image.name).pathExtension.lowercased()
+                let name = "\(index + 1).\(AIImageInput.fileExtensions.contains(ext) ? ext : "png")"
+                let file = imageFolder.appendingPathComponent(name)
+                try image.data.write(to: file, options: .atomic)
+                input.append(["type": "localImage", "path": file.path])
+            }
+        }
+        var turn: [String: Any] = ["threadId": threadID, "input": input]
         if let effort = request.effort, !effort.isEmpty { turn["effort"] = effort }
         _ = try await server.request("turn/start", turn)
         do {

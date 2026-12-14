@@ -70,14 +70,31 @@ public struct AISubscriptionRequest: Codable, Sendable {
     public var effort: String?
     public var system: String
     public var prompt: String
+    /// Pictures attached to the question; only ChatGPT (Codex) reads them.
+    public var images: [AIImageInput]?
 
-    public init(program: AISubscriptionProgram, model: String, effort: String?, system: String, prompt: String) {
+    public init(program: AISubscriptionProgram, model: String, effort: String?, system: String, prompt: String, images: [AIImageInput]? = nil) {
         self.program = program
         self.model = model
         self.effort = effort
         self.system = system
         self.prompt = prompt
+        self.images = images
     }
+}
+
+/// A picture sent with a question: its bytes, since the helper cannot open the app's files.
+public struct AIImageInput: Codable, Sendable, Equatable {
+    public var name: String
+    public var data: Data
+
+    public init(name: String, data: Data) {
+        self.name = name
+        self.data = data
+    }
+
+    /// Image types Codex reads.
+    public static let fileExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "tiff", "bmp"]
 }
 
 /// What an answer added since the last poll.

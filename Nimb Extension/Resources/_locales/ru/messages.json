@@ -698,7 +698,7 @@
     "description": "Popup call assistant card"
   },
   "popup_ai_settings": {
-    "message": "Подключить ChatGPT или Claude ›",
+    "message": "Подключить ChatGPT ›",
     "description": "Popup link to AI settings"
   },
     "popup_youtube_quality_wifi": {

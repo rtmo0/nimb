@@ -32,7 +32,8 @@ struct AISettingsPane: View {
 
             SettingsDivider()
 
-            ForEach(AIFeature.allCases) { feature in
+            // The chat always uses ChatGPT.
+            ForEach(AIFeature.allCases.filter { $0 != .pageAssistant }) { feature in
                 SettingsRow(feature.title) {
                     Picker(selection: Binding(
                         get: { store.assignments[feature] },

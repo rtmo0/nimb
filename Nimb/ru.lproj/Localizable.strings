@@ -1619,3 +1619,35 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Start Listening" = "Начать";
 "Detected automatically" = "Определяется автоматически";
 "In Safari, click the Nimb button, open the AI tab and ask about the page. The answer appears here." = "В Safari нажмите кнопку Nimb, откройте вкладку AI и спросите о странице. Ответ появится здесь.";
+
+/* Chat */
+"ChatGPT: type or dictate, attach files and Safari pages." = "ChatGPT: пишите или диктуйте, прикладывайте файлы и страницы Safari.";
+"Sign in to ChatGPT in Settings › AI" = "Войдите в ChatGPT в Настройках › ИИ";
+"Sign in to ChatGPT in Settings › AI first." = "Сначала войдите в ChatGPT в Настройках › ИИ.";
+"%@ is larger than 20 MB." = "%@ больше 20 МБ.";
+"%@ has no text to read." = "В %@ нет текста.";
+"%@ is not text, a PDF or a picture." = "%@ — не текст, не PDF и не картинка.";
+"Look at what I attached and tell me what matters in it." = "Посмотри, что я приложил, и расскажи главное.";
+"Nimb may not use the microphone. Allow it in System Settings › Privacy & Security › Microphone." = "Nimb нет доступа к микрофону. Разрешите его в Системных настройках › Конфиденциальность и безопасность › Микрофон.";
+"No microphone found." = "Микрофон не найден.";
+"New Chat" = "Новый чат";
+"Ask anything" = "Спросите что угодно";
+"Type or dictate a message. Attach files or drop them here." = "Напишите или надиктуйте сообщение. Файлы можно приложить или перетащить сюда.";
+"Sign in to ChatGPT" = "Войдите в ChatGPT";
+"The chat uses your ChatGPT subscription." = "Чат работает по вашей подписке ChatGPT.";
+"Listening…" = "Слушаю…";
+"Message" = "Сообщение";
+"Attach Files" = "Приложить файлы";
+"Stop Dictation" = "Остановить диктовку";
+"Dictate" = "Диктовать";
+"Send" = "Отправить";
+"Text, code, PDF or pictures" = "Текст, код, PDF или картинки";
+"Summarize this page in a few short paragraphs. Start with the single most important point." = "Кратко перескажи эту страницу в нескольких абзацах. Начни с самого главного.";
+"Minimal" = "Минимальный";
+"Low" = "Низкий";
+"Medium" = "Средний";
+"High" = "Высокий";
+"Extra High" = "Очень высокий";
+"Max" = "Максимальный";
+"Effort" = "Усилие";
+"Model and Effort" = "Модель и усилие";
