@@ -16,6 +16,7 @@ final class AssistantPanelController {
 
     let session = AssistantSession()
     private var panel: NSPanel?
+    private var pasteMonitor: Any?
 
     func show(_ context: AssistantPageContext? = nil) {
         if let context { session.open(context) }
@@ -25,6 +26,17 @@ final class AssistantPanelController {
         panel.orderFrontRegardless()
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    /// ⌘V in the chat attaches a picture or files on the clipboard; text goes into the field as usual.
+    private func watchPaste(in panel: NSPanel) {
+        pasteMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak panel] event in
+            guard let self, let panel, event.window === panel,
+                  event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+                  event.charactersIgnoringModifiers?.lowercased() == "v",
+                  !self.session.showsHistory, self.session.isReady else { return event }
+            return self.session.paste() ? nil : event
+        }
     }
 
     /// Opens the chat window on its list of past chats.
@@ -55,6 +67,7 @@ final class AssistantPanelController {
         panel.backgroundColor = .clear
         panel.setContentSize(NSSize(width: WindowStack.width, height: 480))
         panel.identifier = NSUserInterfaceItemIdentifier(WindowStack.identifierPrefix + "chat")
+        watchPaste(in: panel)
         return panel
     }
 
@@ -158,11 +171,10 @@ struct AssistantView: View {
 
     // MARK: Header
 
-    /// One row with the window's buttons: the provider and model menu, then
-    /// History and New Chat.
+    /// One row with the window's buttons: History and New Chat. The model is
+    /// chosen under the message field.
     private var header: some View {
         HStack(spacing: 2) {
-            modelMenu
             Spacer(minLength: 8)
             headerButton(showsHistory ? "clock.fill" : "clock.arrow.circlepath", help: "History") {
                 withAnimation(.snappy) { showsHistory.toggle() }
@@ -197,11 +209,17 @@ struct AssistantView: View {
     private var models: [AIModelInfo] { store.models[provider] ?? [] }
     private var efforts: [String] { store.efforts(for: provider) }
 
-    /// The chosen model's name; none for the default model, where the
-    /// ChatGPT logo alone says what answers.
-    private var modelName: String? {
-        guard !chosen.model.isEmpty else { return nil }
+    /// The chosen model's name, or Default: always some text, so the menu
+    /// keeps its place and size.
+    private var modelName: String {
+        guard !chosen.model.isEmpty else { return String(localized: "Default") }
         return models.first { $0.id == chosen.model }?.name ?? chosen.model
+    }
+
+    /// The effort, or Auto where the model decides; none where the provider has no efforts.
+    private var effortName: String? {
+        guard !efforts.isEmpty else { return nil }
+        return chosen.effort.isEmpty ? String(localized: "Auto") : Self.effortTitle(chosen.effort)
     }
 
     private var modelMenu: some View {
@@ -229,7 +247,7 @@ struct AssistantView: View {
             .pickerStyle(.inline)
             if !efforts.isEmpty {
                 Picker("Effort", selection: Binding(get: { chosen.effort }, set: { store.setEffort($0, for: provider) })) {
-                    Text("Default").tag("")
+                    Text("Auto").tag("")
                     ForEach(efforts, id: \.self) { effort in
                         Text(Self.effortTitle(effort)).tag(effort)
                     }
@@ -241,30 +259,33 @@ struct AssistantView: View {
                 Image(provider.logo)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 14, height: 14)
+                    .frame(width: 13, height: 13)
                     .accessibilityLabel(provider.title)
-                if let modelName {
-                    Text(modelName)
-                        .font(.system(size: 12, weight: .semibold))
-                }
-                if !chosen.effort.isEmpty {
-                    Text(Self.effortTitle(chosen.effort))
+                Text(modelName)
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let effortName {
+                    Text(verbatim: "· \(effortName)")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .bold))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 8, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 10)
-            .frame(height: 22)
-            .background(Capsule().fill(Color.primary.opacity(0.07)))
-            .contentShape(Capsule())
+            .foregroundStyle(.primary.opacity(0.85))
+            .padding(.horizontal, 8)
+            .frame(height: 26)
+            .frame(maxWidth: 220, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
+        .disabled(session.isResponding)
         .help("Provider and Model")
     }
 
@@ -344,7 +365,7 @@ struct AssistantView: View {
             emptyState(
                 symbol: "sparkles",
                 title: "Ask anything",
-                message: "Type or dictate a message. Attach files or drop them here."
+                message: "Type or dictate a message. Attach files, drop them here or paste a picture with ⌘V."
             )
             Text("Ask anything")
                 .font(.headline)
@@ -546,6 +567,8 @@ struct AssistantView: View {
                                color: dictation.isListening ? .red : .secondary) {
                         withAnimation(.snappy) { dictation.toggle() }
                     }
+                    modelMenu
+                        .layoutPriority(-1)
                     Spacer(minLength: 0)
                     sendButton
                 }

@@ -81,6 +81,11 @@ struct ChatAttachment: Identifiable, Equatable {
     }
 
     /// Big photos are scaled down to what a model reads anyway; HEIC and the like become JPEG.
+    /// A picture from the clipboard or a drag, not from a file.
+    static func image(_ data: Data, name: String) -> ChatAttachment {
+        ChatAttachment(name: name, symbol: "photo", content: .image(sendable(image: data)))
+    }
+
     private static func sendable(image data: Data) -> Data {
         guard let image = NSImage(data: data), let first = NSBitmapImageRep(data: data) ?? image.representations.first as? NSBitmapImageRep else {
             return data
@@ -204,6 +209,37 @@ final class AssistantSession: ObservableObject {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    /// ⌘V in the chat: pictures and files on the clipboard are attached. Returns false for
+    /// anything else, such as text, which the message field pastes as usual.
+    func paste(from pasteboard: NSPasteboard = .general) -> Bool {
+        // Files copied in Finder.
+        let files = (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        if !files.isEmpty {
+            attach(files)
+            return true
+        }
+        // A picture: a screenshot, Copy Image in Safari, a copy from Preview. Text that brings a
+        // picture along (a web page's selection, cells from Numbers) is pasted as text; only a
+        // bare address, which Safari puts next to a copied image, gives way to the picture.
+        let types = pasteboard.types ?? []
+        if let text = pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+            let isAddress = !text.contains(where: \.isWhitespace) && URL(string: text)?.scheme != nil
+            if !isAddress { return false }
+        }
+        let imageTypes: [NSPasteboard.PasteboardType] = [.png, .tiff, NSPasteboard.PasteboardType("public.jpeg"),
+                                                         NSPasteboard.PasteboardType("public.heic")]
+        guard let type = imageTypes.first(where: types.contains), let data = pasteboard.data(forType: type) else {
+            return false
+        }
+        guard data.count <= ChatAttachment.maxFileSize else {
+            error = String(localized: "The picture is larger than 20 MB.")
+            return true
+        }
+        let count = attachments.filter(\.isImage).count + 1
+        attachments.append(.image(data, name: String(localized: "Pasted Image \(count)")))
+        return true
     }
 
     func remove(_ attachment: ChatAttachment) {
