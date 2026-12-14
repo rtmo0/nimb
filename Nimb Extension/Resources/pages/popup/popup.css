@@ -1324,3 +1324,16 @@ html, body { height: auto; }
   .segmented button.is-selected { background: rgba(255, 255, 255, 0.2); box-shadow: none; }
 }
 :root[data-color-scheme="dark"] .segmented button.is-selected { background: rgba(255, 255, 255, 0.2); box-shadow: none; }
+
+/* Grouped like System Settings: a small title over each block. */
+.group-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--subtext);
+  padding: 4px 14px 5px;
+}
+.section + .group-title, #media-section .group-title { padding-top: 10px; }
+.media-row { display: grid; grid-template-columns: 1fr 112px auto; gap: 8px; padding: 8px 10px 8px 14px; }
+.media-row .label { font-size: 14px; }
+.media-row select { font: inherit; font-size: 13px; width: 112px; }
+.media-row .btn-compact { min-width: 84px; }

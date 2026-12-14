@@ -789,5 +789,14 @@
   },
   "popup_media_cancel_failed": {
     "message": "Nimb не смог остановить загрузку."
+  },
+  "popup_group_blocker": {
+    "message": "Блокировщик"
+  },
+  "popup_group_media": {
+    "message": "Медиа"
+  },
+  "popup_media_dismiss": {
+    "message": "ОК"
   }
 }

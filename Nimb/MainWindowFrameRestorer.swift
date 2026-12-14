@@ -118,6 +118,12 @@ final class MainWindowFrameRestorer: NSObject {
 
     private func isMainWindowCandidate(_ window: NSWindow) -> Bool {
         guard !(window is NSPanel) else { return false }
+        // Sparkle's update and progress windows are plain titled windows too,
+        // and took the main window's size.
+        if let controller = window.windowController {
+            let name = NSStringFromClass(type(of: controller))
+            if name.hasPrefix("SU") || name.hasPrefix("SPU") || name.contains("Sparkle") { return false }
+        }
         // Settings, Downloads and the panels belong to the window column (WindowStack).
         let identifier = window.identifier?.rawValue ?? ""
         guard !identifier.contains("Settings"), !identifier.hasPrefix("downloads"), !identifier.hasPrefix("nimb.stack.") else { return false }

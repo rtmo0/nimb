@@ -2864,76 +2864,72 @@ const MEDIA_FORMATS = {
     ],
 };
 
-function loadMediaChoice() {
+// The format last used for each kind, kept for next time.
+function loadMediaFormats() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(MEDIA_CHOICE_KEY) || 'null'); } catch (_) { /* storage off */ }
-    const kind = saved && MEDIA_FORMATS[saved.kind] ? saved.kind : 'video';
-    const formats = MEDIA_FORMATS[kind].map(([id]) => id);
-    const format = saved && formats.includes(saved.format) ? saved.format : formats[0];
-    return { kind, format };
+    const pick = (kind) => {
+        const ids = MEDIA_FORMATS[kind].map(([id]) => id);
+        const wanted = saved && typeof saved[kind] === 'string' ? saved[kind] : '';
+        return ids.includes(wanted) ? wanted : ids[0];
+    };
+    return { audio: pick('audio'), video: pick('video') };
 }
 
-function saveMediaChoice(choice) {
-    try { localStorage.setItem(MEDIA_CHOICE_KEY, JSON.stringify(choice)); } catch (_) { /* storage off */ }
+function saveMediaFormats(formats) {
+    try { localStorage.setItem(MEDIA_CHOICE_KEY, JSON.stringify(formats)); } catch (_) { /* storage off */ }
 }
 
-function mediaFormatTitle(kind, format) {
-    const entry = (MEDIA_FORMATS[kind] || []).find(([id]) => id === format);
-    return entry ? t(entry[1], undefined, entry[2]) : format;
-}
-
+// Media: an Audio row and a Video row, each with its format and a Download
+// button; a download under way shows its progress and Cancel below them.
 function setupMediaDownloads(tab, showStatus) {
-    const row = document.getElementById('media-download-row');
-    const options = document.getElementById('media-options');
     const progress = document.getElementById('media-progress');
-    const openButton = document.getElementById('media-open');
-    const startButton = document.getElementById('media-start');
-    const closeButton = document.getElementById('media-options-close');
     const cancelButton = document.getElementById('media-cancel');
-    const formatSelect = document.getElementById('media-format');
-    const choiceLine = document.getElementById('media-choice-line');
-    const kindButtons = [...document.querySelectorAll('#media-options [data-kind]')];
-    if (!row || !options || !progress || !openButton || !startButton || !formatSelect) return;
+    const rows = {
+        audio: { select: document.getElementById('media-audio-format'), button: document.getElementById('media-audio') },
+        video: { select: document.getElementById('media-video-format'), button: document.getElementById('media-video') },
+    };
+    if (!progress || !rows.audio.button || !rows.video.button) return;
 
-    let choice = loadMediaChoice();
+    const formats = loadMediaFormats();
     let startedAt = 0;
     let timer = null;
     let sawJob = false;
     let currentJob = null;
 
-    const describeChoice = () => {
-        const kind = choice.kind === 'audio' ? t('popup_media_audio', undefined, 'Audio') : t('popup_media_video', undefined, 'Video');
-        if (choiceLine) choiceLine.textContent = `${kind} · ${mediaFormatTitle(choice.kind, choice.format)}`;
-    };
-
-    const renderOptions = () => {
-        for (const button of kindButtons) {
-            const on = button.dataset.kind === choice.kind;
-            button.setAttribute('aria-checked', String(on));
-            button.classList.toggle('is-selected', on);
-        }
-        formatSelect.replaceChildren(...MEDIA_FORMATS[choice.kind].map(([id, key, fallback]) => {
+    for (const kind of ['audio', 'video']) {
+        const { select } = rows[kind];
+        if (!select) continue;
+        select.replaceChildren(...MEDIA_FORMATS[kind].map(([id, key, fallback]) => {
             const option = document.createElement('option');
             option.value = id;
             option.textContent = t(key, undefined, fallback);
-            option.selected = id === choice.format;
+            option.selected = id === formats[kind];
             return option;
         }));
-        describeChoice();
-    };
+        select.addEventListener('change', () => {
+            formats[kind] = select.value;
+            saveMediaFormats(formats);
+        });
+    }
 
-    // One of three states: the Download button, the choice, or a download under way.
-    const showView = (view) => {
-        row.hidden = view !== 'row';
-        options.hidden = view !== 'options';
-        progress.hidden = view !== 'progress';
+    const setBusy = (busy) => {
+        for (const { select, button } of Object.values(rows)) {
+            if (select) select.disabled = busy;
+            button.disabled = busy;
+        }
     };
 
     const render = (job) => {
         currentJob = job;
-        if (!job) { showView('row'); return; }
+        if (!job) {
+            progress.hidden = true;
+            setBusy(false);
+            return;
+        }
         const active = MEDIA_ACTIVE_STATES.has(job.state);
-        showView('progress');
+        progress.hidden = false;
+        setBusy(active);
         const [key, fallback] = MEDIA_STATE_TEXT[job.state] || ['', job.state];
         let label = t(key, undefined, fallback);
         if (job.state === 'finished') {
@@ -2953,12 +2949,12 @@ function setupMediaDownloads(tab, showStatus) {
         bar.style.width = job.state === 'finished' ? '100%' : (percent === null ? '' : `${percent}%`);
         document.getElementById('media-progress-title').textContent = job.title || '';
         if (cancelButton) {
-            // A running download can be stopped; a finished one gives the button back.
+            // Cancel while it runs; afterwards the same place closes the line.
             cancelButton.hidden = false;
             cancelButton.disabled = active && !job.id;
             cancelButton.textContent = active
                 ? t('popup_media_cancel', undefined, 'Cancel')
-                : t('popup_media_again', undefined, 'Download Again');
+                : t('popup_media_dismiss', undefined, 'OK');
         }
     };
 
@@ -2989,32 +2985,28 @@ function setupMediaDownloads(tab, showStatus) {
         else if (!mine && startedAt && !sawJob) render(null);
     };
 
-    const start = async () => {
-        startButton.disabled = true;
+    const start = async (kind) => {
         startedAt = Date.now();
         sawJob = false;
-        saveMediaChoice(choice);
-        render({ state: 'queued', kind: choice.kind, progress: -1, title: '' });
+        showStatus('');
+        render({ state: 'queued', kind, progress: -1, title: '' });
         try {
-            const response = await sendNativeMessage({ action: 'downloadMedia', url: tab.url, kind: choice.kind, format: choice.format });
+            const response = await sendNativeMessage({ action: 'downloadMedia', url: tab.url, kind, format: formats[kind] });
             if (!response || response.ok !== true) throw new Error((response && response.error) || 'failed');
             poll();
         } catch (error) {
             console.error('[Nimb] Media download failed:', error);
             render(null);
             showStatus(t('popup_media_failed', undefined, 'Nimb could not start the download.'));
-        } finally {
-            startButton.disabled = false;
         }
     };
 
     const cancel = async () => {
         const job = currentJob;
         if (!job || !MEDIA_ACTIVE_STATES.has(job.state)) {
-            // A finished or failed download: back to the choice for another.
+            // A finished, failed or cancelled download: clear the line.
             startedAt = 0;
             render(null);
-            showView('options');
             return;
         }
         if (!job.id) return;
@@ -3028,24 +3020,11 @@ function setupMediaDownloads(tab, showStatus) {
         poll();
     };
 
-    openButton.addEventListener('click', () => { showStatus(''); showView('options'); });
-    closeButton?.addEventListener('click', () => showView('row'));
-    startButton.addEventListener('click', () => { start(); });
+    rows.audio.button.addEventListener('click', () => { start('audio'); });
+    rows.video.button.addEventListener('click', () => { start('video'); });
     cancelButton?.addEventListener('click', () => { cancel(); });
-    for (const button of kindButtons) {
-        button.addEventListener('click', () => {
-            if (choice.kind === button.dataset.kind) return;
-            choice = { kind: button.dataset.kind, format: MEDIA_FORMATS[button.dataset.kind][0][0] };
-            renderOptions();
-        });
-    }
-    formatSelect.addEventListener('change', () => {
-        choice = { ...choice, format: formatSelect.value };
-        describeChoice();
-    });
 
-    renderOptions();
-    showView('row');
+    render(null);
     // A download started earlier for this page shows when the popup opens again.
     poll();
 }

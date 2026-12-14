@@ -258,8 +258,48 @@ struct AssistantView: View {
         .padding(.vertical, 20)
     }
 
-    /// The full welcome when there is room, just its title in a short window.
+    /// The full welcome when there is room, just its title in a short window;
+    /// under it the last chats, so the history is in plain sight.
     private var welcome: some View {
+        VStack(spacing: 0) {
+            welcomeTitle
+                .frame(maxHeight: .infinity)
+            if !session.history.records.isEmpty {
+                recentChats
+            }
+        }
+    }
+
+    private var recentChats: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text("Recent Chats")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Show All") { withAnimation(.snappy) { showsHistory = true } }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 2)
+            ForEach(session.history.records.prefix(3)) { record in
+                HistoryRow(record: record,
+                           onOpen: { openRecord(record) },
+                           onDelete: { session.deleteFromHistory(record.id) })
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 4)
+    }
+
+    private func openRecord(_ record: ChatRecord) {
+        session.open(record)
+        question = ""
+        withAnimation(.snappy) { showsHistory = false }
+    }
+
+    private var welcomeTitle: some View {
         ViewThatFits(in: .vertical) {
             emptyState(
                 symbol: "sparkles",
@@ -317,26 +357,24 @@ struct AssistantView: View {
                 emptyState(symbol: "clock", title: "No chats yet", message: "Your chats are kept here, on this Mac only.")
                     .frame(maxHeight: .infinity)
             } else {
-                List {
-                    ForEach(session.history.records) { record in
-                        Button {
-                            session.open(record)
-                            question = ""
-                            withAnimation(.snappy) { showsHistory = false }
-                        } label: {
-                            HistoryRow(record: record)
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button("Delete", role: .destructive) { session.deleteFromHistory(record.id) }
-                        }
-                        .swipeActions {
-                            Button("Delete", role: .destructive) { session.deleteFromHistory(record.id) }
+                HStack {
+                    Text("Chat History").font(.headline)
+                    Spacer()
+                    Button("Done") { withAnimation(.snappy) { showsHistory = false } }
+                        .buttonStyle(.borderless)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(session.history.records) { record in
+                            HistoryRow(record: record,
+                                       onOpen: { openRecord(record) },
+                                       onDelete: { session.deleteFromHistory(record.id) })
                         }
                     }
+                    .padding(.horizontal, 10)
                 }
-                .listStyle(.inset)
-                .scrollContentBackground(.hidden)
                 Divider().opacity(0.5)
                 HStack {
                     Text("\(session.history.records.count) chats")
@@ -558,11 +596,41 @@ struct AssistantView: View {
     }
 }
 
-/// A past chat in the history: its first question, when, and who answered.
+/// A past chat in the history: its first question, when, and who answered;
+/// a click opens it, the trash button deletes it.
 private struct HistoryRow: View {
     let record: ChatRecord
+    let onOpen: () -> Void
+    let onDelete: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
+        HStack(spacing: 6) {
+            Button(action: onOpen) { label }
+                .buttonStyle(.plain)
+            Button(action: onDelete) {
+                Image(systemName: "trash")
+                    .font(.system(size: 12))
+                    .foregroundStyle(isHovered ? Color.red : Color.secondary)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Delete")
+        }
+        .padding(.horizontal, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(isHovered ? 0.07 : 0))
+        )
+        .onHover { isHovered = $0 }
+        .contextMenu {
+            Button("Open", action: onOpen)
+            Button("Delete", role: .destructive, action: onDelete)
+        }
+    }
+
+    private var label: some View {
         HStack(spacing: 10) {
             Image(AIProviderKind(rawValue: record.provider)?.logo ?? "ChatGPTLogo")
                 .resizable()

@@ -489,6 +489,7 @@ private struct CallHistoryView: View {
         VStack(spacing: 0) {
             List {
                 ForEach(history.records) { record in
+                    HStack(spacing: 6) {
                     Button { withAnimation(.snappy) { opened = record } } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(record.title).lineLimit(1)
@@ -501,6 +502,16 @@ private struct CallHistoryView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    Button { history.delete(record.id) } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 26, height: 26)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Delete")
+                    }
                     .contextMenu {
                         Button("Delete", role: .destructive) { history.delete(record.id) }
                     }

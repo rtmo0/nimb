@@ -48,6 +48,7 @@
             </button>
         </div>
         <div class="pane" data-pane="protect" role="tabpanel">
+        <div class="group-title" data-i18n="popup_group_blocker">Blocker</div>
         <div class="section">
             <div class="toggle-row">
                 <div id="site-enabled-title" class="label" data-i18n="popup_site_enabled">Blocking on this site</div>
@@ -56,27 +57,19 @@
                     <span class="slider" aria-hidden="true"></span>
                 </label>
             </div>
-            <div id="media-section" class="media" hidden>
-                <div id="media-download-row" class="row">
-                    <div class="label-stack">
-                        <div class="label" data-i18n="popup_media_title">Download from this page</div>
-                        <div id="media-choice-line" class="caption"></div>
-                    </div>
-                    <button id="media-open" class="btn btn-primary btn-compact" type="button" data-i18n="popup_media_open">Download…</button>
+        </div>
+        <div id="media-section" hidden>
+            <div class="group-title" data-i18n="popup_group_media">Media</div>
+            <div class="section media">
+                <div class="row media-row">
+                    <span class="label" data-i18n="popup_media_audio">Audio</span>
+                    <select id="media-audio-format" aria-label="Audio format"></select>
+                    <button id="media-audio" class="btn btn-primary btn-compact" type="button" data-i18n="popup_media_start">Download</button>
                 </div>
-                <div id="media-options" class="media-options" hidden>
-                    <div class="segmented" role="radiogroup">
-                        <button id="media-kind-video" type="button" role="radio" data-kind="video" data-i18n="popup_media_video">Video</button>
-                        <button id="media-kind-audio" type="button" role="radio" data-kind="audio" data-i18n="popup_media_audio">Audio</button>
-                    </div>
-                    <label class="option-row">
-                        <span data-i18n="popup_media_format">Format</span>
-                        <select id="media-format"></select>
-                    </label>
-                    <div class="option-buttons">
-                        <button id="media-options-close" class="btn btn-secondary" type="button" data-i18n="popup_media_close">Cancel</button>
-                        <button id="media-start" class="btn btn-primary" type="button" data-i18n="popup_media_start">Download</button>
-                    </div>
+                <div class="row media-row">
+                    <span class="label" data-i18n="popup_media_video">Video</span>
+                    <select id="media-video-format" aria-label="Video quality"></select>
+                    <button id="media-video" class="btn btn-primary btn-compact" type="button" data-i18n="popup_media_start">Download</button>
                 </div>
                 <div id="media-progress" class="media-progress" role="status" aria-live="polite" hidden>
                     <div class="media-progress-head">

@@ -28,6 +28,13 @@ struct AISettingsPane: View {
                 .id(store.activeProvider)
 
             SettingsNote("Used by the chat and the Call Assistant. Page text and transcripts go only to this provider.")
+
+            SettingsDivider()
+
+            SettingsRow("History") {
+                HistorySettings(chats: AssistantPanelController.shared.session.history,
+                                calls: CallPanelController.shared.session.history)
+            }
         }
         .task { await store.refresh() }
     }
@@ -256,6 +263,49 @@ private struct ProviderSetup: View {
                     ? "Sends one short request to make sure answers come back."
                     : "Connect the provider first.")
             }
+        }
+    }
+}
+
+/// Chats and calls kept on this Mac: how many, and a way to delete them.
+private struct HistorySettings: View {
+    @ObservedObject var chats: HistoryStore<ChatRecord>
+    @ObservedObject var calls: HistoryStore<CallRecord>
+    @State private var confirming: Kind?
+
+    private enum Kind: Identifiable {
+        case chats, calls
+        var id: Self { self }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            row(String(localized: "Chats: \(chats.records.count)"), empty: chats.records.isEmpty, kind: .chats) {
+                AssistantPanelController.shared.show()
+            }
+            row(String(localized: "Calls: \(calls.records.count)"), empty: calls.records.isEmpty, kind: .calls) {
+                CallPanelController.shared.show()
+            }
+            SettingsNote("Kept on this Mac only. Open the chat or the Call Assistant and press the clock button to see them.")
+        }
+        .confirmationDialog(confirming == .calls ? "Delete all calls?" : "Delete all chats?",
+                            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+                            presenting: confirming) { kind in
+            Button("Delete All", role: .destructive) {
+                if kind == .chats { AssistantPanelController.shared.session.clearHistory() } else { calls.deleteAll() }
+            }
+        } message: { _ in
+            Text("This cannot be undone.")
+        }
+    }
+
+    private func row(_ title: String, empty: Bool, kind: Kind, open: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .frame(minWidth: 70, alignment: .leading)
+            Button("Show", action: open)
+            Button("Clear…", role: .destructive) { confirming = kind }
+                .disabled(empty)
         }
     }
 }

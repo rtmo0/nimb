@@ -804,5 +804,14 @@
   },
   "popup_media_cancel_failed": {
     "message": "Nimb could not stop the download."
+  },
+  "popup_group_blocker": {
+    "message": "Blocker"
+  },
+  "popup_group_media": {
+    "message": "Media"
+  },
+  "popup_media_dismiss": {
+    "message": "OK"
   }
 }
