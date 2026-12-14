@@ -80,9 +80,9 @@ struct FeaturesView: View {
                 }
 
                 FeatureCard("Chat", systemImage: "bubble.left.and.text.bubble.right", tint: .purple) {
-                    Text(ai.isReady(.chatGPT) ? ai.displayName(.chatGPT) : String(localized: "Sign in to ChatGPT in Settings › AI"))
+                    Text(ai.isReady(ai.activeProvider) ? ai.displayName(ai.activeProvider) : String(localized: "Connect a provider in Settings › AI"))
                         .foregroundStyle(.secondary)
-                    Text("ChatGPT: type or dictate, attach files and Safari pages.")
+                    Text("Type or dictate, attach files and Safari pages. History stays on this Mac.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } actions: {
@@ -137,7 +137,7 @@ struct FeaturesView: View {
 
     private func aiLine(for feature: AIFeature) -> String {
         guard let provider = ai.provider(for: feature), ai.isReady(provider) else {
-            return String(localized: "Sign in to ChatGPT or Claude in Settings › AI")
+            return String(localized: "Connect a provider in Settings › AI")
         }
         return ai.displayName(provider)
     }

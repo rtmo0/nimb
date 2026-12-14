@@ -390,7 +390,7 @@
     "message": "Find in Apple Music"
   },
   "popup_media_open": {
-    "message": "Open"
+    "message": "Download…"
   },
   "popup_media_searching": {
     "message": "Searching Apple Music…"
@@ -765,5 +765,44 @@
         "content": "$1"
       }
     }
+  },
+  "popup_media_title": {
+    "message": "Download from this page"
+  },
+  "popup_media_format": {
+    "message": "Format"
+  },
+  "popup_media_close": {
+    "message": "Cancel"
+  },
+  "popup_media_start": {
+    "message": "Download"
+  },
+  "popup_media_cancel": {
+    "message": "Cancel"
+  },
+  "popup_media_again": {
+    "message": "Download Again"
+  },
+  "popup_media_q1080": {
+    "message": "1080p"
+  },
+  "popup_media_q720": {
+    "message": "720p"
+  },
+  "popup_media_q2160": {
+    "message": "4K"
+  },
+  "popup_media_qbest": {
+    "message": "Best quality"
+  },
+  "popup_media_m4a": {
+    "message": "M4A (AAC)"
+  },
+  "popup_media_mp3": {
+    "message": "MP3"
+  },
+  "popup_media_cancel_failed": {
+    "message": "Nimb could not stop the download."
   }
 }

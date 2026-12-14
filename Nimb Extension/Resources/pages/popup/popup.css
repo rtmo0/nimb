@@ -1249,11 +1249,10 @@ html, body { font-size: 13px; }
 .userscript-name, .command-label { font-size: 13px; line-height: 16px; letter-spacing: 0; }
 .stepper-button { width: 22px; height: 18px; font-size: 13px; border-radius: 5px; }
 
-/* One height for every pane, so switching tabs does not resize the popover;
-   a pane longer than this scrolls. */
+/* A fixed width on the Mac; the height follows what the popup shows. */
 @media (hover: hover) and (pointer: fine) {
-  body { width: 360px; min-width: 360px; }
-  .popup { width: 360px; max-width: 360px; height: 560px; max-height: 560px; }
+  body { width: 340px; min-width: 340px; }
+  .popup { width: 340px; max-width: 340px; height: auto; max-height: none; }
 }
 .call-open { flex: 0 0 auto; min-width: 72px; }
 
@@ -1285,4 +1284,43 @@ html, body { font-size: 13px; }
   margin-top: 1px;
 }
 
-#media-download-row .btn { flex: 1 1 0; }
+
+/* One block: the site switch and, on a video page, the download under it.
+   The popup is as tall as what it shows. */
+html, body { height: auto; }
+.popup { max-height: none; }
+.popup-body { flex: 0 0 auto; overflow: visible; padding-bottom: 10px; }
+.top .title { font-size: 14px; }
+#blocked-count { font-size: 12px; }
+
+.media > * + * { box-shadow: inset 0 0.5px 0 var(--separator); }
+.media .row { padding: 8px 14px; }
+.media .label { font-size: 14px; }
+.caption { font-size: 12px; line-height: 15px; color: var(--subtext); margin-top: 1px; }
+.btn-compact { height: 26px; padding: 0 12px; font-size: 13px; white-space: nowrap; flex: 0 0 auto; }
+
+.media-options { display: grid; gap: 10px; padding: 12px 14px; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: 8px; background: var(--fill); }
+.segmented button {
+  height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 500; cursor: default;
+  transition: background var(--dur-fade) var(--ease);
+}
+.segmented button.is-selected { background: var(--group); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+.option-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.option-row select { font: inherit; font-size: 13px; max-width: 60%; }
+.option-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.option-buttons .btn { height: 28px; padding: 0 14px; font-size: 13px; }
+
+.media .media-progress { padding: 12px 14px; gap: 8px; }
+.media .media-progress-label { font-size: 14px; }
+.media .media-progress-value { font-size: 13px; }
+.media .media-progress-track { height: 5px; border-radius: 3px; }
+.media-progress-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.media .media-progress-title { font-size: 12px; flex: 1 1 auto; min-width: 0; }
+.media .media-progress-title:empty { display: block; }
+.media-hint { padding: 8px 14px 10px; font-size: 12px; line-height: 16px; }
+@media (prefers-color-scheme: dark) {
+  .segmented button.is-selected { background: rgba(255, 255, 255, 0.2); box-shadow: none; }
+}
+:root[data-color-scheme="dark"] .segmented button.is-selected { background: rgba(255, 255, 255, 0.2); box-shadow: none; }

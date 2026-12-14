@@ -2,9 +2,9 @@
 //  AIClients.swift
 //  Nimb
 //
-//  One streaming chat interface over both providers: ChatGPT and Claude by
-//  subscription (Codex and Claude Code, run by MediaService), and Claude's
-//  Messages API with a key.
+//  One streaming chat interface over the providers: ChatGPT and Claude by
+//  subscription (Codex and Claude Code, run by MediaService), Claude's
+//  Messages API with a key, and DeepSeek's API with a key.
 //
 
 import Foundation
@@ -176,6 +176,79 @@ struct AnthropicClient: AIClient {
         case "haiku": "claude-haiku-5-5"
         case "fable": "claude-fable-5-2"
         default: model
+        }
+    }
+}
+
+// MARK: - DeepSeek (OpenAI-compatible API with a key)
+
+struct DeepSeekClient: AIClient {
+    var apiKey: String
+    var model: String
+
+    static let baseURL = "https://api.deepseek.com"
+    static let defaultModel = "deepseek-chat"
+    static let fallbackModels = [
+        AIModelInfo(id: "deepseek-chat", name: "DeepSeek Chat", efforts: []),
+        AIModelInfo(id: "deepseek-reasoner", name: "DeepSeek Reasoner", efforts: []),
+    ]
+
+    var contextCharacterBudget: Int? { 400_000 }
+
+    private static func request(_ path: String, apiKey: String, body: [String: Any]? = nil) throws -> URLRequest {
+        guard !apiKey.isEmpty else { throw AIError(message: String(localized: "Add a DeepSeek API key in Settings › AI.")) }
+        var request = URLRequest(url: URL(string: baseURL + path)!)
+        request.httpMethod = body == nil ? "GET" : "POST"
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+        request.timeoutInterval = body == nil ? 30 : 600
+        return request
+    }
+
+    /// The models this key may use.
+    static func models(apiKey: String) async throws -> [AIModelInfo] {
+        let (data, response) = try await URLSession.shared.data(for: request("/models", apiKey: apiKey))
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            throw AIError(message: apiErrorMessage(status: status, body: String(decoding: data, as: UTF8.self)))
+        }
+        let list = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? []
+        return list.compactMap { $0["id"] as? String }.sorted().map { id in
+            AIModelInfo(id: id, name: fallbackModels.first { $0.id == id }?.name ?? id, efforts: [])
+        }
+    }
+
+    func stream(_ chat: AIRequest) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    guard chat.images.isEmpty else {
+                        throw AIError(message: String(localized: "DeepSeek does not read pictures. Choose ChatGPT or Claude in Settings › AI for them."))
+                    }
+                    var messages: [[String: String]] = []
+                    if !chat.system.isEmpty { messages.append(["role": "system", "content": chat.system]) }
+                    messages += chat.messages.map { ["role": $0.role.rawValue, "content": $0.text] }
+                    let body: [String: Any] = [
+                        "model": model.isEmpty ? Self.defaultModel : model,
+                        "messages": messages,
+                        "stream": true,
+                    ]
+                    let request = try Self.request("/chat/completions", apiKey: apiKey, body: body)
+                    await readEventStream(request, continuation: continuation) { payload in
+                        guard let event = json(payload) else { return nil }
+                        if let error = event["error"] as? [String: Any] {
+                            throw AIError(message: error["message"] as? String ?? String(localized: "DeepSeek reported an error."))
+                        }
+                        // The reasoner's thinking (reasoning_content) is skipped; only the answer is shown.
+                        let choice = (event["choices"] as? [[String: Any]])?.first
+                        return (choice?["delta"] as? [String: Any])?["content"] as? String
+                    }
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
         }
     }
 }

@@ -296,6 +296,9 @@ public enum WebExtensionRequestHandler {
             case "downloadMedia":
                 handleDownloadMedia(message: message!, context: context)
                 return
+            case "cancelMediaDownload":
+                handleCancelMediaDownload(message: message!, context: context)
+                return
             case "getMediaDownloads":
                 reply(context, ["ok": true, "jobs": MediaDownloadBoard.read()])
                 return
@@ -1028,9 +1031,26 @@ public enum WebExtensionRequestHandler {
     private static func handleDownloadMedia(message: [String: Any?], context: NSExtensionContext) {
         let page = (message["url"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let kind = (message["kind"] as? String).flatMap(MediaKind.init(rawValue:)) ?? .audio
+        let format = (message["format"] as? String).flatMap { value in
+            MediaAudioFormat(rawValue: value) != nil || MediaVideoQuality(rawValue: value) != nil ? value : nil
+        }
         guard MediaDownloadLink.isDownloadablePage(page),
-              let target = MediaDownloadLink.url(for: page, kind: kind) else {
+              let target = MediaDownloadLink.url(for: page, kind: kind, format: format) else {
             reply(context, ["ok": false, "error": "This page cannot be downloaded."])
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        NSWorkspace.shared.open(target, configuration: configuration) { _, error in
+            reply(context, ["ok": error == nil, "error": error.map { _ in "Could not open Nimb." }])
+        }
+    }
+
+    /// Stops a download the popup shows, without bringing Nimb forward.
+    private static func handleCancelMediaDownload(message: [String: Any?], context: NSExtensionContext) {
+        let id = (message["id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !id.isEmpty, id.count < 200, let target = MediaDownloadLink.cancelURL(jobID: id) else {
+            reply(context, ["ok": false, "error": "No download to cancel."])
             return
         }
         let configuration = NSWorkspace.OpenConfiguration()

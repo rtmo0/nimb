@@ -95,6 +95,9 @@ final class WindowStack {
         window.animationBehavior = .none
         // Like the widgets: the column stays above other apps' windows.
         window.level = .floating
+        // The column places its windows; a click on a button in the top row
+        // must not start dragging the window instead.
+        window.isMovable = false
         window.minSize = NSSize(width: 300, height: 200)
         if let close = window.standardWindowButton(.closeButton) {
             close.target = closer

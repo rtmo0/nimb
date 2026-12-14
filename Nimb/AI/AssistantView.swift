@@ -60,6 +60,8 @@ struct AssistantView: View {
     @StateObject private var dictation = ChatDictation()
     @State private var question = ""
     @State private var isDropTarget = false
+    @State private var showsHistory = false
+    @State private var confirmsClearHistory = false
     @FocusState private var questionFocused: Bool
 
     private static let tint = LinearGradient(
@@ -72,7 +74,9 @@ struct AssistantView: View {
             header
                 .layoutPriority(2)
             Group {
-                if !session.isReady {
+                if showsHistory {
+                    historyList
+                } else if !session.isReady {
                     signIn
                 } else if session.messages.isEmpty && !session.isLoadingTranscript {
                     welcome
@@ -82,8 +86,10 @@ struct AssistantView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
-            inputBar
-                .layoutPriority(1)
+            if !showsHistory {
+                inputBar
+                    .layoutPriority(1)
+            }
         }
         .frame(minWidth: 340, minHeight: 220)
         .ignoresSafeArea(.container, edges: .top)
@@ -110,20 +116,21 @@ struct AssistantView: View {
 
     // MARK: Header
 
-    /// One row with the window's buttons: the model menu, then New Chat.
+    /// One row with the window's buttons: the provider and model menu, then
+    /// History and New Chat.
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 2) {
             modelMenu
             Spacer(minLength: 8)
-            Button { session.clearChat(); question = "" } label: {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 26, height: 24)
+            headerButton(showsHistory ? "clock.fill" : "clock.arrow.circlepath", help: "History") {
+                withAnimation(.snappy) { showsHistory.toggle() }
             }
-            .buttonStyle(.borderless)
-            .help("New Chat")
-            .disabled(session.messages.isEmpty && session.attachments.isEmpty)
+            headerButton("square.and.pencil", help: "New Chat") {
+                session.clearChat()
+                question = ""
+                withAnimation(.snappy) { showsHistory = false }
+            }
+            .disabled(session.messages.isEmpty && session.attachments.isEmpty && !showsHistory)
         }
         .padding(.leading, 78)
         .padding(.trailing, 10)
@@ -131,11 +138,22 @@ struct AssistantView: View {
         .padding(.top, 0)
     }
 
-    private var chosen: AIProviderSettings { store.settings(for: .chatGPT) }
-    private var models: [AIModelInfo] { store.models[.chatGPT] ?? [] }
-    private var efforts: [String] {
-        models.first { $0.id == chosen.model }?.efforts ?? ["low", "medium", "high"]
+    private func headerButton(_ symbol: String, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .help(help)
     }
+
+    private var provider: AIProviderKind { store.activeProvider }
+    private var chosen: AIProviderSettings { store.settings(for: provider) }
+    private var models: [AIModelInfo] { store.models[provider] ?? [] }
+    private var efforts: [String] { store.efforts(for: provider) }
 
     /// The chosen model's name; none for the default model, where the
     /// ChatGPT logo alone says what answers.
@@ -146,7 +164,18 @@ struct AssistantView: View {
 
     private var modelMenu: some View {
         Menu {
-            Picker("Model", selection: Binding(get: { chosen.model }, set: { store.setModel($0, for: .chatGPT) })) {
+            Picker("Provider", selection: Binding(get: { provider }, set: { store.setActiveProvider($0) })) {
+                ForEach(AIProviderKind.allCases) { kind in
+                    Label {
+                        Text(kind.title)
+                    } icon: {
+                        Image(kind.logo)
+                    }
+                    .tag(kind)
+                }
+            }
+            .pickerStyle(.inline)
+            Picker("Model", selection: Binding(get: { chosen.model }, set: { store.setModel($0, for: provider) })) {
                 Text("Default").tag("")
                 ForEach(models) { model in
                     Text(model.name).tag(model.id)
@@ -156,20 +185,22 @@ struct AssistantView: View {
                 }
             }
             .pickerStyle(.inline)
-            Picker("Effort", selection: Binding(get: { chosen.effort }, set: { store.setEffort($0, for: .chatGPT) })) {
-                Text("Default").tag("")
-                ForEach(efforts, id: \.self) { effort in
-                    Text(Self.effortTitle(effort)).tag(effort)
+            if !efforts.isEmpty {
+                Picker("Effort", selection: Binding(get: { chosen.effort }, set: { store.setEffort($0, for: provider) })) {
+                    Text("Default").tag("")
+                    ForEach(efforts, id: \.self) { effort in
+                        Text(Self.effortTitle(effort)).tag(effort)
+                    }
                 }
+                .pickerStyle(.inline)
             }
-            .pickerStyle(.inline)
         } label: {
             HStack(spacing: 5) {
-                Image("ChatGPTLogo")
+                Image(provider.logo)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 14, height: 14)
-                    .accessibilityLabel("ChatGPT")
+                    .accessibilityLabel(provider.title)
                 if let modelName {
                     Text(modelName)
                         .font(.system(size: 12, weight: .semibold))
@@ -192,7 +223,7 @@ struct AssistantView: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Model and Effort")
+        .help("Provider and Model")
     }
 
     static func effortTitle(_ effort: String) -> String {
@@ -244,22 +275,85 @@ struct AssistantView: View {
 
     private var signIn: some View {
         VStack(spacing: 14) {
-            emptyState(
-                symbol: "person.crop.circle.badge.plus",
-                title: "Sign in to ChatGPT",
-                message: "The chat uses your ChatGPT subscription."
-            )
-            Button {
-                store.signIn(.chatGPT)
-            } label: {
-                if store.working.contains(.chatGPT) {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Text("Sign In…")
+            if store.usesKey(provider) {
+                emptyState(
+                    symbol: "key",
+                    title: "Add a \(provider.title) key",
+                    message: "The chat uses \(provider.title) with your API key. Add it in Settings › AI."
+                )
+                Button("Open Settings › AI") { openAISettings() }
+                    .buttonStyle(.glassProminent)
+                    .padding(.top, -12)
+            } else {
+                emptyState(
+                    symbol: "person.crop.circle.badge.plus",
+                    title: "Sign in to \(provider.title)",
+                    message: "The chat uses your \(provider.title) subscription."
+                )
+                Button {
+                    store.signIn(provider)
+                } label: {
+                    if store.working.contains(provider) {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("Sign In…")
+                    }
                 }
+                .buttonStyle(.glassProminent)
+                .padding(.top, -12)
             }
-            .buttonStyle(.glassProminent)
-            .padding(.top, -12)
+        }
+    }
+
+    private func openAISettings() {
+        if let url = URL(string: "nimb://settings/ai") { NSWorkspace.shared.open(url) }
+    }
+
+    // MARK: History
+
+    private var historyList: some View {
+        VStack(spacing: 0) {
+            if session.history.records.isEmpty {
+                emptyState(symbol: "clock", title: "No chats yet", message: "Your chats are kept here, on this Mac only.")
+                    .frame(maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(session.history.records) { record in
+                        Button {
+                            session.open(record)
+                            question = ""
+                            withAnimation(.snappy) { showsHistory = false }
+                        } label: {
+                            HistoryRow(record: record)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Delete", role: .destructive) { session.deleteFromHistory(record.id) }
+                        }
+                        .swipeActions {
+                            Button("Delete", role: .destructive) { session.deleteFromHistory(record.id) }
+                        }
+                    }
+                }
+                .listStyle(.inset)
+                .scrollContentBackground(.hidden)
+                Divider().opacity(0.5)
+                HStack {
+                    Text("\(session.history.records.count) chats")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Clear History…", role: .destructive) { confirmsClearHistory = true }
+                        .controlSize(.small)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+            }
+        }
+        .confirmationDialog("Delete all chats?", isPresented: $confirmsClearHistory) {
+            Button("Delete All", role: .destructive) { session.clearHistory() }
+        } message: {
+            Text("This cannot be undone.")
         }
     }
 
@@ -461,6 +555,31 @@ struct AssistantView: View {
             }
         }
         return true
+    }
+}
+
+/// A past chat in the history: its first question, when, and who answered.
+private struct HistoryRow: View {
+    let record: ChatRecord
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(AIProviderKind(rawValue: record.provider)?.logo ?? "ChatGPTLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 14, height: 14)
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(record.title)
+                    .lineLimit(1)
+                Text(record.date, format: .relative(presentation: .named))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
     }
 }
 

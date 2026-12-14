@@ -473,7 +473,11 @@ extension AppDelegate: NSApplicationDelegate {
             return
         }
         if let media = MediaDownloadLink.parse(url) {
-            MediaDownloadManager.shared.enqueue(url: media.pageURL, kind: media.kind)
+            MediaDownloadManager.shared.enqueue(url: media.pageURL, kind: media.kind, format: media.format)
+            return
+        }
+        if let jobID = MediaDownloadLink.parseCancel(url) {
+            MediaDownloadManager.shared.cancel(id: jobID)
             return
         }
         NSApp.activate(ignoringOtherApps: true)

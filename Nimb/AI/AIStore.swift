@@ -2,10 +2,10 @@
 //  AIStore.swift
 //  Nimb
 //
-//  The AI layer's configuration. Two providers, each through a subscription
-//  the user already has: ChatGPT (signed in with OpenAI's OAuth through
-//  Codex) and Claude (signed in through Claude Code, or an Anthropic API
-//  key kept in the Keychain). Which one each feature uses, and the model.
+//  The AI layer's configuration. Three providers: ChatGPT (signed in with
+//  OpenAI's OAuth through Codex), Claude (signed in through Claude Code, or
+//  an Anthropic API key) and DeepSeek (an API key). Keys stay in the
+//  Keychain. One provider, chosen in Settings › AI, answers everywhere.
 //
 
 import Foundation
@@ -16,6 +16,7 @@ import SwiftUI
 enum AIProviderKind: String, Codable, CaseIterable, Identifiable {
     case chatGPT
     case claude
+    case deepSeek
 
     var id: String { rawValue }
 
@@ -23,22 +24,43 @@ enum AIProviderKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .chatGPT: "ChatGPT"
         case .claude: "Claude"
+        case .deepSeek: "DeepSeek"
         }
     }
 
-    var program: AISubscriptionProgram {
+    /// The provider's logo in the asset catalog, drawn as a template.
+    var logo: String {
+        switch self {
+        case .chatGPT: "ChatGPTLogo"
+        case .claude: "ClaudeLogo"
+        case .deepSeek: "DeepSeekLogo"
+        }
+    }
+
+    /// The program MediaService runs for a subscription; none for a provider reached only by key.
+    var program: AISubscriptionProgram? {
         switch self {
         case .chatGPT: .codex
         case .claude: .claude
+        case .deepSeek: nil
         }
     }
 
-    var symbol: String {
+    /// The Keychain account of the provider's API key.
+    var keyAccount: String? {
         switch self {
-        case .chatGPT: "bubble.left.and.text.bubble.right"
-        case .claude: "sparkle"
+        case .chatGPT: nil
+        case .claude: AIStore.claudeKeyAccount
+        case .deepSeek: "deepseek-api-key"
         }
     }
+}
+
+/// How the last Check of a provider went.
+enum AICheckResult: Equatable {
+    case running
+    case passed(String)
+    case failed(String)
 }
 
 /// How Claude is reached: the user's Claude subscription through Claude Code, or an API key.
@@ -77,7 +99,9 @@ final class AIStore: ObservableObject {
 
     @Published private(set) var settings: [AIProviderKind: AIProviderSettings] = [:]
     @Published private(set) var claudeAccess: ClaudeAccess = .subscription
-    @Published private(set) var assignments: [AIFeature: AIProviderKind] = [:]
+    /// The provider that answers in the chat and the Call Assistant.
+    @Published private(set) var activeProvider: AIProviderKind = .chatGPT
+    @Published private(set) var checks: [AIProviderKind: AICheckResult] = [:]
     @Published private(set) var status: [AIProviderKind: AIAccountStatus] = [:]
     @Published private(set) var models: [AIProviderKind: [AIModelInfo]] = [:]
     @Published private(set) var working: Set<AIProviderKind> = []
@@ -86,7 +110,7 @@ final class AIStore: ObservableObject {
 
     private let settingsKey = "ai.providerSettings"
     private let accessKey = "ai.claudeAccess"
-    private let assignmentsKey = "ai.featureProviders"
+    private let activeKey = "ai.activeProvider"
     static let claudeKeyAccount = "claude-api-key"
 
     private init() {
@@ -96,11 +120,14 @@ final class AIStore: ObservableObject {
             for (kind, value) in saved { if let kind = AIProviderKind(rawValue: kind) { settings[kind] = value } }
         }
         if let raw = defaults.string(forKey: accessKey), let access = ClaudeAccess(rawValue: raw) { claudeAccess = access }
-        if let raw = defaults.dictionary(forKey: assignmentsKey) as? [String: String] {
-            for (feature, kind) in raw {
-                if let feature = AIFeature(rawValue: feature), let kind = AIProviderKind(rawValue: kind) { assignments[feature] = kind }
-            }
+        if let raw = defaults.string(forKey: activeKey), let kind = AIProviderKind(rawValue: raw) {
+            activeProvider = kind
+        } else if let raw = (defaults.dictionary(forKey: "ai.featureProviders") as? [String: String])?["callAssistant"],
+                  let kind = AIProviderKind(rawValue: raw) {
+            // Before one provider answered everywhere, the Call Assistant had its own.
+            activeProvider = kind
         }
+        defaults.removeObject(forKey: "ai.featureProviders")
         // The first version kept a list of providers; it is gone. An Anthropic key in it carries over.
         if let data = defaults.data(forKey: "ai.providers"),
            let old = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] {
@@ -122,34 +149,82 @@ final class AIStore: ObservableObject {
 
     func settings(for kind: AIProviderKind) -> AIProviderSettings { settings[kind] ?? AIProviderSettings() }
 
-    var hasClaudeKey: Bool { AIKeychain.get(Self.claudeKeyAccount)?.isEmpty == false }
+    var hasClaudeKey: Bool { hasKey(.claude) }
+
+    func hasKey(_ kind: AIProviderKind) -> Bool {
+        guard let account = kind.keyAccount else { return false }
+        return AIKeychain.get(account)?.isEmpty == false
+    }
+
+    /// Whether the provider is reached with an API key rather than a subscription.
+    func usesKey(_ kind: AIProviderKind) -> Bool {
+        kind == .deepSeek || (kind == .claude && claudeAccess == .apiKey)
+    }
 
     /// Whether the provider can answer now, as far as is known.
     func isReady(_ kind: AIProviderKind) -> Bool {
-        if kind == .claude, claudeAccess == .apiKey { return hasClaudeKey }
+        if usesKey(kind) { return hasKey(kind) }
         return status[kind]?.signedIn == true
     }
 
-    var readyProviders: [AIProviderKind] { AIProviderKind.allCases.filter(isReady) }
+    /// The provider every feature uses.
+    func provider(for feature: AIFeature) -> AIProviderKind? { activeProvider }
 
-    /// The provider a feature uses: its own choice, else the first that is ready.
-    func provider(for feature: AIFeature) -> AIProviderKind? {
-        if let chosen = assignments[feature] { return chosen }
-        return readyProviders.first ?? (status.isEmpty ? .chatGPT : nil)
-    }
-
-    func assign(_ kind: AIProviderKind?, to feature: AIFeature) {
-        assignments[feature] = kind
+    func setActiveProvider(_ kind: AIProviderKind) {
+        activeProvider = kind
         persist()
     }
 
     func client(for kind: AIProviderKind) -> AIClient {
         let chosen = settings(for: kind)
         let effort = chosen.effort.isEmpty ? nil : chosen.effort
-        if kind == .claude, claudeAccess == .apiKey {
+        switch kind {
+        case .deepSeek:
+            return DeepSeekClient(apiKey: AIKeychain.get(kind.keyAccount ?? "") ?? "", model: chosen.model)
+        case .claude where claudeAccess == .apiKey:
             return AnthropicClient(apiKey: AIKeychain.get(Self.claudeKeyAccount) ?? "", model: chosen.model, effort: effort)
+        default:
+            return SubscriptionClient(program: kind.program ?? .codex, model: chosen.model, effort: effort)
         }
-        return SubscriptionClient(program: kind.program, model: chosen.model, effort: effort)
+    }
+
+    /// Efforts the chosen model offers; none for a provider without them.
+    func efforts(for kind: AIProviderKind) -> [String] {
+        if kind == .deepSeek { return [] }
+        let chosen = settings(for: kind)
+        return models[kind]?.first { $0.id == chosen.model }?.efforts
+            ?? (kind == .claude ? ["low", "medium", "high", "xhigh", "max"] : ["low", "medium", "high"])
+    }
+
+    /// Sends the provider a short real request and keeps how it went.
+    func check(_ kind: AIProviderKind) {
+        guard checks[kind] != .running else { return }
+        checks[kind] = .running
+        let client = client(for: kind)
+        Task {
+            var reply = ""
+            do {
+                let request = AIRequest(system: "Answer in one short sentence.",
+                                        messages: [AIChatMessage(role: .user, text: "Reply with the word OK and the name of the model you are.")])
+                try await withThrowingTaskGroup(of: Void.self) { group in
+                    group.addTask { @MainActor in
+                        for try await fragment in client.stream(request) { reply += fragment }
+                    }
+                    group.addTask {
+                        try await Task.sleep(for: .seconds(90))
+                        throw AIError(message: String(localized: "No answer in 90 seconds."))
+                    }
+                    try await group.next()
+                    group.cancelAll()
+                }
+                let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+                checks[kind] = text.isEmpty
+                    ? .failed(String(localized: "The model answered with no text."))
+                    : .passed(String(text.prefix(200)))
+            } catch {
+                checks[kind] = .failed(error.localizedDescription)
+            }
+        }
     }
 
     func displayName(_ kind: AIProviderKind) -> String {
@@ -181,9 +256,14 @@ final class AIStore: ObservableObject {
         persist()
     }
 
-    func setClaudeKey(_ key: String) {
-        AIKeychain.set(key, for: Self.claudeKeyAccount)
+    func setClaudeKey(_ key: String) { setKey(key, for: .claude) }
+
+    func setKey(_ key: String, for kind: AIProviderKind) {
+        guard let account = kind.keyAccount else { return }
+        AIKeychain.set(key, for: account)
+        checks[kind] = nil
         objectWillChange.send()
+        if kind == .deepSeek { Task { await refreshDeepSeekModels() } }
     }
 
     // MARK: Accounts
@@ -197,10 +277,22 @@ final class AIStore: ObservableObject {
             if let kind = AIProviderKind.allCases.first(where: { $0.program == item.program }) { status[kind] = item }
         }
         for kind in AIProviderKind.allCases where status[kind]?.installed == true {
-            let list = await AIServiceClient.shared.models(kind.program)
+            guard let program = kind.program else { continue }
+            let list = await AIServiceClient.shared.models(program)
             if !list.isEmpty { models[kind] = list }
         }
         if models[.claude] == nil { models[.claude] = AIServiceClient.claudeModelsFallback }
+        await refreshDeepSeekModels()
+    }
+
+    /// DeepSeek lists its models for a key; before that, the two it has long offered.
+    private func refreshDeepSeekModels() async {
+        if hasKey(.deepSeek), let list = try? await DeepSeekClient.models(apiKey: AIKeychain.get(AIProviderKind.deepSeek.keyAccount ?? "") ?? ""),
+           !list.isEmpty {
+            models[.deepSeek] = list
+        } else if models[.deepSeek] == nil {
+            models[.deepSeek] = DeepSeekClient.fallbackModels
+        }
     }
 
     func signIn(_ kind: AIProviderKind) {
@@ -208,7 +300,7 @@ final class AIStore: ObservableObject {
         working.insert(kind)
         messages[kind] = String(localized: "Finish signing in in your browser…")
         Task {
-            let error = await AIServiceClient.shared.signIn(kind.program)
+            let error = await AIServiceClient.shared.signIn(kind.program ?? .codex)
             working.remove(kind)
             messages[kind] = error
             await refresh()
@@ -219,7 +311,7 @@ final class AIStore: ObservableObject {
         guard !working.contains(kind) else { return }
         working.insert(kind)
         Task {
-            let error = await AIServiceClient.shared.signOut(kind.program)
+            let error = await AIServiceClient.shared.signOut(kind.program ?? .codex)
             working.remove(kind)
             messages[kind] = error
             await refresh()
@@ -231,8 +323,7 @@ final class AIStore: ObservableObject {
         let saved = Dictionary(uniqueKeysWithValues: settings.map { ($0.key.rawValue, $0.value) })
         if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: settingsKey) }
         defaults.set(claudeAccess.rawValue, forKey: accessKey)
-        defaults.set(Dictionary(uniqueKeysWithValues: assignments.map { ($0.key.rawValue, $0.value.rawValue) }),
-                     forKey: assignmentsKey)
+        defaults.set(activeProvider.rawValue, forKey: activeKey)
     }
 }
 

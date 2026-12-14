@@ -217,8 +217,11 @@ public struct MediaServiceSnapshot: Codable, Sendable, Equatable {
 /// `nimb://media-download?url=<page>&kind=audio|video`.
 public enum MediaDownloadLink {
     public static let host = "media-download"
+    public static let cancelHost = "media-cancel"
 
-    public static func url(for pageURL: String, kind: MediaKind) -> URL? {
+    /// `format` is an audio format (m4a, mp3) or a video quality (best, p2160, p1080, p720);
+    /// nil keeps the one in Settings › Media.
+    public static func url(for pageURL: String, kind: MediaKind, format: String? = nil) -> URL? {
         var components = URLComponents()
         components.scheme = "nimb"
         components.host = host
@@ -226,16 +229,32 @@ public enum MediaDownloadLink {
             URLQueryItem(name: "url", value: pageURL),
             URLQueryItem(name: "kind", value: kind.rawValue),
         ]
+        if let format, !format.isEmpty { components.queryItems?.append(URLQueryItem(name: "format", value: format)) }
         return components.url
     }
 
-    public static func parse(_ url: URL) -> (pageURL: String, kind: MediaKind)? {
+    public static func parse(_ url: URL) -> (pageURL: String, kind: MediaKind, format: String?)? {
         guard url.scheme?.lowercased() == "nimb", url.host == host,
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
               let page = items.first(where: { $0.name == "url" })?.value,
               isDownloadablePage(page) else { return nil }
         let kind = items.first(where: { $0.name == "kind" })?.value.flatMap(MediaKind.init(rawValue:)) ?? .audio
-        return (page, kind)
+        return (page, kind, items.first(where: { $0.name == "format" })?.value)
+    }
+
+    /// A link that stops a download, by its job id.
+    public static func cancelURL(jobID: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "nimb"
+        components.host = cancelHost
+        components.queryItems = [URLQueryItem(name: "id", value: jobID)]
+        return components.url
+    }
+
+    public static func parseCancel(_ url: URL) -> String? {
+        guard url.scheme?.lowercased() == "nimb", url.host == cancelHost else { return nil }
+        let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value
+        return id?.isEmpty == false ? id : nil
     }
 
     public static func isDownloadablePage(_ string: String) -> Bool {

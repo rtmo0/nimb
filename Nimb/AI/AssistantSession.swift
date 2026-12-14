@@ -32,6 +32,11 @@ struct ChatAttachment: Identifiable, Equatable {
         if case .image = content { true } else { false }
     }
 
+    /// A file from a past chat: only its name was kept.
+    static func placeholder(name: String) -> ChatAttachment {
+        ChatAttachment(name: name, symbol: "doc", content: .text(""))
+    }
+
     /// Small local files only: a chat is not the place for a whole archive.
     static let maxFileSize = 20 * 1024 * 1024
     static let maxTextLength = 400_000
@@ -116,10 +121,18 @@ final class AssistantSession: ObservableObject {
     private var transcriptTask: Task<Void, Never>?
     private let store = AIStore.shared
 
-    /// The chat talks to ChatGPT only.
-    let provider = AIProviderKind.chatGPT
+    /// Past chats, newest first.
+    let history = HistoryStore<ChatRecord>(name: "chats")
+    /// This conversation's place in the history.
+    private var conversationID = UUID()
 
-    var isReady: Bool { store.isReady(provider) || store.status.isEmpty }
+    /// The provider chosen in Settings › AI.
+    var provider: AIProviderKind { store.activeProvider }
+
+    var isReady: Bool {
+        if store.usesKey(provider) { return store.hasKey(provider) }
+        return store.isReady(provider) || store.status.isEmpty
+    }
 
     // MARK: Safari pages
 
@@ -192,7 +205,7 @@ final class AssistantSession: ObservableObject {
         }
         guard !question.isEmpty else { return }
         guard isReady else {
-            error = String(localized: "Sign in to ChatGPT in Settings › AI first.")
+            error = String(localized: "Connect \(provider.title) in Settings › AI first.")
             return
         }
         error = nil
@@ -238,6 +251,7 @@ final class AssistantSession: ObservableObject {
                 }
             }
             self.isResponding = false
+            self.saveToHistory()
         }
     }
 
@@ -248,8 +262,38 @@ final class AssistantSession: ObservableObject {
         isResponding = false
     }
 
+    // MARK: History
+
+    private func saveToHistory() {
+        guard messages.contains(where: { $0.role == .assistant && !$0.text.isEmpty }) else { return }
+        let names = sentAttachments.mapValues { $0.map(\.name) }
+        history.save(ChatRecord(id: conversationID, date: Date(), provider: provider.rawValue,
+                                messages: messages, attachmentNames: names))
+    }
+
+    /// Opens a past chat to read or go on with. Its files are not kept, only their names.
+    func open(_ record: ChatRecord) {
+        clearChat()
+        conversationID = record.id
+        messages = record.messages
+        for (id, names) in record.attachmentNames {
+            sentAttachments[id] = names.map { ChatAttachment.placeholder(name: $0) }
+        }
+    }
+
+    func deleteFromHistory(_ id: UUID) {
+        history.delete(id)
+        if id == conversationID { clearChat() }
+    }
+
+    func clearHistory() {
+        history.deleteAll()
+        clearChat()
+    }
+
     func clearChat() {
         stop()
+        conversationID = UUID()
         messages = []
         sentAttachments = [:]
         attachments = []

@@ -53,10 +53,16 @@ final class MediaDownloadManager: ObservableObject {
 
     // MARK: Actions
 
-    func enqueue(url: String, kind: MediaKind) {
+    /// `format`, from Safari's popup, overrides the audio format or video quality in Settings.
+    func enqueue(url: String, kind: MediaKind, format: String? = nil) {
         let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        var request = MediaSettings.request(for: trimmed, kind: kind)
+        if let format {
+            if kind == .audio, let audio = MediaAudioFormat(rawValue: format) { request.audioFormat = audio }
+            if kind == .video, let quality = MediaVideoQuality(rawValue: format) { request.videoQuality = quality }
+        }
         guard MediaDownloadLink.isDownloadablePage(trimmed),
-              let data = try? JSONEncoder().encode(MediaSettings.request(for: trimmed, kind: kind)) else {
+              let data = try? JSONEncoder().encode(request) else {
             serviceError = String(localized: "This is not a web page link.")
             return
         }
@@ -77,7 +83,8 @@ final class MediaDownloadManager: ObservableObject {
         }
     }
 
-    func cancel(_ job: MediaJob) { proxy()?.cancel(job.id); refreshSoon() }
+    func cancel(_ job: MediaJob) { cancel(id: job.id) }
+    func cancel(id: String) { proxy()?.cancel(id); refreshSoon() }
     func retry(_ job: MediaJob) { proxy()?.retry(job.id); refreshSoon(); startPolling() }
     func remove(_ job: MediaJob) { proxy()?.remove(job.id); refreshSoon() }
     func clearFinished() { proxy()?.clearFinished(); refreshSoon() }

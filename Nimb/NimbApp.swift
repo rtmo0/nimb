@@ -212,7 +212,11 @@ struct nimbApp: App {
         }
         // A download from Safari's popup: queued quietly, never a window.
         if let media = MediaDownloadLink.parse(url) {
-            MediaDownloadManager.shared.enqueue(url: media.pageURL, kind: media.kind)
+            MediaDownloadManager.shared.enqueue(url: media.pageURL, kind: media.kind, format: media.format)
+            return
+        }
+        if let jobID = MediaDownloadLink.parseCancel(url) {
+            MediaDownloadManager.shared.cancel(id: jobID)
             return
         }
         if AssistantHandoff.isAssistantLink(url) {

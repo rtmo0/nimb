@@ -68,13 +68,18 @@ struct CallAssistantView: View {
     @ObservedObject var session: CallAssistantSession
     @ObservedObject private var ai = AIStore.shared
     @Environment(\.openSettings) private var openSettings
+    @State private var showsHistory = false
+    @State private var openedRecord: CallRecord?
+    @State private var confirmsClearHistory = false
 
     var body: some View {
         VStack(spacing: 0) {
             header
                 .layoutPriority(2)
             Group {
-                if session.state == .idle && !session.hasTranscript {
+                if showsHistory {
+                    CallHistoryView(history: session.history, opened: $openedRecord, confirmsClear: $confirmsClearHistory)
+                } else if session.state == .idle && !session.hasTranscript {
                     setup
                 } else {
                     live
@@ -93,9 +98,11 @@ struct CallAssistantView: View {
                 }
                 .padding(10)
             }
-            Divider()
-            controls
-                .layoutPriority(1)
+            if !showsHistory {
+                Divider()
+                controls
+                    .layoutPriority(1)
+            }
         }
         .frame(minWidth: 360, minHeight: 220)
         .ignoresSafeArea(.container, edges: .top)
@@ -140,6 +147,19 @@ struct CallAssistantView: View {
             Spacer(minLength: 8)
             if case .preparing = session.state { ProgressView().controlSize(.small) }
             if session.state == .stopping { ProgressView().controlSize(.small) }
+            Button {
+                withAnimation(.snappy) {
+                    if openedRecord != nil { openedRecord = nil } else { showsHistory.toggle() }
+                }
+            } label: {
+                Image(systemName: openedRecord != nil ? "chevron.backward" : (showsHistory ? "clock.fill" : "clock.arrow.circlepath"))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .help(openedRecord != nil ? "Back" : "Call History")
         }
         .padding(.leading, 78)
         .padding(.trailing, 12)
@@ -192,21 +212,17 @@ struct CallAssistantView: View {
 
             Section {
                 Toggle("Live hints", isOn: $session.hintsEnabled)
-                Picker("Model", selection: Binding(
-                    get: { ai.assignments[.callAssistant] },
-                    set: { ai.assign($0, to: .callAssistant) }
-                )) {
-                    Text(automaticTitle).tag(AIProviderKind?.none)
+                Picker("Provider", selection: Binding(get: { ai.activeProvider }, set: { ai.setActiveProvider($0) })) {
                     ForEach(AIProviderKind.allCases) { kind in
-                        Text(ai.isReady(kind) ? ai.displayName(kind) : kind.title).tag(AIProviderKind?.some(kind))
+                        Text(ai.isReady(kind) ? ai.displayName(kind) : kind.title).tag(kind)
                     }
                 }
-                if !(ai.provider(for: .callAssistant).map(ai.isReady) ?? false) {
+                if !ai.isReady(ai.activeProvider) {
                     HStack {
-                        Label("Not signed in", systemImage: "exclamationmark.circle.fill")
+                        Label("Not connected", systemImage: "exclamationmark.circle.fill")
                             .foregroundStyle(.orange)
                         Spacer()
-                        Button("Sign In…") {
+                        Button("Settings…") {
                             SettingsRouter.shared.pane = .ai
                             openSettings()
                             NSApp.activate()
@@ -246,13 +262,6 @@ struct CallAssistantView: View {
         let names = (session.languages.isEmpty ? LiveTranscriber.callLanguageCodes : session.languages.compactMap { $0.language.languageCode?.identifier })
             .map(Self.languageTitle)
         return String(localized: "Detected automatically") + " · " + names.joined(separator: ", ")
-    }
-
-    private var automaticTitle: String {
-        guard let provider = ai.provider(for: .callAssistant), ai.isReady(provider) else {
-            return String(localized: "Automatic")
-        }
-        return String(localized: "Automatic (\(provider.title))")
     }
 
     /// "English", "Русский": the language alone, without the region.
@@ -436,5 +445,135 @@ private struct RecordingDot: View {
             .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: dim)
             .onAppear { dim = true }
             .accessibilityLabel(Text("Transcribing"))
+    }
+}
+
+/// Past calls: a list, and one call's summary and transcript.
+private struct CallHistoryView: View {
+    @ObservedObject var history: HistoryStore<CallRecord>
+    @Binding var opened: CallRecord?
+    @Binding var confirmsClear: Bool
+
+    var body: some View {
+        Group {
+            if let record = opened {
+                detail(record)
+            } else if history.records.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 26))
+                        .foregroundStyle(.secondary)
+                    Text("No calls yet").font(.title3.weight(.semibold))
+                    Text("Transcripts and summaries of your calls are kept here, on this Mac only.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(32)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                list
+            }
+        }
+        .confirmationDialog("Delete all calls?", isPresented: $confirmsClear) {
+            Button("Delete All", role: .destructive) {
+                history.deleteAll()
+                opened = nil
+            }
+        } message: {
+            Text("This cannot be undone.")
+        }
+    }
+
+    private var list: some View {
+        VStack(spacing: 0) {
+            List {
+                ForEach(history.records) { record in
+                    Button { withAnimation(.snappy) { opened = record } } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(record.title).lineLimit(1)
+                            Text("\(record.startedAt.formatted(date: .abbreviated, time: .shortened)) · \(record.duration)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 3)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("Delete", role: .destructive) { history.delete(record.id) }
+                    }
+                    .swipeActions {
+                        Button("Delete", role: .destructive) { history.delete(record.id) }
+                    }
+                }
+            }
+            .listStyle(.inset)
+            .scrollContentBackground(.hidden)
+            Divider().opacity(0.5)
+            HStack {
+                Text("\(history.records.count) calls")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Clear History…", role: .destructive) { confirmsClear = true }
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func detail(_ record: CallRecord) -> some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(record.title).font(.headline)
+                        Text("\(record.startedAt.formatted(date: .long, time: .shortened)) · \(record.duration)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if !record.summary.isEmpty {
+                        Text("Summary").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        Text((try? AttributedString(markdown: record.summary, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(record.summary))
+                            .textSelection(.enabled)
+                    }
+                    Text("Transcript").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    ForEach(Array(record.lines.enumerated()), id: \.offset) { _, line in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(line.isMe ? "Me" : "Them")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(line.isMe ? Color.accentColor : Color.secondary)
+                            Text(line.text).textSelection(.enabled)
+                            if let translation = line.translation, !translation.isEmpty {
+                                Text(translation)
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Divider().opacity(0.5)
+            HStack {
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(record.markdown, forType: .string)
+                }
+                Spacer()
+                Button("Delete", role: .destructive) {
+                    history.delete(record.id)
+                    withAnimation(.snappy) { opened = nil }
+                }
+            }
+            .controlSize(.small)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+        }
     }
 }

@@ -4,8 +4,8 @@
 //
 //  A call, live: the audio of both sides turned into text on this Mac,
 //  hints from the chosen model as the other side speaks, and a summary
-//  when the call is over. Nothing is recorded to disk; the transcript stays
-//  in memory until the user copies or saves it.
+//  when the call is over. No audio is ever saved; the transcript, hints and
+//  summary go into the call history on this Mac, where they can be deleted.
 //
 
 import AppKit
@@ -50,6 +50,11 @@ final class CallAssistantSession: ObservableObject {
     @Published private(set) var startedAt: Date?
     @Published private(set) var endedAt: Date?
     @Published var error: String?
+
+    /// Past calls, newest first.
+    let history = HistoryStore<CallRecord>(name: "calls")
+    /// This call's place in the history.
+    private var recordID = UUID()
 
     @Published var sources: [CallAudioSource] = [.safari, .system]
     @Published var languages: [Locale] = []
@@ -214,6 +219,17 @@ final class CallAssistantSession: ObservableObject {
         hintDebounce?.cancel()
         endedAt = Date()
         state = .idle
+        saveToHistory()
+    }
+
+    /// Keeps the call in the history; again after its summary is written.
+    private func saveToHistory() {
+        guard hasTranscript, let startedAt else { return }
+        let lines = segments.map {
+            CallRecord.Line(isMe: $0.speaker == .me, text: $0.text, time: $0.time, translation: $0.translation)
+        }
+        history.save(CallRecord(id: recordID, startedAt: startedAt, endedAt: endedAt ?? Date(), context: context,
+                                lines: lines, hints: hints.map(\.text), summary: summary))
     }
 
     // MARK: Transcript
@@ -383,7 +399,7 @@ final class CallAssistantSession: ObservableObject {
     func summarize() {
         guard summaryTask == nil, hasTranscript else { return }
         guard let provider = AIStore.shared.provider(for: .callAssistant) else {
-            error = String(localized: "Sign in to ChatGPT or Claude in Settings › AI to get a summary.")
+            error = String(localized: "Connect a provider in Settings › AI to get a summary.")
             return
         }
         let system = """
@@ -407,11 +423,13 @@ final class CallAssistantSession: ObservableObject {
             }
             self?.isSummarizing = false
             self?.summaryTask = nil
+            self?.saveToHistory()
         }
     }
 
     func clear() {
         guard state == .idle else { return }
+        recordID = UUID()
         segments = []
         hints = []
         summary = ""
