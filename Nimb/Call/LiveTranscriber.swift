@@ -109,6 +109,24 @@ final class LiveTranscriber: @unchecked Sendable {
     /// False once finishing: no more audio goes in, the last results still come out.
     private var accepting = true
 
+    // Russian dictation settles its words only after a long pause, so a
+    // talker's words would stay a draft for a minute: they are settled at
+    // each short pause in the audio, or after a while of speech without one.
+    /// Seconds of quiet audio until now.
+    private var quiet = 0.0
+    /// Seconds of audio given to the recognizers: their clock.
+    private var heard = 0.0
+    private var lastSettled = Date()
+    /// The first lane has draft words it has not settled.
+    private var hasDraft = false
+    private var settling = false
+    /// Quieter than this (RMS) is a pause; speech in a call is far louder.
+    private static let quietLevel: Float = 0.008
+    private static let pauseLength = 0.3
+    /// After this long a draft is settled at any breath, however short.
+    private static let longestDraft: TimeInterval = 8
+    private static let breathLength = 0.12
+
     /// Below this, a sentence in the first language is probably another language.
     private static let doubtful = 0.6
     /// How long a sentence may wait for the other language's words.
@@ -254,6 +272,10 @@ final class LiveTranscriber: @unchecked Sendable {
             guard index < lanes.count else { return }
             let lane = lanes[index]
             let words = Self.words(in: result.text)
+            if index == 0 {
+                hasDraft = !result.isFinal && !words.isEmpty
+                if result.isFinal { lastSettled = Date() }
+            }
             if result.isFinal {
                 lane.committed.removeAll { $0.end <= shownUpTo - 30 }
                 lane.committed += words
@@ -398,6 +420,7 @@ final class LiveTranscriber: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard accepting else { return }
+        settleAtPause(after: buffer)
         for lane in lanes {
             if buffer.format == lane.format {
                 lane.input.yield(AnalyzerInput(buffer: buffer))
@@ -425,6 +448,42 @@ final class LiveTranscriber: @unchecked Sendable {
                 lane.input.yield(AnalyzerInput(buffer: output))
             }
         }
+    }
+
+    /// Has the recognizers settle their drafts at a pause in the speech.
+    /// Called with the lock held.
+    private func settleAtPause(after buffer: AVAudioPCMBuffer) {
+        let seconds = Double(buffer.frameLength) / buffer.format.sampleRate
+        heard += seconds
+        if Self.level(of: buffer) < Self.quietLevel { quiet += seconds } else { quiet = 0 }
+        let long = Date().timeIntervalSince(lastSettled) > Self.longestDraft
+        // Never in the middle of a sound: that would cut a word in two.
+        guard hasDraft, !settling, quiet >= (long ? Self.breathLength : Self.pauseLength) else { return }
+        settling = true
+        lastSettled = Date()
+        let analyzers = lanes.map(\.analyzer)
+        // Through the middle of the pause, not up to now: audio after it may
+        // already hold the start of the next word.
+        let through = CMTime(seconds: heard - quiet / 2, preferredTimescale: 48_000)
+        Task { [weak self] in
+            for analyzer in analyzers { try? await analyzer.finalize(through: through) }
+            self?.lock.withLock { self?.settling = false }
+        }
+    }
+
+    /// The buffer's loudness: the RMS of its first channel.
+    private static func level(of buffer: AVAudioPCMBuffer) -> Float {
+        let count = Int(buffer.frameLength)
+        guard count > 0 else { return 0 }
+        var sum: Float = 0
+        if let data = buffer.floatChannelData?[0] {
+            for i in 0..<count { sum += data[i] * data[i] }
+        } else if let data = buffer.int16ChannelData?[0] {
+            for i in 0..<count { let v = Float(data[i]) / 32768; sum += v * v }
+        } else {
+            return 1
+        }
+        return (sum / Float(count)).squareRoot()
     }
 
     /// Lets the last words through, then stops.

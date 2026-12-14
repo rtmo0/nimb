@@ -76,9 +76,10 @@ final class CallAssistantSession: ObservableObject {
     /// A hint on every pause of the other side's. Off by default: hints come
     /// when the user selects words in the transcript and asks.
     @AppStorage("call.autoHints") var hintsEnabled = false
-    /// The language the call is in: "en", "ru", or "auto" to listen for both.
-    /// One language is heard much better than two guessed between.
-    @AppStorage("call.spoken") var spokenLanguage = CallAssistantSession.defaultSpokenLanguage
+    /// The language the call is in, "ru" or "en". One recognizer only: two
+    /// at once, guessed between, showed English nonsense for Russian speech
+    /// and held lines back for half a minute.
+    @AppStorage("call.language.spoken") var spokenLanguage = CallAssistantSession.defaultSpokenLanguage
     /// What the call is about, for better hints: "a job interview for an iOS role".
     @AppStorage("call.context") var context = ""
     @AppStorage("call.translate") var translateEnabled = false
@@ -101,15 +102,15 @@ final class CallAssistantSession: ObservableObject {
     private var hintedUpTo = 0
     private var stopRequested = false
 
+    /// Russian for whoever has Russian among their languages, else English.
     static var defaultSpokenLanguage: String {
-        Locale.preferredLanguages
-            .compactMap { Locale(identifier: $0).language.languageCode?.identifier }
-            .first { LiveTranscriber.callLanguageCodes.contains($0) } ?? "en"
+        let codes = Locale.preferredLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
+        return codes.contains("ru") ? "ru" : "en"
     }
 
-    /// The languages to listen for.
+    /// The language to listen for.
     var spokenCodes: [String] {
-        LiveTranscriber.callLanguageCodes.contains(spokenLanguage) ? [spokenLanguage] : LiveTranscriber.callLanguageCodes
+        [LiveTranscriber.callLanguageCodes.contains(spokenLanguage) ? spokenLanguage : Self.defaultSpokenLanguage]
     }
 
     /// Names and terms from the topic, for the recognizer to favour.

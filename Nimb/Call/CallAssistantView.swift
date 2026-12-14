@@ -208,8 +208,6 @@ struct CallAssistantView: View {
                     ForEach(LiveTranscriber.callLanguageCodes, id: \.self) { code in
                         Text(Self.languageTitle(code)).tag(code)
                     }
-                    Divider()
-                    Text(spokenTitle).tag("auto")
                 }
                 Toggle("Translate them", isOn: $session.translateEnabled)
                 if session.translateEnabled {
@@ -270,12 +268,6 @@ struct CallAssistantView: View {
             }
         }
         }
-    }
-
-    /// Both languages at once, told apart sentence by sentence: less accurate than one.
-    private var spokenTitle: String {
-        let names = LiveTranscriber.callLanguageCodes.map(Self.languageTitle)
-        return String(localized: "Both, detected") + " · " + names.joined(separator: ", ")
     }
 
     /// "English", "Русский": the language alone, without the region.
