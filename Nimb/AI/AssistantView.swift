@@ -2,8 +2,8 @@
 //  AssistantView.swift
 //  Nimb
 //
-//  The mini chat: a floating panel with ChatGPT, where a message is typed or
-//  dictated and files or Safari pages are attached.
+//  The mini chat: a floating panel with the provider chosen in Settings › AI,
+//  where a message is typed or dictated and files are attached.
 //
 
 import AppKit

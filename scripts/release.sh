@@ -14,7 +14,7 @@
 #
 # Needs: Xcode, rustup, gh (logged in), the "Apple Development" certificate for
 # team 9RPGMR27AY, and the Sparkle EdDSA key "safari-plus" in the login keychain
-# (created once with build/sparkle/bin/generate_keys --account nimb).
+# (created once with build/sparkle/bin/generate_keys --account safari-plus).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
