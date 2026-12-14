@@ -100,11 +100,11 @@ struct MenuBarContent: View {
 
     private var searchSection: some View {
         HStack(spacing: 8) {
-            Toggle("Search with", isOn: Binding(
-                get: { search.redirectEnabled },
-                set: { search.redirectEnabled = $0; SearchPreferences.save(search) }
-            ))
-            .controlSize(.small)
+            Image(systemName: "magnifyingglass")
+                .frame(width: 20)
+            Text("Search with")
+                .fixedSize()
+            Spacer(minLength: 4)
             Picker("Engine", selection: Binding(
                 get: { search.engineID },
                 set: { search.engineID = $0; SearchPreferences.save(search) }
@@ -118,14 +118,26 @@ struct MenuBarContent: View {
             }
             .labelsHidden()
             .controlSize(.small)
+            .fixedSize()
             .disabled(!search.redirectEnabled)
+            Toggle("Search with", isOn: Binding(
+                get: { search.redirectEnabled },
+                set: { search.redirectEnabled = $0; SearchPreferences.save(search) }
+            ))
+            .toggleStyle(.switch)
+            .labelsHidden()
+            .controlSize(.mini)
         }
+        .padding(.horizontal, 6)
     }
 
     private func row(_ title: LocalizedStringKey, systemImage: String, detail: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
-                Label(title, systemImage: systemImage)
+            HStack(spacing: 8) {
+                // A fixed width keeps every title on one line, whatever the symbol's width.
+                Image(systemName: systemImage)
+                    .frame(width: 20)
+                Text(title)
                 Spacer()
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }

@@ -26,11 +26,13 @@ struct DownloadsView: View {
                     }
                 }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
             }
             Divider()
             footer
         }
         .frame(minWidth: 480, idealWidth: 560, minHeight: 320, idealHeight: 440)
+        .liquidGlassWindow()
         .onAppear { manager.viewAppeared() }
         .onDisappear { manager.viewDisappeared() }
     }

@@ -426,6 +426,7 @@ struct SettingsView: View {
             }
         }
         .background(SettingsToolbarLabels(pane: router.pane))
+        .liquidGlassWindow()
         .onAppear {
             showAllListsSwitch = (appMode == .advanced)
             syncCosmeticFilteringState()

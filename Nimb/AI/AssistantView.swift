@@ -484,34 +484,3 @@ private struct MessageBubble: View {
         return (try? AttributedString(markdown: message.text, options: options)) ?? AttributedString(message.text)
     }
 }
-
-/// The panel's background: Liquid Glass, which follows the Liquid Glass look
-/// chosen in System Settings › Appearance (clear or tinted).
-final class LiquidGlassController: NSViewController {
-    private let content: NSViewController
-
-    init(content: NSViewController) {
-        self.content = content
-        super.init(nibName: nil, bundle: nil)
-        addChild(content)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func loadView() {
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = 16
-        content.view.translatesAutoresizingMaskIntoConstraints = true
-        content.view.autoresizingMask = [.width, .height]
-        glass.contentView = content.view
-        view = glass
-    }
-
-    override func viewWillAppear() {
-        super.viewWillAppear()
-        guard let window = view.window else { return }
-        window.isOpaque = false
-        window.backgroundColor = .clear
-    }
-}
