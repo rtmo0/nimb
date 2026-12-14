@@ -57,7 +57,8 @@ final class LiveTranscriber: @unchecked Sendable {
                                          reportingOptions: live ? [.volatileResults] : [],
                                          attributeOptions: [.transcriptionConfidence, .audioTimeRange])
             case .dictation(let locale):
-                return DictationTranscriber(locale: locale, contentHints: [], transcriptionOptions: [],
+                // With punctuation: unpunctuated speech is hard to read and to select from.
+                return DictationTranscriber(locale: locale, contentHints: [], transcriptionOptions: [.punctuation],
                                             reportingOptions: live ? [.volatileResults] : [],
                                             attributeOptions: [.transcriptionConfidence, .audioTimeRange])
             }
@@ -126,10 +127,10 @@ final class LiveTranscriber: @unchecked Sendable {
     /// The call languages Nimb listens for at once: English and Russian.
     static let callLanguageCodes = ["en", "ru"]
 
-    /// The best recognizer this Mac has for each call language.
-    static func recognizers() async -> [Recognizer] {
+    /// The best recognizer this Mac has for each call language, or for the given ones.
+    static func recognizers(_ codes: [String] = callLanguageCodes) async -> [Recognizer] {
         var found: [Recognizer] = []
-        for code in callLanguageCodes {
+        for code in codes {
             let preferred = Locale(identifier: code == "en" ? "en-US" : "ru-RU")
             if SpeechTranscriber.isAvailable, let locale = await SpeechTranscriber.supportedLocale(equivalentTo: preferred) {
                 found.append(.speech(locale))
@@ -145,9 +146,9 @@ final class LiveTranscriber: @unchecked Sendable {
     }
 
     /// The languages' speech models, downloaded once when they are not on this Mac yet.
-    static func prepare() async throws -> [Recognizer] {
+    static func prepare(_ codes: [String] = callLanguageCodes) async throws -> [Recognizer] {
         try await requestSpeechPermission()
-        let found = await recognizers()
+        let found = await recognizers(codes)
         guard !found.isEmpty else {
             throw CallCaptureError(message: String(localized: "This language is not supported for transcription."))
         }
@@ -179,7 +180,9 @@ final class LiveTranscriber: @unchecked Sendable {
 
     /// Listens in every given language at once and shows, sentence by
     /// sentence, the language its recognizer was surer of.
-    func start(recognizers: [Recognizer], preferred: String?) async throws {
+    /// `words` are names and terms the call is likely to use, from its topic:
+    /// the recognizer favours them.
+    func start(recognizers: [Recognizer], preferred: String?, words: [String] = []) async throws {
         var made: [Lane] = []
         var streams: [AsyncThrowingStream<Heard, Error>] = []
         for recognizer in recognizers {
@@ -193,6 +196,11 @@ final class LiveTranscriber: @unchecked Sendable {
             let (stream, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self, bufferingPolicy: .unbounded)
             let lane = Lane(language: locale.language.languageCode?.identifier ?? locale.identifier,
                             analyzer: analyzer, format: format, input: continuation)
+            if !words.isEmpty {
+                let context = AnalysisContext()
+                context.contextualStrings[.general] = words
+                try? await analyzer.setContext(context)
+            }
             try await analyzer.prepareToAnalyze(in: format)
             try await analyzer.start(inputSequence: stream)
             made.append(lane)

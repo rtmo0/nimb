@@ -27,8 +27,10 @@ struct CallSegment: Identifiable, Equatable {
 
 struct CallHint: Identifiable, Equatable {
     let id = UUID()
-    let text: String
+    var text: String
     let time: Date
+    /// The words of the transcript the user selected and asked about.
+    var quote: String? = nil
 }
 
 @MainActor
@@ -71,7 +73,12 @@ final class CallAssistantSession: ObservableObject {
     @AppStorage("call.source") var sourceID = CallAudioSource.safari.id
     @AppStorage("call.microphone") var includeMicrophone = true
     @AppStorage("call.language") var languageID = Locale.current.identifier(.bcp47)
-    @AppStorage("call.hints") var hintsEnabled = true
+    /// A hint on every pause of the other side's. Off by default: hints come
+    /// when the user selects words in the transcript and asks.
+    @AppStorage("call.autoHints") var hintsEnabled = false
+    /// The language the call is in: "en", "ru", or "auto" to listen for both.
+    /// One language is heard much better than two guessed between.
+    @AppStorage("call.spoken") var spokenLanguage = CallAssistantSession.defaultSpokenLanguage
     /// What the call is about, for better hints: "a job interview for an iOS role".
     @AppStorage("call.context") var context = ""
     @AppStorage("call.translate") var translateEnabled = false
@@ -93,6 +100,26 @@ final class CallAssistantSession: ObservableObject {
     /// Segments already shown to the model for hints.
     private var hintedUpTo = 0
     private var stopRequested = false
+
+    static var defaultSpokenLanguage: String {
+        Locale.preferredLanguages
+            .compactMap { Locale(identifier: $0).language.languageCode?.identifier }
+            .first { LiveTranscriber.callLanguageCodes.contains($0) } ?? "en"
+    }
+
+    /// The languages to listen for.
+    var spokenCodes: [String] {
+        LiveTranscriber.callLanguageCodes.contains(spokenLanguage) ? [spokenLanguage] : LiveTranscriber.callLanguageCodes
+    }
+
+    /// Names and terms from the topic, for the recognizer to favour.
+    private var topicWords: [String] {
+        let words = context.split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "+" && $0 != "#" }
+            .map(String.init)
+            .filter { $0.count >= 2 }
+        var seen = Set<String>()
+        return words.filter { seen.insert($0.lowercased()).inserted }.prefix(100).map { $0 }
+    }
 
     var isRunning: Bool { state == .running }
     var hasTranscript: Bool { !segments.isEmpty }
@@ -160,9 +187,10 @@ final class CallAssistantSession: ObservableObject {
                 if includeMicrophone, !(await AVAudioApplication.requestRecordPermission()) {
                     throw CallCaptureError(message: String(localized: "Nimb may not use the microphone. Allow it in System Settings › Privacy & Security › Microphone."))
                 }
-                let recognizers = try await LiveTranscriber.prepare()
+                let recognizers = try await LiveTranscriber.prepare(spokenCodes)
                 let locales = recognizers.map(\.locale)
-                let preferred = Locale(identifier: languageID).language.languageCode?.identifier
+                let preferred = spokenCodes.count == 1 ? spokenCodes[0] : Locale(identifier: languageID).language.languageCode?.identifier
+                let words = topicWords
                 translator = nil
                 // Whatever language is heard, it is translated into the chosen one.
                 if translateEnabled,
@@ -177,7 +205,7 @@ final class CallAssistantSession: ObservableObject {
                         Task { @MainActor in self?.received(update) }
                     }
                     transcribers[side] = transcriber
-                    try await transcriber.start(recognizers: recognizers, preferred: preferred)
+                    try await transcriber.start(recognizers: recognizers, preferred: preferred, words: words)
                     made[side] = transcriber
                 }
                 let byside = made
@@ -235,6 +263,14 @@ final class CallAssistantSession: ObservableObject {
         saveToHistory()
     }
 
+    /// Each hint as text, after the words it was asked about.
+    private var hintTexts: [String] {
+        hints.filter { !$0.text.isEmpty }.map { hint in
+            guard let quote = hint.quote else { return hint.text }
+            return "> " + quote.replacingOccurrences(of: "\n", with: "\n> ") + "\n\n" + hint.text
+        }
+    }
+
     /// Keeps the call in the history; again after its summary is written.
     private func saveToHistory() {
         guard hasTranscript, let startedAt else { return }
@@ -242,7 +278,7 @@ final class CallAssistantSession: ObservableObject {
             CallRecord.Line(isMe: $0.speaker == .me, text: $0.text, time: $0.time, translation: $0.translation)
         }
         history.save(CallRecord(id: recordID, startedAt: startedAt, endedAt: endedAt ?? Date(), context: context,
-                                lines: lines, hints: hints.map(\.text), summary: summary))
+                                lines: lines, hints: hintTexts, summary: summary))
     }
 
     // MARK: Transcript
@@ -358,50 +394,103 @@ final class CallAssistantSession: ObservableObject {
         }
     }
 
+    /// A hint on what the other side said last.
     func askForHint() {
         guard hintTask == nil, segments.count > hintedUpTo else { return }
+        requestHint(about: nil)
+    }
+
+    /// A hint on the words the user selected in the transcript. Asked for,
+    /// so it replaces a hint the model was writing on its own.
+    func hint(about selection: String) {
+        let quote = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !quote.isEmpty else { return askForHint() }
+        hintDebounce?.cancel()
+        if let task = hintTask {
+            task.cancel()
+            hintTask = nil
+            if let last = hints.last, last.text.isEmpty { hints.removeLast() }
+        }
+        requestHint(about: quote)
+    }
+
+    private func requestHint(about quote: String?) {
         guard let provider = AIStore.shared.provider(for: .callAssistant) else {
             error = String(localized: "Sign in to ChatGPT or Claude in Settings › AI to get hints.")
             return
         }
         hintedUpTo = segments.count
-        let transcript = segments.suffix(40).map { "\($0.speaker == .me ? "ME" : "THEM"): \($0.text)" }.joined(separator: "\n")
-        let earlierHints = hints.suffix(5).map(\.text).joined(separator: "\n---\n")
+        let transcript = segments.suffix(80).map { "\($0.speaker == .me ? "ME" : "THEM"): \($0.text)" }.joined(separator: "\n")
+        let earlierHints = hints.suffix(4).map(\.text).filter { !$0.isEmpty }.joined(separator: "\n---\n")
         var system = """
-        You help the user live during a call. You get the latest part of the transcript: THEM is the other side, \
-        ME is the user. Speech recognition makes mistakes; read through them.
-        Look at what THEM said last. If a suggestion would help the user right now, give it: what to answer or \
-        ask, a fact or number they may need, or a point they should not miss. At most three short bullet points, \
-        in the language of the call, no preamble. If nothing useful can be said, reply with exactly: -
-        Do not repeat earlier hints.
+        You are the user's silent assistant during a live call. ME is the user, THEM is the other side. \
+        The transcript comes from on-device speech recognition: words are often misheard or split wrongly. \
+        Work out what was really said from the sound of the words and the context, and never comment on the \
+        transcript's quality.
+
+        """
+        if quote != nil {
+            system += """
+            The user selected part of the transcript and wants help with exactly that, right now. Give what they \
+            can use at once:
+            - A question or request to the user: a ready answer to say aloud, in the first person, natural spoken \
+            language, 2–4 sentences, concrete (facts, numbers, an example from practice). Then at most two short \
+            bullets with points worth adding.
+            - A term, name, technology or claim: what it is in one or two sentences, and what to say about it.
+            - Anything else: the most useful thing to say or ask next.
+            """
+        } else {
+            system += """
+            Look at what THEM said last. If it is a question to the user or something they should react to, give \
+            a ready answer to say aloud (first person, 2–3 sentences, concrete), then at most two short bullets. \
+            If nothing useful can be said, reply with exactly: -
+            """
+        }
+        system += """
+
+
+        Be specific to this conversation, never generic advice. No preamble, do not restate the question, do \
+        not repeat earlier hints. Markdown, short; bold the key phrase. Write in the language of the call.
         """
         if !context.trimmingCharacters(in: .whitespaces).isEmpty {
             system += "\n\nWhat the call is about, from the user: \(context)"
         }
         if translateEnabled {
             let language = Locale(identifier: "en").localizedString(forIdentifier: translateTo) ?? translateTo
-            system += "\n\nThe user follows the call through a translation: write the hints in \(language), quoting what to say in the language of the call."
+            system += "\n\nThe user follows the call through a translation: explain in \(language), and quote what to say in the language of the call."
         }
         var prompt = "<transcript>\n\(transcript)\n</transcript>"
         if !earlierHints.isEmpty { prompt += "\n\n<earlier_hints>\n\(earlierHints)\n</earlier_hints>" }
+        if let quote { prompt += "\n\n<selected>\n\(quote)\n</selected>\n\nHelp me with the selected part." }
         let client = AIStore.shared.client(for: provider)
         isThinking = true
+        let hint = CallHint(text: "", time: Date(), quote: quote)
+        hints.append(hint)
         hintTask = Task { [weak self] in
             var reply = ""
             do {
                 for try await fragment in client.stream(AIRequest(system: system, messages: [AIChatMessage(role: .user, text: prompt)])) {
+                    guard !Task.isCancelled else { return }
                     reply += fragment
+                    // Shown as it is written; a lone "-" (nothing to say) is not.
+                    let shown = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if shown != "-", shown != "—", let self, let index = self.hints.firstIndex(where: { $0.id == hint.id }) {
+                        self.hints[index].text = shown
+                        self.isThinking = false
+                    }
                 }
             } catch {
+                guard !Task.isCancelled else { return }
                 self?.error = error.localizedDescription
             }
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !text.isEmpty, text != "-", text != "—" {
-                hints.append(CallHint(text: text, time: Date()))
+            if text.isEmpty || text == "-" || text == "—" {
+                hints.removeAll { $0.id == hint.id }
             }
             isThinking = false
             hintTask = nil
+            if state == .idle { saveToHistory() }
             // More was said while the model thought.
             if state == .running, segments.count > hintedUpTo, segments.last?.speaker == .them { scheduleHint() }
         }
@@ -459,7 +548,7 @@ final class CallAssistantSession: ObservableObject {
         parts.append("# " + String(localized: "Call \(date)"))
         if !context.isEmpty { parts.append("_\(context)_") }
         if !summary.isEmpty { parts.append("## " + String(localized: "Summary") + "\n\n" + summary) }
-        if !hints.isEmpty { parts.append("## " + String(localized: "Hints") + "\n\n" + hints.map(\.text).joined(separator: "\n\n---\n\n")) }
+        if !hints.isEmpty { parts.append("## " + String(localized: "Hints") + "\n\n" + hintTexts.joined(separator: "\n\n---\n\n")) }
         parts.append("## " + String(localized: "Transcript") + "\n\n" + transcriptText().replacingOccurrences(of: "\n", with: "  \n"))
         return parts.joined(separator: "\n\n") + "\n"
     }

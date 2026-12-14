@@ -71,6 +71,8 @@ struct CallAssistantView: View {
     @State private var showsHistory = false
     @State private var openedRecord: CallRecord?
     @State private var confirmsClearHistory = false
+    /// Words selected in the transcript, to ask the model about.
+    @State private var transcriptSelection = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -202,8 +204,12 @@ struct CallAssistantView: View {
             .id("call.listen")
 
             Section("Language") {
-                LabeledContent("Spoken") {
-                    Text(spokenTitle).foregroundStyle(.secondary)
+                Picker("Spoken", selection: $session.spokenLanguage) {
+                    ForEach(LiveTranscriber.callLanguageCodes, id: \.self) { code in
+                        Text(Self.languageTitle(code)).tag(code)
+                    }
+                    Divider()
+                    Text(spokenTitle).tag("auto")
                 }
                 Toggle("Translate them", isOn: $session.translateEnabled)
                 if session.translateEnabled {
@@ -219,7 +225,7 @@ struct CallAssistantView: View {
             }
 
             Section {
-                Toggle("Live hints", isOn: $session.hintsEnabled)
+                Toggle("Hint after each pause", isOn: $session.hintsEnabled)
                 Picker("Provider", selection: Binding(get: { ai.activeProvider }, set: { ai.setActiveProvider($0) })) {
                     ForEach(AIProviderKind.allCases) { kind in
                         Text(ai.isReady(kind) ? ai.displayName(kind) : kind.title).tag(kind)
@@ -243,6 +249,7 @@ struct CallAssistantView: View {
                 Text("AI")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
+                    Text("Select words in the transcript and press ⌘↩ to get a hint on them.")
                     Text("Speech stays on this Mac and no audio is saved. Tell the people on the call it is transcribed.")
                     Button("Copy a Notice for the Chat") { session.copyConsentNotice() }
                         .buttonStyle(.link)
@@ -265,11 +272,10 @@ struct CallAssistantView: View {
         }
     }
 
-    /// The languages are told apart on their own, so there is nothing to pick.
+    /// Both languages at once, told apart sentence by sentence: less accurate than one.
     private var spokenTitle: String {
-        let names = (session.languages.isEmpty ? LiveTranscriber.callLanguageCodes : session.languages.compactMap { $0.language.languageCode?.identifier })
-            .map(Self.languageTitle)
-        return String(localized: "Detected automatically") + " · " + names.joined(separator: ", ")
+        let names = LiveTranscriber.callLanguageCodes.map(Self.languageTitle)
+        return String(localized: "Both, detected") + " · " + names.joined(separator: ", ")
     }
 
     /// "English", "Русский": the language alone, without the region.
@@ -305,15 +311,36 @@ struct CallAssistantView: View {
                     }
                     if session.hints.isEmpty && !session.isThinking {
                         Text(session.hintsEnabled
-                             ? "Hints appear here when the other side pauses."
-                             : "Hints are off. Use Hint Now when you need one.")
+                             ? "Hints appear here when the other side pauses. Select words in the transcript and press ⌘↩ for a hint on them."
+                             : "Select words in the transcript and press ⌘↩ for a hint on them, or use Hint Now for the last thing said.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                     ForEach(session.hints) { hint in
                         let isLatest = hint.id == session.hints.last?.id
-                        Text(markdown(hint.text))
-                            .textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 6) {
+                            if let quote = hint.quote {
+                                Text(quote)
+                                    .font(.caption)
+                                    .italic()
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(3)
+                                    .truncationMode(.middle)
+                                    .padding(.leading, 8)
+                                    .overlay(alignment: .leading) {
+                                        Capsule().fill(Color.secondary.opacity(0.4)).frame(width: 2)
+                                    }
+                            }
+                            if hint.text.isEmpty {
+                                HStack(spacing: 6) {
+                                    ProgressView().controlSize(.small)
+                                    Text("Thinking…").font(.callout).foregroundStyle(.secondary)
+                                }
+                            } else {
+                                Text(markdown(hint.text))
+                                    .textSelection(.enabled)
+                            }
+                        }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(10)
                             .background(isLatest ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.08),
@@ -321,7 +348,7 @@ struct CallAssistantView: View {
                             .opacity(isLatest ? 1 : 0.7)
                             .id(hint.id)
                     }
-                    if session.isThinking {
+                    if session.isThinking, session.hints.last?.text.isEmpty == false {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small)
                             Text("Thinking…").font(.callout).foregroundStyle(.secondary)
@@ -334,29 +361,36 @@ struct CallAssistantView: View {
             .onChange(of: session.hints.count) { _, _ in
                 if let last = session.hints.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
             }
+            .onChange(of: session.hints.last?.text) { _, _ in
+                if let last = session.hints.last { proxy.scrollTo(last.id, anchor: .bottom) }
+            }
         }
     }
 
     private var transcriptPane: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(session.segments) { segment in
-                        SegmentRow(speaker: segment.speaker, text: segment.text, translation: segment.translation, isVolatile: false)
-                    }
-                    ForEach([CallSpeaker.them, .me], id: \.self) { speaker in
-                        if let text = session.volatile[speaker], !text.isEmpty {
-                            SegmentRow(speaker: speaker, text: text, translation: nil, isVolatile: true)
-                        }
-                    }
-                    Color.clear.frame(height: 1).id("end")
-                }
-                .padding(12)
-            }
+        TranscriptTextView(segments: session.segments, volatile: session.volatile,
+                           selection: $transcriptSelection, onHint: askForHint)
             .background(Color.primary.opacity(0.03))
-            .onChange(of: session.segments.count) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
-            .onChange(of: session.volatile) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
+    }
+
+    /// On the selected words, or else on what was said last.
+    private func askForHint() {
+        if transcriptSelection.isEmpty {
+            session.askForHint()
+        } else {
+            session.hint(about: transcriptSelection)
         }
+    }
+
+    private var hintButton: some View {
+        Button {
+            askForHint()
+        } label: {
+            Label(transcriptSelection.isEmpty ? "Hint Now" : "Hint for Selection", systemImage: "sparkles")
+        }
+        .keyboardShortcut(.return, modifiers: .command)
+        .disabled(!session.hasTranscript || (transcriptSelection.isEmpty && session.isThinking))
+        .help("A hint on the words selected in the transcript, or on the last thing said (⌘↩)")
     }
 
     private func markdown(_ text: String) -> AttributedString {
@@ -374,8 +408,7 @@ struct CallAssistantView: View {
                     Label("Stop", systemImage: "stop.fill")
                 }
                 .keyboardShortcut(".", modifiers: .command)
-                Button("Hint Now") { session.askForHint() }
-                    .disabled(session.isThinking || !session.hasTranscript)
+                hintButton
             case .idle:
                 Button { session.start() } label: {
                     Label(session.hasTranscript ? "New Call" : "Start Listening", systemImage: "waveform")
@@ -388,6 +421,7 @@ struct CallAssistantView: View {
                 if session.hasTranscript {
                     Button("Summary") { session.summarize() }
                         .disabled(session.isSummarizing)
+                    if !transcriptSelection.isEmpty { hintButton }
                 }
             case .preparing, .stopping:
                 ProgressView().controlSize(.small)
@@ -410,34 +444,6 @@ struct CallAssistantView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-    }
-}
-
-private struct SegmentRow: View {
-    let speaker: CallSpeaker
-    let text: String
-    let translation: String?
-    let isVolatile: Bool
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(speaker == .me ? "Me" : "Them")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(speaker == .me ? Color.accentColor : Color.orange)
-                .frame(width: 44, alignment: .trailing)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(text)
-                    .foregroundStyle(isVolatile ? .secondary : .primary)
-                    .textSelection(.enabled)
-                if let translation, !translation.isEmpty {
-                    Text(translation)
-                        .font(.callout)
-                        .foregroundStyle(.blue)
-                        .textSelection(.enabled)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
     }
 }
 
