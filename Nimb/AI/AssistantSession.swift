@@ -365,6 +365,11 @@ final class AssistantSession: ObservableObject {
         failedQuestion = nil
     }
 
+    #if DEBUG
+    /// For the README's screenshots (ScreenshotDemo).
+    func replaceMessagesForDemo(_ demo: [AIChatMessage]) { messages = demo }
+    #endif
+
     // MARK: Prompt
 
     private func systemPrompt() -> String {

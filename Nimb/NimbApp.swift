@@ -72,6 +72,7 @@ struct nimbApp: App {
                     }
 
                     startLaunchSetupIfNeeded()
+                    LaunchWindow.closeUnlessFirstLaunch()
                 }
                 .onChangeCompat(of: scenePhase) { _, newPhase in
                     if newPhase != .active {
@@ -251,5 +252,38 @@ private struct OpenDownloadsButton: View {
     var body: some View {
         Button("Downloads") { openWindow(id: DownloadsWindow.id) }
             .keyboardShortcut("d", modifiers: [.command, .option])
+    }
+}
+
+/// Nimb lives in the menu bar: its main window opens by itself only on the very
+/// first launch, for the Safari setup. On later launches (an update relaunches
+/// it too) the window SwiftUI opens at launch is closed at once; the menu bar's
+/// Filter Lists… and nimb://open bring it back.
+@MainActor
+enum LaunchWindow {
+    private static let launchedBeforeKey = "Nimb.launchedBefore"
+    private static var handled = false
+
+    static func closeUnlessFirstLaunch() {
+        guard !handled else { return }
+        handled = true
+        // Only the window that came with the launch; one opened later from the menu stays.
+        if let launched = NSRunningApplication.current.launchDate, Date().timeIntervalSince(launched) > 5 { return }
+        let defaults = UserDefaults.standard
+        // Installs from before this key existed have already stored their mode.
+        let launchedBefore = defaults.bool(forKey: launchedBeforeKey) || defaults.object(forKey: AppMode.storageKey) != nil
+        defaults.set(true, forKey: launchedBeforeKey)
+        guard launchedBefore else { return }
+        for window in NSApp.windows where isMainWindow(window) {
+            window.orderOut(nil)
+            window.close()
+        }
+    }
+
+    private static func isMainWindow(_ window: NSWindow) -> Bool {
+        window.canBecomeMain && !(window is NSPanel)
+            && window.identifier?.rawValue.contains("Settings") != true
+            && window.identifier?.rawValue.hasPrefix(DownloadsWindow.id) != true
+            && window.identifier?.rawValue.hasPrefix(WindowStack.identifierPrefix) != true
     }
 }

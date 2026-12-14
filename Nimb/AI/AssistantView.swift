@@ -102,6 +102,9 @@ struct AssistantView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
+            // Not touching the title bar: a scroll or split view that does reaches up under the header row,
+            // hiding its own top and taking the header's clicks. One point is enough to stop it.
+            .padding(.top, 1)
             if !showsHistory {
                 inputBar
                     .layoutPriority(1)

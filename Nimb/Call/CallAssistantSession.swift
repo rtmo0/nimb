@@ -41,6 +41,16 @@ final class CallAssistantSession: ObservableObject {
     }
 
     @Published private(set) var state: State = .idle
+
+    #if DEBUG
+    /// For the README's screenshots (ScreenshotDemo): a call in progress.
+    func loadDemoState(startedAt: Date, segments: [CallSegment], hints: [CallHint]) {
+        state = .running
+        self.startedAt = startedAt
+        self.segments = segments
+        self.hints = hints
+    }
+    #endif
     @Published private(set) var segments: [CallSegment] = []
     @Published private(set) var volatile: [CallSpeaker: String] = [:]
     @Published private(set) var hints: [CallHint] = []
