@@ -226,3 +226,26 @@ private final class Closer: NSObject {
         WindowStack.shared.slideOut(window)
     }
 }
+
+/// Whether the Chat and Call Assistant windows are left out of screen
+/// sharing and recordings: the user's own help, not part of what they show.
+@MainActor
+enum ScreenSharePrivacy {
+    static let key = "window.hideAIFromScreenSharing"
+
+    static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+
+    private static func isPrivate(_ window: NSWindow) -> Bool {
+        let id = window.identifier?.rawValue ?? ""
+        return id == WindowStack.identifierPrefix + "chat" || id == WindowStack.identifierPrefix + "call"
+    }
+
+    static func apply(to window: NSWindow) {
+        guard isPrivate(window) else { return }
+        window.sharingType = isOn ? .none : .readOnly
+    }
+
+    static func applyToAll() {
+        for window in NSApp.windows { apply(to: window) }
+    }
+}

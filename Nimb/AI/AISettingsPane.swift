@@ -11,6 +11,7 @@ import SwiftUI
 
 struct AISettingsPane: View {
     @ObservedObject var store = AIStore.shared
+    @AppStorage(ScreenSharePrivacy.key) private var hideFromSharing = true
 
     var body: some View {
         SettingsPaneLayout {
@@ -28,6 +29,14 @@ struct AISettingsPane: View {
                 .id(store.activeProvider)
 
             SettingsNote("Used by the chat and the Call Assistant. Page text and transcripts go only to this provider.")
+
+            SettingsDivider()
+
+            SettingsRow("Screen Sharing") {
+                SettingsCheckbox(title: "Hide Chat and Call Assistant", isOn: $hideFromSharing,
+                                 note: Text("They stay on your screen but are left out of screen sharing, screenshots and recordings."))
+            }
+            .onChange(of: hideFromSharing) { _, _ in ScreenSharePrivacy.applyToAll() }
 
             SettingsDivider()
 

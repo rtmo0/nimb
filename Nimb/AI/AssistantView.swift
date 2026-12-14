@@ -67,6 +67,7 @@ final class AssistantPanelController {
         panel.backgroundColor = .clear
         panel.setContentSize(NSSize(width: WindowStack.width, height: 480))
         panel.identifier = NSUserInterfaceItemIdentifier(WindowStack.identifierPrefix + "chat")
+        ScreenSharePrivacy.apply(to: panel)
         watchPaste(in: panel)
         return panel
     }

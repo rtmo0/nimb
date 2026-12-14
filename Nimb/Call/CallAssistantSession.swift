@@ -84,6 +84,20 @@ final class CallAssistantSession: ObservableObject {
     @AppStorage("call.context") var context = ""
     @AppStorage("call.translate") var translateEnabled = false
     @AppStorage("call.translateTo") var translateTo = Locale.current.language.languageCode?.identifier ?? "en"
+    /// Reads the other side's words aloud in the translation, as an interpreter would.
+    @AppStorage("call.speakTranslation") var speakTranslation = false
+
+    /// The other side's draft words, translated as they come.
+    @Published private(set) var volatileTranslation: [CallSpeaker: String] = [:]
+    private var translatingDraft = false
+    private var draftTranslatedAt = Date.distantPast
+    private let voice = AVSpeechSynthesizer()
+    private var speechChain: Task<Void, Never>?
+
+    /// The language translated into: the call language's other one.
+    var translationTarget: String {
+        LiveTranscriber.callLanguageCodes.first { $0 != spokenCodes[0] } ?? "en"
+    }
 
     /// Set when the language pair still has to be downloaded: the view's `translationTask` asks macOS for it.
     @Published private(set) var translationDownload: TranslationSession.Configuration?
@@ -194,8 +208,9 @@ final class CallAssistantSession: ObservableObject {
                 let words = topicWords
                 translator = nil
                 // Whatever language is heard, it is translated into the chosen one.
-                if translateEnabled,
-                   let source = locales.first(where: { $0.language.languageCode?.identifier != translateTo }) {
+                volatileTranslation = [:]
+                if translateEnabled, let source = locales.first {
+                    translateTo = translationTarget
                     await prepareTranslation(from: source.language)
                 }
                 state = .preparing(String(localized: "Starting capture…"))
@@ -258,6 +273,10 @@ final class CallAssistantSession: ObservableObject {
             segments.append(CallSegment(speaker: speaker, text: text, time: Date()))
         }
         volatile = [:]
+        volatileTranslation = [:]
+        voice.stopSpeaking(at: .word)
+        speechChain?.cancel()
+        speechChain = nil
         hintDebounce?.cancel()
         endedAt = Date()
         state = .idle
@@ -288,6 +307,7 @@ final class CallAssistantSession: ObservableObject {
         guard state == .running || state == .stopping else { return }
         if update.isFinal {
             volatile[update.speaker] = nil
+            volatileTranslation[update.speaker] = nil
             guard !update.text.isEmpty else { return }
             // The same words were shown in the wrong language: take them back.
             if update.replacesPrevious, let previous = lastAppended[update.speaker],
@@ -311,10 +331,12 @@ final class CallAssistantSession: ObservableObject {
             if let last = segments.last { lastAppended[update.speaker] = (last.id, update.text) }
             if update.speaker == .them {
                 if let last = segments.last { translate(last.id) }
+                if speakTranslation { speak(update.text, language: update.language) }
                 scheduleHint()
             }
         } else {
             volatile[update.speaker] = update.text
+            if update.speaker == .them { translateDraft() }
         }
     }
 
@@ -380,6 +402,49 @@ final class CallAssistantSession: ObservableObject {
                 segments[index].translation = response.targetText
             }
         }
+    }
+
+    /// The other side's draft, translated while they are still speaking: at
+    /// most about once a second, never two at a time.
+    private func translateDraft() {
+        guard let translator, !translatingDraft, Date().timeIntervalSince(draftTranslatedAt) > 0.8,
+              let text = volatile[.them], !text.isEmpty else { return }
+        translatingDraft = true
+        draftTranslatedAt = Date()
+        Task { [weak self] in
+            let response = try? await translator.translate(text)
+            guard let self else { return }
+            translatingDraft = false
+            // Not once the words have settled into a line, which has its own translation.
+            if let response, volatile[.them] != nil {
+                volatileTranslation[.them] = response.targetText
+            }
+        }
+    }
+
+    /// Says a piece of the other side's speech in the translation, one after
+    /// another. Nimb's own sound is left out of what it listens to.
+    private func speak(_ text: String, language: String) {
+        guard let translator, language != translateTo else { return }
+        let previous = speechChain
+        let target = translateTo
+        speechChain = Task { [weak self] in
+            guard let response = try? await translator.translate(text) else { return }
+            await previous?.value
+            guard let self, !Task.isCancelled, state == .running else { return }
+            let utterance = AVSpeechUtterance(string: response.targetText)
+            utterance.voice = Self.bestVoice(for: target)
+            // A little quicker when behind, so the voice keeps up with the call.
+            utterance.rate = voice.isSpeaking ? 0.56 : 0.52
+            voice.speak(utterance)
+        }
+    }
+
+    /// The best-sounding voice this Mac has for the language.
+    private static func bestVoice(for language: String) -> AVSpeechSynthesisVoice? {
+        let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(language) }
+        return voices.max { $0.quality.rawValue < $1.quality.rawValue }
+            ?? AVSpeechSynthesisVoice(language: language == "ru" ? "ru-RU" : "en-US")
     }
 
     // MARK: Hints

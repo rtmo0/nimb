@@ -13,6 +13,7 @@ import SwiftUI
 struct TranscriptTextView: NSViewRepresentable {
     let segments: [CallSegment]
     let volatile: [CallSpeaker: String]
+    var volatileTranslation: [CallSpeaker: String] = [:]
     /// The selected words, empty when there are none.
     @Binding var selection: String
     /// Asks for a hint on the selection.
@@ -39,7 +40,7 @@ struct TranscriptTextView: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let text = scroll.documentView as? NSTextView, let storage = text.textStorage else { return }
-        let new = Self.render(segments: segments, volatile: volatile)
+        let new = Self.render(segments: segments, volatile: volatile, volatileTranslation: volatileTranslation)
         guard !storage.isEqual(to: new) else { return }
 
         // Only what changed is replaced, from the start of its line on: what
@@ -89,22 +90,29 @@ struct TranscriptTextView: NSViewRepresentable {
         return style
     }()
 
-    static func render(segments: [CallSegment], volatile: [CallSpeaker: String]) -> NSAttributedString {
+    static func render(segments: [CallSegment], volatile: [CallSpeaker: String],
+                       volatileTranslation: [CallSpeaker: String] = [:]) -> NSAttributedString {
         let result = NSMutableAttributedString()
         for segment in segments {
             line(segment.speaker, segment.text, isVolatile: false, into: result)
-            if let translation = segment.translation, !translation.isEmpty {
-                result.append(NSAttributedString(string: translation + "\n", attributes: [
-                    .font: small, .foregroundColor: NSColor.systemBlue, .paragraphStyle: translationParagraph,
-                ]))
-            }
+            translation(segment.translation, isVolatile: false, into: result)
         }
         for speaker in [CallSpeaker.them, .me] {
             if let text = volatile[speaker], !text.isEmpty {
                 line(speaker, text, isVolatile: true, into: result)
+                translation(volatileTranslation[speaker], isVolatile: true, into: result)
             }
         }
         return result
+    }
+
+    private static func translation(_ text: String?, isVolatile: Bool, into result: NSMutableAttributedString) {
+        guard let text, !text.isEmpty else { return }
+        result.append(NSAttributedString(string: text + "\n", attributes: [
+            .font: small,
+            .foregroundColor: isVolatile ? NSColor.systemBlue.withAlphaComponent(0.6) : NSColor.systemBlue,
+            .paragraphStyle: translationParagraph,
+        ]))
     }
 
     private static func line(_ speaker: CallSpeaker, _ text: String, isVolatile: Bool, into result: NSMutableAttributedString) {

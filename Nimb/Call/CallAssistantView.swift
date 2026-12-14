@@ -2,10 +2,10 @@
 //  CallAssistantView.swift
 //  Nimb
 //
-//  The call assistant's panel. It floats beside the call and, like every
-//  Nimb window, shows up in screen sharing: it is never hidden from the
-//  other side. While it listens, a red indicator says so, and macOS shows
-//  its own recording indicator in the menu bar.
+//  The call assistant's panel. It floats beside the call and, unless the
+//  user turns it off, is left out of screen sharing (ScreenSharePrivacy).
+//  While it listens, a red indicator says so, and macOS shows its own
+//  recording indicator in the menu bar.
 //
 
 import AppKit
@@ -59,6 +59,7 @@ final class CallPanelController: NSObject, NSWindowDelegate {
         panel.setContentSize(NSSize(width: WindowStack.width, height: 480))
         // The name is set after: setting it saves the current frame at once.
         panel.identifier = NSUserInterfaceItemIdentifier(WindowStack.identifierPrefix + "call")
+        ScreenSharePrivacy.apply(to: panel)
         return panel
     }
 
@@ -73,6 +74,7 @@ struct CallAssistantView: View {
     @State private var confirmsClearHistory = false
     /// Words selected in the transcript, to ask the model about.
     @State private var transcriptSelection = ""
+    @AppStorage(ScreenSharePrivacy.key) private var hideFromSharing = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -200,25 +202,28 @@ struct CallAssistantView: View {
                     }
                 }
                 Toggle("My microphone too", isOn: $session.includeMicrophone)
+                Toggle("Hide from screen sharing", isOn: $hideFromSharing)
+                    .onChange(of: hideFromSharing) { _, _ in ScreenSharePrivacy.applyToAll() }
             }
             .id("call.listen")
 
-            Section("Language") {
+            Section {
                 Picker("Spoken", selection: $session.spokenLanguage) {
                     ForEach(LiveTranscriber.callLanguageCodes, id: \.self) { code in
                         Text(Self.languageTitle(code)).tag(code)
                     }
                 }
-                Toggle("Translate them", isOn: $session.translateEnabled)
+                Toggle("Translate them live into \(Self.languageTitle(session.translationTarget))", isOn: $session.translateEnabled)
                 if session.translateEnabled {
-                    Picker("Into", selection: $session.translateTo) {
-                        if !session.translationLanguages.contains(where: { $0.minimalIdentifier == session.translateTo }) {
-                            Text(Self.languageTitle(session.translateTo)).tag(session.translateTo)
-                        }
-                        ForEach(session.translationLanguages, id: \.minimalIdentifier) { language in
-                            Text(CallAssistantSession.languageName(language)).tag(language.minimalIdentifier)
-                        }
-                    }
+                    Toggle("Speak the translation", isOn: $session.speakTranslation)
+                }
+            } header: {
+                Text("Language")
+            } footer: {
+                if session.translateEnabled && session.speakTranslation {
+                    Text("Wear headphones, so the microphone does not pass the voice on to the call.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -361,6 +366,7 @@ struct CallAssistantView: View {
 
     private var transcriptPane: some View {
         TranscriptTextView(segments: session.segments, volatile: session.volatile,
+                           volatileTranslation: session.volatileTranslation,
                            selection: $transcriptSelection, onHint: askForHint)
             .background(Color.primary.opacity(0.03))
     }
