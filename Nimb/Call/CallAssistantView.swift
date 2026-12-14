@@ -27,7 +27,10 @@ final class CallPanelController: NSObject, NSWindowDelegate {
     func show() {
         let panel = panel ?? makePanel()
         self.panel = panel
+        WindowStack.shared.add(panel)
         panel.makeKeyAndOrderFront(nil)
+        // No field takes the keyboard on its own: the form stays at its top.
+        DispatchQueue.main.async { panel.makeFirstResponder(nil) }
         NSApp.activate()
     }
 
@@ -52,14 +55,9 @@ final class CallPanelController: NSObject, NSWindowDelegate {
         panel.contentViewController = LiquidGlassController(content: host)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.setContentSize(NSSize(width: 420, height: 680))
-        // Where it was last, or the top right of the screen the first time.
+        panel.setContentSize(NSSize(width: WindowStack.width, height: 480))
         // The name is set after: setting it saves the current frame at once.
-        if !panel.setFrameUsingName("NimbCallAssistant.v3"), let screen = NSScreen.main?.visibleFrame {
-            let size = panel.frame.size
-            panel.setFrameOrigin(NSPoint(x: screen.maxX - size.width - 16, y: screen.maxY - size.height - 16))
-        }
-        panel.setFrameAutosaveName("NimbCallAssistant.v3")
+        panel.identifier = NSUserInterfaceItemIdentifier(WindowStack.identifierPrefix + "call")
         return panel
     }
 
@@ -73,11 +71,16 @@ struct CallAssistantView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if session.state == .idle && !session.hasTranscript {
-                setup
-            } else {
-                live
+                .layoutPriority(2)
+            Group {
+                if session.state == .idle && !session.hasTranscript {
+                    setup
+                } else {
+                    live
+                }
             }
+            .frame(maxHeight: .infinity)
+            .clipped()
             if let error = session.error {
                 Divider()
                 HStack(alignment: .top) {
@@ -91,8 +94,9 @@ struct CallAssistantView: View {
             }
             Divider()
             controls
+                .layoutPriority(1)
         }
-        .frame(minWidth: 360, minHeight: 460)
+        .frame(minWidth: 360, minHeight: 220)
         .ignoresSafeArea(.container, edges: .top)
         .task { await session.loadChoices() }
         .translationTask(session.translationDownload) { translation in
@@ -156,6 +160,7 @@ struct CallAssistantView: View {
     // MARK: Setup
 
     private var setup: some View {
+        ScrollViewReader { proxy in
         Form {
             Section("Listen") {
                 Picker("App", selection: $session.sourceID) {
@@ -165,6 +170,7 @@ struct CallAssistantView: View {
                 }
                 Toggle("My microphone too", isOn: $session.includeMicrophone)
             }
+            .id("call.listen")
 
             Section("Language") {
                 LabeledContent("Spoken") {
@@ -223,6 +229,15 @@ struct CallAssistantView: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        // The panel opens at the column's size after the form has laid out;
+        // start reading from the top.
+        .task {
+            for delay in [0.05, 0.4] {
+                try? await Task.sleep(for: .seconds(delay))
+                proxy.scrollTo("call.listen", anchor: .top)
+            }
+        }
+        }
     }
 
     /// The languages are told apart on their own, so there is nothing to pick.

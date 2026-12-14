@@ -15,8 +15,13 @@ struct DownloadsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            StackWindowHeader(title: "Downloads") {
+                Button("Clear") { manager.clearFinished() }
+                    .controlSize(.small)
+                    .disabled(!manager.jobs.contains { !$0.state.isActive })
+            }
             linkBar
-            Divider()
+            Divider().opacity(0.5)
             if manager.jobs.isEmpty {
                 emptyState
             } else {
@@ -31,30 +36,40 @@ struct DownloadsView: View {
             Divider()
             footer
         }
-        .frame(minWidth: 480, idealWidth: 560, minHeight: 320, idealHeight: 440)
+        .frame(minWidth: 300, idealWidth: WindowStack.width, minHeight: 220, idealHeight: 440)
+        .ignoresSafeArea(.container, edges: .top)
         .liquidGlassWindow()
         .onAppear { manager.viewAppeared() }
         .onDisappear { manager.viewDisappeared() }
     }
 
     private var linkBar: some View {
-        HStack(spacing: 8) {
-            TextField("Link to a video or a song", text: $link)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit { start(.audio) }
-            Button {
-                if let string = NSPasteboard.general.string(forType: .string) { link = string }
-            } label: {
-                Image(systemName: "doc.on.clipboard")
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                TextField("Link to a video or a song", text: $link)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { start(.audio) }
+                Button {
+                    if let string = NSPasteboard.general.string(forType: .string) { link = string }
+                } label: {
+                    Image(systemName: "doc.on.clipboard")
+                }
+                .help("Paste")
             }
-            .help("Paste")
-            Button("Audio to Music") { start(.audio) }
-                .disabled(!MediaDownloadLink.isDownloadablePage(link.trimmingCharacters(in: .whitespaces)))
-            Button("Video") { start(.video) }
-                .disabled(!MediaDownloadLink.isDownloadablePage(link.trimmingCharacters(in: .whitespaces)))
+            HStack(spacing: 8) {
+                Button { start(.audio) } label: {
+                    Label("Audio", systemImage: "music.note").frame(maxWidth: .infinity)
+                }
+                Button { start(.video) } label: {
+                    Label("Video", systemImage: "film").frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.glass)
+            .disabled(!MediaDownloadLink.isDownloadablePage(link.trimmingCharacters(in: .whitespaces)))
         }
         .controlSize(.regular)
-        .padding(10)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 10)
     }
 
     private var emptyState: some View {
@@ -85,8 +100,6 @@ struct DownloadsView: View {
                     .help(error)
             }
             Spacer()
-            Button("Clear") { manager.clearFinished() }
-                .disabled(!manager.jobs.contains { !$0.state.isActive })
         }
         .controlSize(.small)
         .padding(.horizontal, 10)

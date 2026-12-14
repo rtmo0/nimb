@@ -72,7 +72,7 @@ private struct ProviderSection: View {
             if usesKey {
                 HStack(spacing: 6) {
                     SecureField(store.hasClaudeKey ? "Saved in Keychain" : "sk-ant-…", text: $key)
-                        .frame(width: 260)
+                        .frame(maxWidth: 220)
                     Button("Save Key") {
                         store.setClaudeKey(key)
                         key = ""
@@ -141,7 +141,7 @@ private struct ProviderSection: View {
         let models = store.models[kind] ?? []
         let efforts = models.first { $0.id == chosen.model }?.efforts
             ?? (kind == .claude ? ["low", "medium", "high", "xhigh", "max"] : ["low", "medium", "high"])
-        HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             Picker("Model:", selection: Binding(get: { chosen.model }, set: { store.setModel($0, for: kind) })) {
                 Text("Default").tag("")
                 ForEach(models) { model in
@@ -152,6 +152,7 @@ private struct ProviderSection: View {
                 }
             }
             .fixedSize()
+            HStack(spacing: 12) {
             Picker("Effort:", selection: Binding(get: { chosen.effort }, set: { store.setEffort($0, for: kind) })) {
                 Text("Default").tag("")
                 ForEach(efforts, id: \.self) { effort in
@@ -162,6 +163,7 @@ private struct ProviderSection: View {
             Button("Test") { test() }
                 .disabled(isTesting)
             if isTesting { ProgressView().controlSize(.small) }
+            }
         }
     }
 

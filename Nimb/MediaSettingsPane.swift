@@ -33,7 +33,7 @@ struct MediaSettingsPane: View {
                     Text("Playlist:")
                     TextField("None", text: $playlist)
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 180)
+                        .frame(maxWidth: 180)
                 }
                 .disabled(!addToMusic)
                 SettingsNote("macOS asks once to let Nimb add tracks to the playlist.")

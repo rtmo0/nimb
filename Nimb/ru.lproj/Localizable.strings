@@ -1651,3 +1651,5 @@ To re-enable these filters, disable other large filters and apply changes again.
 "Max" = "Максимальный";
 "Effort" = "Усилие";
 "Model and Effort" = "Модель и усилие";
+"Getting ready…" = "Готовлюсь…";
+"Audio" = "Аудио";

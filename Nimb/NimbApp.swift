@@ -195,6 +195,7 @@ struct nimbApp: App {
             SettingsView(filterManager: filterManager)
                 .modifier(AppAppearanceModifier(appearance: appearance))
         }
+        .windowResizability(.contentMinSize)
     }
 
     private func handleIncomingURL(_ url: URL) {

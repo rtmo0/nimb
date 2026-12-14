@@ -62,13 +62,16 @@ struct SettingsPaneLayout<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            content
+        // The window has the column's size; a long pane scrolls.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                content
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 22)
-        .frame(width: 700, alignment: .topLeading)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minWidth: 300, idealWidth: WindowStack.width, minHeight: 200, idealHeight: 480)
     }
 }
 
@@ -82,16 +85,13 @@ struct SettingsRow<Content: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Group {
-                if let label {
-                    Text(label) + Text(verbatim: ":")
-                } else {
-                    Text(verbatim: "")
-                }
+        // Narrow window: the label sits over its controls.
+        VStack(alignment: .leading, spacing: 6) {
+            if let label {
+                Text(label)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
             }
-            .frame(width: SettingsPaneLayout<EmptyView>.labelWidth, alignment: .trailing)
-
             VStack(alignment: .leading, spacing: 6) {
                 content
             }
@@ -155,30 +155,32 @@ struct SettingsSheet<Content: View>: View {
                     }
                 }
         }
-        .frame(minWidth: 640, idealWidth: 720, minHeight: 480, idealHeight: 620)
+        .frame(minWidth: 340, idealWidth: 360, minHeight: 420, idealHeight: 560)
     }
 }
 
-/// Shows each pane's name under its icon, as Safari's settings do; the
-/// settings toolbar otherwise comes up with icons alone.
-struct SettingsToolbarLabels: NSViewRepresentable {
-    /// Passed so the toolbar is set again on every pane switch, which resets it.
-    let pane: SettingsPane
+/// The panes as a row of icons; the chosen one is highlighted.
+struct SettingsPaneStrip: View {
+    @Binding var selection: SettingsPane
 
-    func makeNSView(context: Context) -> NSView { Probe() }
-    func updateNSView(_ nsView: NSView, context: Context) { (nsView as? Probe)?.apply() }
-
-    final class Probe: NSView {
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            apply()
-        }
-
-        func apply() {
-            DispatchQueue.main.async { [weak self] in
-                guard let toolbar = self?.window?.toolbar else { return }
-                if toolbar.displayMode != .iconAndLabel { toolbar.displayMode = .iconAndLabel }
-                toolbar.allowsUserCustomization = false
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(SettingsPane.allCases) { pane in
+                Button { selection = pane } label: {
+                    Image(systemName: pane.systemImage)
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .foregroundStyle(pane == selection ? Color.accentColor : Color.secondary)
+                        .background {
+                            if pane == selection {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(Color.accentColor.opacity(0.16))
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(Text(pane.title))
             }
         }
     }

@@ -418,14 +418,21 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var settingsContent: some View {
-        TabView(selection: $router.pane) {
-            ForEach(SettingsPane.allCases) { pane in
-                paneView(pane)
-                    .tabItem { Label(pane.title, systemImage: pane.systemImage) }
-                    .tag(pane)
-            }
+        // A narrow window, like the widgets column: the pane's name on the
+        // window's top row and the panes as a row of icons under it.
+        VStack(spacing: 0) {
+            StackWindowHeader(title: router.pane.title)
+            SettingsPaneStrip(selection: $router.pane)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 6)
+            Divider().opacity(0.5)
+            paneView(router.pane)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .id(router.pane)
+                .transition(.opacity)
         }
-        .background(SettingsToolbarLabels(pane: router.pane))
+        .animation(.snappy(duration: 0.2), value: router.pane)
+        .ignoresSafeArea(.container, edges: .top)
         .liquidGlassWindow()
         .onAppear {
             showAllListsSwitch = (appMode == .advanced)

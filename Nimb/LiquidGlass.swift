@@ -54,6 +54,7 @@ struct GlassWindowBackground: NSViewRepresentable {
             window.isOpaque = false
             window.backgroundColor = .clear
             window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
             window.styleMask.insert(.fullSizeContentView)
             cornerRadius = 16
         }
@@ -64,5 +65,35 @@ extension View {
     /// Puts the window on Liquid Glass.
     func liquidGlassWindow() -> some View {
         background(GlassWindowBackground().ignoresSafeArea())
+    }
+}
+
+/// A window's title on the row of its close and minimize buttons, as the chat has.
+struct StackWindowHeader<Trailing: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder var trailing: Trailing
+
+    init(title: LocalizedStringKey, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.leading, 78)
+        .padding(.trailing, 10)
+        .frame(height: 32)
+    }
+}
+
+extension StackWindowHeader where Trailing == EmptyView {
+    init(title: LocalizedStringKey) {
+        self.init(title: title) { EmptyView() }
     }
 }

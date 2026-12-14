@@ -310,6 +310,7 @@ extension AppDelegate: NSApplicationDelegate {
         let mainWindowFrameRestorer = MainWindowFrameRestorer()
         mainWindowFrameRestorer.install(application: NSApp)
         self.mainWindowFrameRestorer = mainWindowFrameRestorer
+        WindowStack.shared.start()
 
         UserScriptManager.invalidateDocumentStartExecutionCache()
         // Setup periodic auto-update system for macOS

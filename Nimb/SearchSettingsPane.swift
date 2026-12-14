@@ -51,7 +51,7 @@ struct SearchSettingsPane: View {
                 .disabled(!model.settings.redirectEnabled)
                 if model.settings.redirectEnabled && model.settings.engineID == SearchPreferences.customEngineID {
                     TextField(text: $model.settings.customTemplate) { Text(verbatim: "https://example.com/search?q=%s") }
-                        .frame(width: 360)
+                        .frame(maxWidth: .infinity)
                     if !model.settings.customTemplate.isEmpty && !SearchPreferences.isValidTemplate(model.settings.customTemplate) {
                         Text("The address needs \(SearchPreferences.placeholder) where the query goes.")
                             .font(.caption)
@@ -82,7 +82,7 @@ struct SearchSettingsPane: View {
 
             SettingsRow("Try") {
                 TextField("Query", text: $trial)
-                    .frame(width: 360)
+                    .frame(maxWidth: .infinity)
                 Text(trialResult)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -207,6 +207,6 @@ private struct BangEditor: View {
             }
         }
         .padding(20)
-        .frame(width: 480)
+        .frame(width: 340)
     }
 }
