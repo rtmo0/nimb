@@ -27,6 +27,12 @@ final class AssistantPanelController {
         NSApp.activate()
     }
 
+    /// Opens the chat window on its list of past chats.
+    func showHistory() {
+        session.showsHistory = true
+        show()
+    }
+
     private func makePanel() -> NSPanel {
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: 420, height: 640),
@@ -60,14 +66,21 @@ struct AssistantView: View {
     @StateObject private var dictation = ChatDictation()
     @State private var question = ""
     @State private var isDropTarget = false
-    @State private var showsHistory = false
     @State private var confirmsClearHistory = false
+    @State private var historyQuery = ""
+    @State private var renaming: ChatRecord?
+    @State private var newName = ""
     @FocusState private var questionFocused: Bool
 
     private static let tint = LinearGradient(
         colors: [Color(red: 0.30, green: 0.58, blue: 0.95), Color(red: 0.09, green: 0.29, blue: 0.70)],
         startPoint: .top, endPoint: .bottom
     )
+
+    private var showsHistory: Bool {
+        get { session.showsHistory }
+        nonmutating set { session.showsHistory = newValue }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -112,6 +125,29 @@ struct AssistantView: View {
         .onChange(of: session.failedQuestion) { _, text in
             if let text, question.isEmpty { question = text }
         }
+        .alert("Rename Chat", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName)
+            Button("Rename") {
+                if let record = renaming { session.renameInHistory(record.id, to: newName) }
+                renaming = nil
+            }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        } message: {
+            Text("Leave empty to name it by its first message.")
+        }
+    }
+
+    private func startRenaming(_ record: ChatRecord) {
+        newName = record.customTitle ?? record.title
+        renaming = record
+    }
+
+    private func historyRow(_ record: ChatRecord) -> some View {
+        HistoryRow(record: record,
+                   isCurrent: session.isCurrent(record),
+                   onOpen: { openRecord(record) },
+                   onRename: { startRenaming(record) },
+                   onDelete: { withAnimation(.snappy) { session.deleteFromHistory(record.id) } })
     }
 
     // MARK: Header
@@ -284,9 +320,7 @@ struct AssistantView: View {
             .padding(.horizontal, 6)
             .padding(.bottom, 2)
             ForEach(session.history.records.prefix(3)) { record in
-                HistoryRow(record: record,
-                           onOpen: { openRecord(record) },
-                           onDelete: { session.deleteFromHistory(record.id) })
+                historyRow(record)
             }
         }
         .padding(.horizontal, 10)
@@ -362,18 +396,41 @@ struct AssistantView: View {
                     Spacer()
                     Button("Done") { withAnimation(.snappy) { showsHistory = false } }
                         .buttonStyle(.borderless)
+                        .keyboardShortcut(.cancelAction)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(session.history.records) { record in
-                            HistoryRow(record: record,
-                                       onOpen: { openRecord(record) },
-                                       onDelete: { session.deleteFromHistory(record.id) })
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search Chats", text: $historyQuery)
+                        .textFieldStyle(.plain)
+                    if !historyQuery.isEmpty {
+                        Button { historyQuery = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                         }
+                        .buttonStyle(.plain)
                     }
-                    .padding(.horizontal, 10)
+                }
+                .font(.system(size: 13))
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.06)))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 6)
+                let found = session.history.records.filter { $0.matches(historyQuery) }
+                if found.isEmpty {
+                    Text("No chats match.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            ForEach(found) { record in
+                                historyRow(record)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                    }
                 }
                 Divider().opacity(0.5)
                 HStack {
@@ -429,6 +486,9 @@ struct AssistantView: View {
                 .padding(14)
             }
             .onChange(of: session.messages.last?.text) { _, _ in
+                proxy.scrollTo("bottom", anchor: .bottom)
+            }
+            .onChange(of: session.messages.last?.thinking) { _, _ in
                 proxy.scrollTo("bottom", anchor: .bottom)
             }
             .onChange(of: session.messages.count) { _, _ in
@@ -596,18 +656,30 @@ struct AssistantView: View {
     }
 }
 
-/// A past chat in the history: its first question, when, and who answered;
-/// a click opens it, the trash button deletes it.
+/// A past chat in the history: its name, when, and who answered; a click
+/// opens it, the pencil renames it, the trash button deletes it.
 private struct HistoryRow: View {
     let record: ChatRecord
+    let isCurrent: Bool
     let onOpen: () -> Void
+    let onRename: () -> Void
     let onDelete: () -> Void
     @State private var isHovered = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 2) {
             Button(action: onOpen) { label }
                 .buttonStyle(.plain)
+            Button(action: onRename) {
+                Image(systemName: "pencil")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .opacity(isHovered ? 1 : 0)
+            .help("Rename")
             Button(action: onDelete) {
                 Image(systemName: "trash")
                     .font(.system(size: 12))
@@ -621,11 +693,14 @@ private struct HistoryRow: View {
         .padding(.horizontal, 8)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.primary.opacity(isHovered ? 0.07 : 0))
+                .fill(Color.primary.opacity(isHovered ? 0.07 : (isCurrent ? 0.04 : 0)))
         )
+        .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .contextMenu {
             Button("Open", action: onOpen)
+            Button("Rename…", action: onRename)
+            Divider()
             Button("Delete", role: .destructive, action: onDelete)
         }
     }
@@ -640,6 +715,7 @@ private struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.title)
                     .lineLimit(1)
+                    .fontWeight(isCurrent ? .semibold : .regular)
                 Text(record.date, format: .relative(presentation: .named))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -701,10 +777,19 @@ private struct MessageBubble: View {
     var body: some View {
         HStack {
             if message.role == .user { Spacer(minLength: 40) }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 8) {
+                if let thinking = message.thinking, !thinking.isEmpty {
+                    ThinkingView(text: thinking, duration: message.thinkingDuration,
+                                 isThinking: isStreaming && message.text.isEmpty)
+                }
                 if message.text.isEmpty && isStreaming {
-                    ProgressView().controlSize(.small)
-                } else {
+                    if (message.thinking ?? "").isEmpty {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Thinking…").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                } else if !message.text.isEmpty {
                     Text(rendered)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
@@ -730,5 +815,65 @@ private struct MessageBubble: View {
     private var rendered: AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: message.text, options: options)) ?? AttributedString(message.text)
+    }
+}
+
+/// The model's thinking above its answer: open and growing while it
+/// thinks, and kept open after, so it can be read in full; a click on the
+/// title folds it.
+private struct ThinkingView: View {
+    let text: String
+    let duration: Double?
+    let isThinking: Bool
+    @AppStorage("chatThinkingExpanded") private var isExpanded = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                withAnimation(.snappy) { isExpanded.toggle() }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "brain")
+                        .symbolEffect(.pulse, isActive: isThinking)
+                    Text(title)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                }
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if isExpanded {
+                Text(rendered)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 10)
+                    .overlay(alignment: .leading) {
+                        Rectangle().fill(Color.secondary.opacity(0.35)).frame(width: 2)
+                    }
+            }
+        }
+        .contextMenu {
+            Button("Copy Thinking") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            }
+        }
+    }
+
+    private var title: String {
+        if isThinking { return String(localized: "Thinking…") }
+        guard let duration, duration >= 1 else { return String(localized: "Thoughts") }
+        let seconds = Int(duration.rounded())
+        return String(localized: "Thought for \(Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .narrow)))")
+    }
+
+    private var rendered: AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
 }

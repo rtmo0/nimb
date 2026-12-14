@@ -278,30 +278,67 @@ final class CodexServer: @unchecked Sendable {
 
 // MARK: - Claude Code's stream-json
 
-/// Reads a turn in Claude Code's stream-json: the answer as it streams, and a failure. AI Studio's
-/// SubscriptionReader, text only.
+/// Reads a turn in Claude Code's stream-json: the answer and the thinking as they stream, and a failure.
+/// AI Studio's SubscriptionReader.
 final class ClaudeStreamReader: @unchecked Sendable {
+    enum Piece {
+        case text(String)
+        case thinking(String)
+    }
+
     private let lock = NSLock()
     private var streamed = false
+    private var streamedThinking = false
+    /// A new thinking block after text or another block starts on its own paragraph.
+    private var thinkingBlockStarted = false
     private(set) var finished = false
     private(set) var failure: String?
 
-    func handle(_ line: String) -> String? {
+    func handle(_ line: String) -> Piece? {
         guard line.first == "{", let data = line.data(using: .utf8),
               let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
-        return lock.withLock { () -> String? in
+        return lock.withLock { () -> Piece? in
             switch event["type"] as? String {
             case "stream_event":
-                guard let inner = event["event"] as? [String: Any], inner["type"] as? String == "content_block_delta",
-                      let delta = inner["delta"] as? [String: Any], delta["type"] as? String == "text_delta",
-                      let text = delta["text"] as? String, !text.isEmpty else { return nil }
-                streamed = true
-                return text
+                guard let inner = event["event"] as? [String: Any] else { return nil }
+                if inner["type"] as? String == "content_block_start",
+                   (inner["content_block"] as? [String: Any])?["type"] as? String == "thinking" {
+                    thinkingBlockStarted = true
+                    return nil
+                }
+                guard inner["type"] as? String == "content_block_delta",
+                      let delta = inner["delta"] as? [String: Any] else { return nil }
+                switch delta["type"] as? String {
+                case "text_delta":
+                    guard let text = delta["text"] as? String, !text.isEmpty else { return nil }
+                    streamed = true
+                    return .text(text)
+                case "thinking_delta":
+                    guard var text = delta["thinking"] as? String, !text.isEmpty else { return nil }
+                    if thinkingBlockStarted, streamedThinking { text = "\n\n" + text }
+                    thinkingBlockStarted = false
+                    streamedThinking = true
+                    return .thinking(text)
+                default:
+                    return nil
+                }
             case "assistant":
-                guard !streamed, let message = event["message"] as? [String: Any],
+                guard let message = event["message"] as? [String: Any],
                       let content = message["content"] as? [[String: Any]] else { return nil }
+                if !streamedThinking, !streamed {
+                    // Without partial messages: the thinking now, the answer from the result event.
+                    let thinking = content.filter { $0["type"] as? String == "thinking" }
+                        .compactMap { $0["thinking"] as? String }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+                    if !thinking.isEmpty {
+                        streamedThinking = true
+                        return .thinking(thinking)
+                    }
+                }
+                guard !streamed else { return nil }
                 let text = content.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined()
-                return text.isEmpty ? nil : text
+                if text.isEmpty { return nil }
+                streamed = true
+                return .text(text)
             case "result":
                 finished = true
                 let isError = event["is_error"] as? Bool == true || (event["subtype"] as? String).map { $0 != "success" } == true
@@ -311,7 +348,7 @@ final class ClaudeStreamReader: @unchecked Sendable {
                     failure = said.isEmpty ? "Claude Code failed." : said
                 } else if !streamed, let result = event["result"] as? String, !result.isEmpty {
                     streamed = true
-                    return result
+                    return .text(result)
                 }
                 return nil
             default:
@@ -327,6 +364,7 @@ final class ClaudeStreamReader: @unchecked Sendable {
 final class AIJob: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = ""
+    private var thinking = ""
     private var done = false
     private var error: String?
     private var cancelled = false
@@ -334,6 +372,7 @@ final class AIJob: @unchecked Sendable {
     let started = Date()
 
     func append(_ text: String) { lock.withLock { buffer += text } }
+    func appendThinking(_ text: String) { lock.withLock { thinking += text } }
 
     func finish(_ error: String? = nil) {
         lock.withLock {
@@ -347,8 +386,9 @@ final class AIJob: @unchecked Sendable {
 
     func take() -> AIStreamChunk {
         lock.withLock {
-            let chunk = AIStreamChunk(text: buffer, done: done, error: error)
+            let chunk = AIStreamChunk(text: buffer, thinking: thinking, done: done, error: error)
             buffer = ""
+            thinking = ""
             return chunk
         }
     }
@@ -551,7 +591,9 @@ actor AIRunner {
         guard let path = await AIPrograms.locate(.claude) else { throw AIRunnerError(AIPrograms.notInstalled(.claude)) }
         var arguments = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                          "--include-partial-messages", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
-                         "--no-session-persistence", "--disable-slash-commands"]
+                         "--no-session-persistence", "--disable-slash-commands",
+                         // Newer models hide their thinking unless summaries are asked for; the chat shows them.
+                         "--settings", #"{"showThinkingSummaries":true}"#]
         let model = request.model.trimmingCharacters(in: .whitespaces)
         if !model.isEmpty { arguments += ["--model", model] }
         if let effort = request.effort, !effort.isEmpty { arguments += ["--effort", effort] }
@@ -570,7 +612,13 @@ actor AIRunner {
         let status = try await ProcessRunner.stream(
             URL(fileURLWithPath: path), arguments: arguments, environment: AIPrograms.environment,
             currentDirectory: folder, input: input, handle: handle,
-            onStdout: { line in if let text = reader.handle(line) { job.append(text) } },
+            onStdout: { line in
+                switch reader.handle(line) {
+                case .text(let text): job.append(text)
+                case .thinking(let text): job.appendThinking(text)
+                case nil: break
+                }
+            },
             onStderr: { errors.add($0) })
         if handle.isCancelled { return }
         if let failure = reader.failure { throw AIRunnerError(failure) }
@@ -591,6 +639,13 @@ actor AIRunner {
         server.onNotification { method, params in
             if let thread = params["threadId"] as? String, thread != state.threadID { return }
             switch method {
+            case "item/reasoning/summaryTextDelta", "item/reasoning/textDelta":
+                if let delta = params["delta"] as? String, !delta.isEmpty {
+                    job.appendThinking(delta)
+                }
+            case "item/reasoning/summaryPartAdded":
+                // Each part of the summary is a paragraph of its own.
+                if state.startThinkingPart() { job.appendThinking("\n\n") }
             case "item/agentMessage/delta":
                 if let delta = params["delta"] as? String, !delta.isEmpty {
                     state.said()
@@ -656,6 +711,8 @@ actor AIRunner {
         }
         var turn: [String: Any] = ["threadId": threadID, "input": input]
         if let effort = request.effort, !effort.isEmpty { turn["effort"] = effort }
+        // The fullest reasoning summary Codex gives: the chat shows it as the answer is thought out.
+        turn["summary"] = "detailed"
         _ = try await server.request("turn/start", turn)
         do {
             try await turnEnded.wait(timeout: 1800)
@@ -671,6 +728,7 @@ private final class TurnState: @unchecked Sendable {
     private var _threadID: String?
     private var _said = false
     private var _lastError: String?
+    private var _thinkingParts = 0
 
     var threadID: String? {
         get { lock.withLock { _threadID } }
@@ -680,6 +738,8 @@ private final class TurnState: @unchecked Sendable {
     var hasSaid: Bool { lock.withLock { _said } }
     var lastError: String? { lock.withLock { _lastError } }
     func said() { lock.withLock { _said = true } }
+    /// True from the second part of a reasoning summary on.
+    func startThinkingPart() -> Bool { lock.withLock { _thinkingParts += 1; return _thinkingParts > 1 } }
     func failed(_ message: String) { lock.withLock { _lastError = message } }
 }
 

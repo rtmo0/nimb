@@ -281,12 +281,12 @@ private struct HistorySettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             row(String(localized: "Chats: \(chats.records.count)"), empty: chats.records.isEmpty, kind: .chats) {
-                AssistantPanelController.shared.show()
+                AssistantPanelController.shared.showHistory()
             }
             row(String(localized: "Calls: \(calls.records.count)"), empty: calls.records.isEmpty, kind: .calls) {
                 CallPanelController.shared.show()
             }
-            SettingsNote("Kept on this Mac only. Open the chat or the Call Assistant and press the clock button to see them.")
+            SettingsNote("Kept on this Mac only. Show opens the list, where a chat can be opened, renamed or deleted.")
         }
         .confirmationDialog(confirming == .calls ? "Delete all calls?" : "Delete all chats?",
                             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),

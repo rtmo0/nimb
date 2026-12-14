@@ -115,10 +115,16 @@ final class AssistantSession: ObservableObject {
     @Published private(set) var isLoadingTranscript = false
     /// A question that got no answer, for the field to show again.
     @Published var failedQuestion: String?
+    /// The chat window shows the list of past chats in place of the conversation.
+    @Published var showsHistory = false
 
     /// The texts the chat has been given: kept for the whole conversation.
     private var context: [ChatAttachment] = []
     private var task: Task<Void, Never>?
+    /// The reply being written; a stopped or left one is no longer it.
+    private var currentReply: UUID?
+    /// When the reply being written began to think.
+    private var thinkingStarted: Date?
     private var transcriptTask: Task<Void, Never>?
     private let store = AIStore.shared
 
@@ -147,6 +153,7 @@ final class AssistantSession: ObservableObject {
     /// A page from Safari's Nimb button: attached to a new chat and asked about at once.
     func open(_ page: AssistantPageContext) {
         clearChat()
+        showsHistory = false
         let isVideo = VideoTranscript.isVideoPage(page.url)
         let request = page.request.trimmingCharacters(in: .whitespacesAndNewlines)
         let question: String = if !request.isEmpty {
@@ -238,45 +245,79 @@ final class AssistantSession: ObservableObject {
         let client = store.client(for: provider)
         let request = AIRequest(system: systemPrompt(), messages: history, images: images)
         isResponding = true
+        let replyID = messages[messages.count - 1].id
+        currentReply = replyID
+        thinkingStarted = nil
+        let conversation = conversationID
         task = Task { [weak self] in
             do {
-                for try await fragment in client.stream(request) {
-                    guard let self else { return }
-                    if let index = self.messages.indices.last { self.messages[index].text += fragment }
+                for try await event in client.events(request) {
+                    // A reply that was stopped, or whose chat was left, writes nothing more.
+                    guard let self, self.currentReply == replyID,
+                          let index = self.messages.lastIndex(where: { $0.id == replyID }) else { return }
+                    switch event {
+                    case .thinking(let text):
+                        if self.thinkingStarted == nil { self.thinkingStarted = Date() }
+                        self.messages[index].thinking = (self.messages[index].thinking ?? "") + text
+                    case .text(let text):
+                        if let started = self.thinkingStarted, self.messages[index].thinkingDuration == nil {
+                            self.messages[index].thinkingDuration = Date().timeIntervalSince(started)
+                        }
+                        self.messages[index].text += text
+                    }
                 }
             } catch {
-                self?.error = error.localizedDescription
+                guard let self, self.currentReply == replyID else { return }
+                self.error = error.localizedDescription
             }
-            guard let self else { return }
-            if let last = self.messages.last, last.role == .assistant, last.text.isEmpty {
-                // Nothing came back: the message and its files go back to the field.
-                self.messages.removeLast()
-                if let question = self.messages.popLast() {
-                    let returned = self.sentAttachments.removeValue(forKey: question.id) ?? []
-                    self.context.removeAll { item in returned.contains { $0.id == item.id } }
-                    self.attachments = returned + self.attachments
-                    self.failedQuestion = question.text
-                }
-            }
-            self.isResponding = false
-            self.saveToHistory()
+            guard let self, self.currentReply == replyID, self.conversationID == conversation else { return }
+            self.finishReply(replyID)
         }
+    }
+
+    /// The reply is over, finished or stopped: its thinking time is noted, an empty one gives its
+    /// question back to the field, and the chat is saved.
+    private func finishReply(_ replyID: UUID) {
+        currentReply = nil
+        isResponding = false
+        if let index = messages.lastIndex(where: { $0.id == replyID }), messages[index].thinkingDuration == nil,
+           let started = thinkingStarted {
+            messages[index].thinkingDuration = Date().timeIntervalSince(started)
+        }
+        thinkingStarted = nil
+        if let last = messages.last, last.id == replyID, last.text.isEmpty, (last.thinking ?? "").isEmpty {
+            // Nothing came back: the message and its files go back to the field.
+            messages.removeLast()
+            if let question = messages.popLast() {
+                let returned = sentAttachments.removeValue(forKey: question.id) ?? []
+                context.removeAll { item in returned.contains { $0.id == item.id } }
+                attachments = returned + attachments
+                failedQuestion = question.text
+            }
+        }
+        saveToHistory()
     }
 
     func stop() {
         task?.cancel()
+        task = nil
         transcriptTask?.cancel()
         isLoadingTranscript = false
+        if let reply = currentReply {
+            // What came before Stop stays, and is kept in the history.
+            finishReply(reply)
+        }
         isResponding = false
     }
 
     // MARK: History
 
     private func saveToHistory() {
-        guard messages.contains(where: { $0.role == .assistant && !$0.text.isEmpty }) else { return }
+        guard messages.contains(where: { $0.role == .assistant && !($0.text.isEmpty && ($0.thinking ?? "").isEmpty) }) else { return }
         let names = sentAttachments.mapValues { $0.map(\.name) }
+        let title = history.records.first { $0.id == conversationID }?.customTitle
         history.save(ChatRecord(id: conversationID, date: Date(), provider: provider.rawValue,
-                                messages: messages, attachmentNames: names))
+                                messages: messages, attachmentNames: names, customTitle: title))
     }
 
     /// Opens a past chat to read or go on with. Its files are not kept, only their names.
@@ -288,6 +329,14 @@ final class AssistantSession: ObservableObject {
             sentAttachments[id] = names.map { ChatAttachment.placeholder(name: $0) }
         }
     }
+
+    func renameInHistory(_ id: UUID, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        history.update(id) { $0.customTitle = name.isEmpty ? nil : name }
+    }
+
+    /// True for the chat on screen.
+    func isCurrent(_ record: ChatRecord) -> Bool { record.id == conversationID && !messages.isEmpty }
 
     func deleteFromHistory(_ id: UUID) {
         history.delete(id)

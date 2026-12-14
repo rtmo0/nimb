@@ -37,6 +37,13 @@ final class HistoryStore<Record: Codable & Identifiable>: ObservableObject where
         write()
     }
 
+    /// Changes a record in place, keeping its place in the list.
+    func update(_ id: UUID, _ change: (inout Record) -> Void) {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        change(&records[index])
+        write()
+    }
+
     func delete(_ id: UUID) {
         records.removeAll { $0.id == id }
         write()
@@ -78,11 +85,22 @@ struct ChatRecord: Codable, Identifiable, Equatable {
     var messages: [AIChatMessage]
     /// Names of the files and pages each message carried, by message id.
     var attachmentNames: [UUID: [String]] = [:]
+    /// A name the user gave the chat.
+    var customTitle: String?
 
     var title: String {
+        if let customTitle, !customTitle.trimmingCharacters(in: .whitespaces).isEmpty { return customTitle }
         let first = messages.first { $0.role == .user }?.text ?? ""
         let line = first.split(whereSeparator: \.isNewline).first.map(String.init) ?? first
         return line.isEmpty ? String(localized: "Chat") : String(line.prefix(80))
+    }
+
+    /// True when the title or any message has the text in it.
+    func matches(_ query: String) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return true }
+        return title.localizedCaseInsensitiveContains(query)
+            || messages.contains { $0.text.localizedCaseInsensitiveContains(query) }
     }
 }
 

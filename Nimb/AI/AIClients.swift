@@ -16,6 +16,21 @@ struct AIChatMessage: Codable, Identifiable, Equatable {
     var id = UUID()
     var role: Role
     var text: String
+    /// What the model thought before answering, as it shows it; never sent back to it.
+    var thinking: String?
+    /// How long it thought, in seconds.
+    var thinkingDuration: Double?
+
+    init(role: Role, text: String) {
+        self.role = role
+        self.text = text
+    }
+}
+
+/// A piece of a streamed reply.
+enum AIStreamEvent: Sendable {
+    case text(String)
+    case thinking(String)
 }
 
 struct AIRequest {
@@ -26,10 +41,30 @@ struct AIRequest {
 }
 
 protocol AIClient: Sendable {
-    /// Streams the reply as text fragments.
-    func stream(_ request: AIRequest) -> AsyncThrowingStream<String, Error>
+    /// Streams the reply: the model's thinking, where it shows it, and the answer.
+    func events(_ request: AIRequest) -> AsyncThrowingStream<AIStreamEvent, Error>
     /// The most text this model should get in one request; nil means no practical limit.
     var contextCharacterBudget: Int? { get }
+}
+
+extension AIClient {
+    /// Streams the answer alone, as text fragments.
+    func stream(_ request: AIRequest) -> AsyncThrowingStream<String, Error> {
+        let events = events(request)
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await event in events {
+                        if case .text(let text) = event { continuation.yield(text) }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
 }
 
 struct AIError: LocalizedError {
@@ -42,8 +77,8 @@ struct AIError: LocalizedError {
 /// Reads `data:` lines from an HTTP response body and hands each payload over.
 private func readEventStream(
     _ request: URLRequest,
-    continuation: AsyncThrowingStream<String, Error>.Continuation,
-    handle: @escaping (String) throws -> String?
+    continuation: AsyncThrowingStream<AIStreamEvent, Error>.Continuation,
+    handle: @escaping (String) throws -> [AIStreamEvent]
 ) async {
     do {
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
@@ -58,7 +93,12 @@ private func readEventStream(
             guard line.hasPrefix("data:") else { continue }
             let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
             if payload == "[DONE]" { break }
-            if let text = try handle(payload), !text.isEmpty { continuation.yield(text) }
+            for event in try handle(payload) {
+                switch event {
+                case .text(let text) where text.isEmpty, .thinking(let text) where text.isEmpty: continue
+                default: continuation.yield(event)
+                }
+            }
         }
         continuation.finish()
     } catch is CancellationError {
@@ -87,6 +127,22 @@ private func apiErrorMessage(status: Int, body: String) -> String {
 private func json(_ payload: String) -> [String: Any]? {
     guard let data = payload.data(using: .utf8) else { return nil }
     return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+}
+
+/// Puts each thinking block after the first on a paragraph of its own.
+private final class ThinkingBlocks: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    private var pending = false
+
+    func started() { lock.withLock { count += 1; pending = true } }
+
+    func prefix() -> String {
+        lock.withLock {
+            defer { pending = false }
+            return pending && count > 1 ? "\n\n" : ""
+        }
+    }
 }
 
 // MARK: - Claude (Anthropic Messages API, raw HTTP)
@@ -119,7 +175,7 @@ struct AnthropicClient: AIClient {
         return request
     }
 
-    func stream(_ chat: AIRequest) -> AsyncThrowingStream<String, Error> {
+    func events(_ chat: AIRequest) -> AsyncThrowingStream<AIStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -132,6 +188,8 @@ struct AnthropicClient: AIClient {
                         "messages": chat.messages.map { ["role": $0.role.rawValue, "content": $0.text] },
                         // Page questions are reading, not hard reasoning; medium keeps replies quick.
                         "output_config": ["effort": effort ?? "medium"],
+                        // The thinking is hidden by default on current models; a summary of it is shown in the chat.
+                        "thinking": ["type": "adaptive", "display": "summarized"],
                     ]
                     var beta: String?
                     if Self.fallbackModels.contains(modelID) {
@@ -140,24 +198,34 @@ struct AnthropicClient: AIClient {
                         beta = "server-side-fallback-2026-07-01"
                     }
                     let request = try makeRequest(path: "/messages", method: "POST", body: body, beta: beta)
+                    let blocks = ThinkingBlocks()
                     await readEventStream(request, continuation: continuation) { payload in
-                        guard let event = json(payload), let type = event["type"] as? String else { return nil }
+                        guard let event = json(payload), let type = event["type"] as? String else { return [] }
                         switch type {
+                        case "content_block_start":
+                            if (event["content_block"] as? [String: Any])?["type"] as? String == "thinking" { blocks.started() }
+                            return []
                         case "content_block_delta":
-                            // Thinking deltas are skipped; only the answer text is shown.
-                            guard let delta = event["delta"] as? [String: Any],
-                                  delta["type"] as? String == "text_delta" else { return nil }
-                            return delta["text"] as? String
+                            guard let delta = event["delta"] as? [String: Any] else { return [] }
+                            switch delta["type"] as? String {
+                            case "text_delta":
+                                return [.text(delta["text"] as? String ?? "")]
+                            case "thinking_delta":
+                                guard let text = delta["thinking"] as? String, !text.isEmpty else { return [] }
+                                return [.thinking(blocks.prefix() + text)]
+                            default:
+                                return []
+                            }
                         case "message_delta":
                             if let delta = event["delta"] as? [String: Any], delta["stop_reason"] as? String == "refusal" {
-                                return "\n\n" + String(localized: "(Claude declined to continue this answer.)")
+                                return [.text("\n\n" + String(localized: "(Claude declined to continue this answer.)"))]
                             }
-                            return nil
+                            return []
                         case "error":
                             let error = event["error"] as? [String: Any]
                             throw AIError(message: error?["message"] as? String ?? String(localized: "Claude reported an error."))
                         default:
-                            return nil
+                            return []
                         }
                     }
                 } catch {
@@ -219,7 +287,7 @@ struct DeepSeekClient: AIClient {
         }
     }
 
-    func stream(_ chat: AIRequest) -> AsyncThrowingStream<String, Error> {
+    func events(_ chat: AIRequest) -> AsyncThrowingStream<AIStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -236,13 +304,17 @@ struct DeepSeekClient: AIClient {
                     ]
                     let request = try Self.request("/chat/completions", apiKey: apiKey, body: body)
                     await readEventStream(request, continuation: continuation) { payload in
-                        guard let event = json(payload) else { return nil }
+                        guard let event = json(payload) else { return [] }
                         if let error = event["error"] as? [String: Any] {
                             throw AIError(message: error["message"] as? String ?? String(localized: "DeepSeek reported an error."))
                         }
-                        // The reasoner's thinking (reasoning_content) is skipped; only the answer is shown.
+                        // The reasoner streams its thinking (reasoning_content) before the answer.
                         let choice = (event["choices"] as? [[String: Any]])?.first
-                        return (choice?["delta"] as? [String: Any])?["content"] as? String
+                        let delta = choice?["delta"] as? [String: Any]
+                        var events: [AIStreamEvent] = []
+                        if let thinking = delta?["reasoning_content"] as? String { events.append(.thinking(thinking)) }
+                        if let text = delta?["content"] as? String { events.append(.text(text)) }
+                        return events
                     }
                 } catch {
                     continuation.finish(throwing: error)
@@ -278,7 +350,7 @@ struct SubscriptionClient: AIClient {
         return "The conversation so far:\n" + earlier.joined(separator: "\n\n") + "\n\nNow answer this:\n" + last
     }
 
-    func stream(_ chat: AIRequest) -> AsyncThrowingStream<String, Error> {
+    func events(_ chat: AIRequest) -> AsyncThrowingStream<AIStreamEvent, Error> {
         var system = chat.system
         var prompt = Self.prompt(messages: chat.messages)
         // Claude Code takes its instructions as an argument, and arguments are limited in size: a long page
@@ -300,7 +372,8 @@ struct SubscriptionClient: AIClient {
                 await withTaskCancellationHandler {
                     while !Task.isCancelled {
                         let chunk = await service.poll(id)
-                        if !chunk.text.isEmpty { continuation.yield(chunk.text) }
+                        if !chunk.thinking.isEmpty { continuation.yield(.thinking(chunk.thinking)) }
+                        if !chunk.text.isEmpty { continuation.yield(.text(chunk.text)) }
                         if chunk.done {
                             if let error = chunk.error {
                                 continuation.finish(throwing: AIError(message: error))

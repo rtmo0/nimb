@@ -100,12 +100,25 @@ public struct AIImageInput: Codable, Sendable, Equatable {
 /// What an answer added since the last poll.
 public struct AIStreamChunk: Codable, Sendable {
     public var text: String
+    /// The model's reasoning since the last poll, as the program shows it (a readable summary).
+    public var thinking: String
     public var done: Bool
     public var error: String?
 
-    public init(text: String, done: Bool, error: String? = nil) {
+    public init(text: String, thinking: String = "", done: Bool, error: String? = nil) {
         self.text = text
+        self.thinking = thinking
         self.done = done
         self.error = error
+    }
+
+    private enum CodingKeys: String, CodingKey { case text, thinking, done, error }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        text = try container.decode(String.self, forKey: .text)
+        thinking = try container.decodeIfPresent(String.self, forKey: .thinking) ?? ""
+        done = try container.decode(Bool.self, forKey: .done)
+        error = try container.decodeIfPresent(String.self, forKey: .error)
     }
 }
