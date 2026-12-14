@@ -49,6 +49,16 @@ actor MediaQueue {
     func cancel(_ id: String) async {
         if let handle = running[id] {
             handle.cancel()
+            // Shown as cancelled at once, whatever step it was at (getting the
+            // tools can take a while); the stopped run can no longer change it.
+            update(id) { job in
+                guard job.state.isActive else { return }
+                job.state = .cancelled
+                job.progress = nil
+                job.speedBytesPerSecond = nil
+                job.finishedAt = Date()
+            }
+            await save()
         } else {
             update(id) { job in
                 guard job.state.isActive else { return }
@@ -253,6 +263,8 @@ actor MediaQueue {
 
     private func update(_ id: String, _ change: (inout MediaJob) -> Void) {
         guard let index = jobs.firstIndex(where: { $0.id == id }) else { return }
+        // A cancelled run's last output and its failure do not bring it back.
+        if jobs[index].state == .cancelled, running[id]?.isCancelled == true { return }
         change(&jobs[index])
     }
 

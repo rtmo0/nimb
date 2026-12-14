@@ -2896,6 +2896,11 @@ function setupMediaDownloads(tab, showStatus) {
     let doneTimer = null;
     let sawJob = false;
     let currentJob = null;
+    // Cancel was pressed before Nimb reported the download: cancel it when it does.
+    let cancelPending = false;
+    let cancelPendingSince = 0;
+    // Downloads cancelled here: the app may report them running a moment longer.
+    const cancelledIDs = new Set();
 
     for (const kind of ['audio', 'video']) {
         const { select } = rows[kind];
@@ -2975,10 +2980,16 @@ function setupMediaDownloads(tab, showStatus) {
             jobs = Array.isArray(response?.jobs) ? response.jobs : [];
         } catch (_) { /* The app may still be starting. */ }
         const mine = jobs
+            .filter((job) => !cancelledIDs.has(job.id))
             .filter((job) => job.url === tab.url
                 && ((startedAt && job.createdAt >= startedAt - 5000) || MEDIA_ACTIVE_STATES.has(job.state)))
             .sort((a, b) => b.createdAt - a.createdAt)[0];
-        if (mine) {
+        if (mine && cancelPending && MEDIA_ACTIVE_STATES.has(mine.state) && mine.id) {
+            cancelPending = false;
+            cancel(mine);
+            return;
+        }
+        if (mine && !cancelPending) {
             sawJob = true;
             showStatus('');
             render(mine);
@@ -2989,6 +3000,8 @@ function setupMediaDownloads(tab, showStatus) {
             showStatus(t('popup_media_no_news', undefined, 'Nimb has not started the download yet. Open Downloads from the menu bar.'));
         }
         clearTimeout(timer);
+        if (cancelPending && !mine && Date.now() - cancelPendingSince < 60000) { timer = setTimeout(poll, 700); return; }
+        if (cancelPending && !mine) cancelPending = false;
         if (keepGoing) timer = setTimeout(poll, 700);
         else if (!mine && startedAt && !sawJob) { startedAt = 0; render(null); }
     };
@@ -2996,6 +3009,7 @@ function setupMediaDownloads(tab, showStatus) {
     const start = async (kind) => {
         startedAt = Date.now();
         sawJob = false;
+        cancelPending = false;
         showStatus('');
         render({ state: 'queued', kind, progress: -1, title: '' });
         try {
@@ -3011,7 +3025,17 @@ function setupMediaDownloads(tab, showStatus) {
     };
 
     const cancel = async (job) => {
-        if (!job.id) return;
+        // The button is free again at once; the app stops the download behind it.
+        startedAt = startedAt || Date.now();
+        render({ ...job, state: 'cancelled' });
+        if (job.id) cancelledIDs.add(job.id);
+        if (!job.id) {
+            cancelPending = true;
+            cancelPendingSince = Date.now();
+            clearTimeout(timer);
+            timer = setTimeout(poll, 300);
+            return;
+        }
         try {
             await browser.runtime.sendNativeMessage('application.id', { action: 'cancelMediaDownload', id: job.id });
         } catch (error) {
