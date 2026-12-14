@@ -1337,3 +1337,13 @@ html, body { height: auto; }
 .media-row .label { font-size: 14px; }
 .media-row select { font: inherit; font-size: 13px; width: 112px; }
 .media-row .btn-compact { min-width: 84px; }
+
+.empty-note {
+    margin: 4px 0 2px;
+    padding: 14px 14px 12px;
+    border-radius: 12px;
+    background: var(--group);
+    text-align: center;
+}
+.empty-note-title { font-weight: 600; margin-bottom: 4px; }
+.empty-note[hidden], #blocker-group[hidden], #blocker-section[hidden] { display: none !important; }

@@ -798,5 +798,11 @@
   },
   "popup_media_dismiss": {
     "message": "ОК"
+  },
+  "popup_no_site_title": {
+    "message": "Сайт не открыт"
+  },
+  "popup_no_site_hint": {
+    "message": "Откройте сайт, чтобы включать или выключать блокировку на нём."
   }
 }

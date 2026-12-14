@@ -3618,7 +3618,16 @@ async function refreshUi(options = {}) {
     host = pageSupport.host;
     void showYouTubeQuality(host);
 
-    if (hostEl) hostEl.textContent = host || '—';
+    if (hostEl) hostEl.textContent = host || 'Nimb';
+    const noSite = !pageSupport.supported;
+    for (const id of ['blocker-group', 'blocker-section']) {
+        const el = document.getElementById(id);
+        if (el) el.hidden = noSite;
+    }
+    const noSiteNote = document.getElementById('no-site-note');
+    if (noSiteNote) noSiteNote.hidden = !noSite;
+    const statusDot = document.getElementById('blocking-status');
+    if (statusDot) statusDot.classList.toggle('gone', noSite);
 
     if (!pageSupport.supported) {
         setStatus(t('popup_status_unsupported', undefined, 'Unsupported'), 'neutral');

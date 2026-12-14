@@ -813,5 +813,11 @@
   },
   "popup_media_dismiss": {
     "message": "OK"
+  },
+  "popup_no_site_title": {
+    "message": "No website open"
+  },
+  "popup_no_site_hint": {
+    "message": "Open a website to turn blocking on or off for it."
   }
 }

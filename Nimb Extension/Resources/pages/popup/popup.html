@@ -48,8 +48,12 @@
             </button>
         </div>
         <div class="pane" data-pane="protect" role="tabpanel">
-        <div class="group-title" data-i18n="popup_group_blocker">Blocker</div>
-        <div class="section">
+        <div id="no-site-note" class="empty-note" hidden>
+            <div class="empty-note-title" data-i18n="popup_no_site_title">No website open</div>
+            <div class="hint" data-i18n="popup_no_site_hint">Open a website to turn blocking on or off for it.</div>
+        </div>
+        <div id="blocker-group" class="group-title" data-i18n="popup_group_blocker">Blocker</div>
+        <div id="blocker-section" class="section">
             <div class="toggle-row">
                 <div id="site-enabled-title" class="label" data-i18n="popup_site_enabled">Blocking on this site</div>
                 <label class="switch" for="site-enabled-toggle">
