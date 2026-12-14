@@ -31,6 +31,8 @@ struct AIChatMessage: Codable, Identifiable, Equatable {
 enum AIStreamEvent: Sendable {
     case text(String)
     case thinking(String)
+    /// What the model is doing now, such as "thinking" or "search"; nil once it writes the answer.
+    case status(String?)
 }
 
 struct AIRequest {
@@ -370,8 +372,13 @@ struct SubscriptionClient: AIClient {
                     return
                 }
                 await withTaskCancellationHandler {
+                    var lastStatus: String?
                     while !Task.isCancelled {
                         let chunk = await service.poll(id)
+                        if chunk.status != lastStatus {
+                            lastStatus = chunk.status
+                            continuation.yield(.status(chunk.status))
+                        }
                         if !chunk.thinking.isEmpty { continuation.yield(.thinking(chunk.thinking)) }
                         if !chunk.text.isEmpty { continuation.yield(.text(chunk.text)) }
                         if chunk.done {

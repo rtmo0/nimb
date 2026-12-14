@@ -110,6 +110,8 @@ final class AssistantSession: ObservableObject {
     /// Attached to the next message.
     @Published var attachments: [ChatAttachment] = []
     @Published private(set) var isResponding = false
+    /// What the model is doing while it answers, as its program reports it: "thinking", "search", "working".
+    @Published private(set) var activity: String?
     @Published var error: String?
     /// True while yt-dlp reads a video's captions.
     @Published private(set) var isLoadingTranscript = false
@@ -248,6 +250,7 @@ final class AssistantSession: ObservableObject {
         let replyID = messages[messages.count - 1].id
         currentReply = replyID
         thinkingStarted = nil
+        activity = nil
         let conversation = conversationID
         task = Task { [weak self] in
             do {
@@ -256,6 +259,8 @@ final class AssistantSession: ObservableObject {
                     guard let self, self.currentReply == replyID,
                           let index = self.messages.lastIndex(where: { $0.id == replyID }) else { return }
                     switch event {
+                    case .status(let status):
+                        self.activity = status
                     case .thinking(let text):
                         if self.thinkingStarted == nil { self.thinkingStarted = Date() }
                         self.messages[index].thinking = (self.messages[index].thinking ?? "") + text
@@ -280,6 +285,7 @@ final class AssistantSession: ObservableObject {
     private func finishReply(_ replyID: UUID) {
         currentReply = nil
         isResponding = false
+        activity = nil
         if let index = messages.lastIndex(where: { $0.id == replyID }), messages[index].thinkingDuration == nil,
            let started = thinkingStarted {
             messages[index].thinkingDuration = Date().timeIntervalSince(started)

@@ -102,22 +102,26 @@ public struct AIStreamChunk: Codable, Sendable {
     public var text: String
     /// The model's reasoning since the last poll, as the program shows it (a readable summary).
     public var thinking: String
+    /// What the program is doing now, such as "thinking" or "search:<query>"; nil when only writing.
+    public var status: String?
     public var done: Bool
     public var error: String?
 
-    public init(text: String, thinking: String = "", done: Bool, error: String? = nil) {
+    public init(text: String, thinking: String = "", status: String? = nil, done: Bool, error: String? = nil) {
         self.text = text
         self.thinking = thinking
+        self.status = status
         self.done = done
         self.error = error
     }
 
-    private enum CodingKeys: String, CodingKey { case text, thinking, done, error }
+    private enum CodingKeys: String, CodingKey { case text, thinking, status, done, error }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         text = try container.decode(String.self, forKey: .text)
         thinking = try container.decodeIfPresent(String.self, forKey: .thinking) ?? ""
+        status = try container.decodeIfPresent(String.self, forKey: .status)
         done = try container.decode(Bool.self, forKey: .done)
         error = try container.decodeIfPresent(String.self, forKey: .error)
     }

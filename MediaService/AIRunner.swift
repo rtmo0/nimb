@@ -372,6 +372,9 @@ final class AIJob: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = ""
     private var thinking = ""
+    private var hasThought = false
+    private var thinkingBreak = false
+    private var status: String?
     private var done = false
     private var error: String?
     private var cancelled = false
@@ -379,7 +382,21 @@ final class AIJob: @unchecked Sendable {
     let started = Date()
 
     func append(_ text: String) { lock.withLock { buffer += text } }
-    func appendThinking(_ text: String) { lock.withLock { thinking += text } }
+    func appendThinking(_ text: String) {
+        guard !text.isEmpty else { return }
+        lock.withLock {
+            if thinkingBreak, hasThought { thinking += "\n\n" }
+            thinkingBreak = false
+            hasThought = true
+            thinking += text
+        }
+    }
+
+    /// The next thinking starts a paragraph of its own.
+    func breakThinking() { lock.withLock { thinkingBreak = true } }
+
+    /// What the program is doing now; nil when it is writing the answer.
+    func setStatus(_ status: String?) { lock.withLock { self.status = status } }
 
     func finish(_ error: String? = nil) {
         lock.withLock {
@@ -393,7 +410,7 @@ final class AIJob: @unchecked Sendable {
 
     func take() -> AIStreamChunk {
         lock.withLock {
-            let chunk = AIStreamChunk(text: buffer, thinking: thinking, done: done, error: error)
+            let chunk = AIStreamChunk(text: buffer, thinking: thinking, status: status, done: done, error: error)
             buffer = ""
             thinking = ""
             return chunk
@@ -568,6 +585,8 @@ actor AIRunner {
         }
         let id = UUID().uuidString
         let job = AIJob()
+        // Until the first words, the program is reading and thinking.
+        job.setStatus("thinking")
         jobs[id] = job
         Task.detached {
             do {
@@ -621,8 +640,12 @@ actor AIRunner {
             currentDirectory: folder, input: input, handle: handle,
             onStdout: { line in
                 switch reader.handle(line) {
-                case .text(let text): job.append(text)
-                case .thinking(let text): job.appendThinking(text)
+                case .text(let text):
+                    job.setStatus(nil)
+                    job.append(text)
+                case .thinking(let text):
+                    job.setStatus("thinking")
+                    job.appendThinking(text)
                 case nil: break
                 }
             },
@@ -652,9 +675,50 @@ actor AIRunner {
                 }
             case "item/reasoning/summaryPartAdded":
                 // Each part of the summary is a paragraph of its own.
-                if state.startThinkingPart() { job.appendThinking("\n\n") }
+                job.breakThinking()
+            case "item/started":
+                let item = params["item"] as? [String: Any] ?? [:]
+                let id = item["id"] as? String ?? ""
+                switch item["type"] as? String {
+                case "reasoning":
+                    job.breakThinking()
+                    job.setStatus("thinking")
+                case "agentMessage":
+                    // A note on what it is about to do ("I'll check the prices") belongs with the thinking.
+                    if item["phase"] as? String == "commentary" {
+                        state.markCommentary(id)
+                        job.breakThinking()
+                        job.setStatus("thinking")
+                    } else {
+                        job.setStatus(nil)
+                    }
+                case "webSearch":
+                    job.setStatus("search")
+                case "userMessage", nil:
+                    break
+                default:
+                    job.setStatus("working")
+                }
+            case "item/completed":
+                let item = params["item"] as? [String: Any] ?? [:]
+                if item["type"] as? String == "webSearch" {
+                    let action = item["action"] as? [String: Any]
+                    var queries = (action?["queries"] as? [String] ?? []).filter { !$0.isEmpty }
+                    if queries.isEmpty, let query = (action?["query"] as? String) ?? (item["query"] as? String), !query.isEmpty {
+                        queries = [query]
+                    }
+                    if let url = action?["url"] as? String, !url.isEmpty { queries.append(url) }
+                    if !queries.isEmpty {
+                        job.breakThinking()
+                        job.appendThinking(queries.map { "🔍 " + $0 }.joined(separator: "\n"))
+                        job.breakThinking()
+                    }
+                    job.setStatus("thinking")
+                }
             case "item/agentMessage/delta":
-                if let delta = params["delta"] as? String, !delta.isEmpty {
+                if let delta = params["delta"] as? String, !delta.isEmpty, state.isCommentary(params["itemId"] as? String) {
+                    job.appendThinking(delta)
+                } else if let delta = params["delta"] as? String, !delta.isEmpty {
                     state.said()
                     job.append(delta)
                 }
@@ -735,7 +799,7 @@ private final class TurnState: @unchecked Sendable {
     private var _threadID: String?
     private var _said = false
     private var _lastError: String?
-    private var _thinkingParts = 0
+    private var _commentary: Set<String> = []
 
     var threadID: String? {
         get { lock.withLock { _threadID } }
@@ -746,7 +810,8 @@ private final class TurnState: @unchecked Sendable {
     var lastError: String? { lock.withLock { _lastError } }
     func said() { lock.withLock { _said = true } }
     /// True from the second part of a reasoning summary on.
-    func startThinkingPart() -> Bool { lock.withLock { _thinkingParts += 1; return _thinkingParts > 1 } }
+    func markCommentary(_ id: String) { lock.withLock { _ = _commentary.insert(id) } }
+    func isCommentary(_ id: String?) -> Bool { lock.withLock { id.map(_commentary.contains) ?? false } }
     func failed(_ message: String) { lock.withLock { _lastError = message } }
 }
 

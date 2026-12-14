@@ -474,7 +474,9 @@ struct AssistantView: View {
                             if let files = session.sentAttachments[message.id] {
                                 AttachmentChips(attachments: files)
                             }
-                            MessageBubble(message: message, isStreaming: session.isResponding && message.id == session.messages.last?.id)
+                            MessageBubble(message: message,
+                                          isStreaming: session.isResponding && message.id == session.messages.last?.id,
+                                          activity: session.activity)
                         }
                         .id(message.id)
                     }
@@ -776,6 +778,7 @@ private struct AttachmentChips: View {
 private struct MessageBubble: View {
     let message: AIChatMessage
     let isStreaming: Bool
+    var activity: String?
 
     var body: some View {
         HStack {
@@ -783,19 +786,15 @@ private struct MessageBubble: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let thinking = message.thinking, !thinking.isEmpty {
                     ThinkingView(text: thinking, duration: message.thinkingDuration,
-                                 isThinking: isStreaming && message.text.isEmpty)
+                                 isThinking: isStreaming && (message.text.isEmpty || activity != nil))
                 }
-                if message.text.isEmpty && isStreaming {
-                    if (message.thinking ?? "").isEmpty {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text("Thinking…").font(.callout).foregroundStyle(.secondary)
-                        }
-                    }
-                } else if !message.text.isEmpty {
+                if !message.text.isEmpty {
                     Text(rendered)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if isStreaming, let label = activityLabel {
+                    ActivityRow(label: label)
                 }
             }
             .padding(.horizontal, message.role == .user ? 10 : 0)
@@ -818,6 +817,39 @@ private struct MessageBubble: View {
     private var rendered: AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: message.text, options: options)) ?? AttributedString(message.text)
+    }
+
+    /// While the reply is written: what the model is doing, when it is not writing words.
+    private var activityLabel: String? {
+        switch activity {
+        case "search": return String(localized: "Searching the web…")
+        case "working": return String(localized: "Working…")
+        case "thinking": return String(localized: "Thinking…")
+        default:
+            // Providers that do not say: thinking until the first words come.
+            return message.text.isEmpty ? String(localized: "Thinking…") : nil
+        }
+    }
+}
+
+/// A small spinner with what the model is doing, under the reply as it is written.
+private struct ActivityRow: View {
+    let label: String
+    @State private var started = Date()
+
+    var body: some View {
+        HStack(spacing: 7) {
+            ProgressView().controlSize(.small)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let seconds = Int(context.date.timeIntervalSince(started))
+                Text(seconds >= 3 ? "\(label) \(seconds)s" : label)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+        }
+        .onChange(of: label) { _, _ in started = Date() }
+        .transition(.opacity)
     }
 }
 
@@ -869,7 +901,8 @@ private struct ThinkingView: View {
     }
 
     private var title: String {
-        if isThinking { return String(localized: "Thinking…") }
+        // The spinner under the reply says what it is doing; the title stays put.
+        if isThinking { return String(localized: "Thoughts") }
         guard let duration, duration >= 1 else { return String(localized: "Thoughts") }
         let seconds = Int(duration.rounded())
         return String(localized: "Thought for \(Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .narrow)))")
