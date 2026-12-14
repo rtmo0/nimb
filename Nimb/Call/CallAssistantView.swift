@@ -110,6 +110,8 @@ struct CallAssistantView: View {
         .frame(minWidth: 360, minHeight: 220)
         .ignoresSafeArea(.container, edges: .top)
         .task { await session.loadChoices() }
+        // Whether the chosen provider is signed in: asked each time the window opens, as the chat does.
+        .task { await ai.refresh() }
         .translationTask(session.translationDownload) { translation in
             await session.downloadTranslation(translation)
         }
@@ -220,7 +222,7 @@ struct CallAssistantView: View {
                         Text(ai.isReady(kind) ? ai.displayName(kind) : kind.title).tag(kind)
                     }
                 }
-                if !ai.isReady(ai.activeProvider) {
+                if ai.needsConnecting(ai.activeProvider) {
                     HStack {
                         Label("Not connected", systemImage: "exclamationmark.circle.fill")
                             .foregroundStyle(.orange)

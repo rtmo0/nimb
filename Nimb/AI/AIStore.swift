@@ -167,6 +167,14 @@ final class AIStore: ObservableObject {
         return status[kind]?.signedIn == true
     }
 
+    /// True only when it is known that the provider cannot answer: no key, or a check found it signed out.
+    /// Before the first check it is not known, and nothing is said.
+    func needsConnecting(_ kind: AIProviderKind) -> Bool {
+        if usesKey(kind) { return !hasKey(kind) }
+        guard let known = status[kind] else { return false }
+        return !known.signedIn
+    }
+
     /// The provider every feature uses.
     func provider(for feature: AIFeature) -> AIProviderKind? { activeProvider }
 
