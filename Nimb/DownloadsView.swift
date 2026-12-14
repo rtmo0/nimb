@@ -37,6 +37,10 @@ struct DownloadsView: View {
             footer
         }
         .frame(minWidth: 300, idealWidth: WindowStack.width, minHeight: 220, idealHeight: 440)
+        // As tall as the list wants, within the column's bounds.
+        .onChange(of: manager.jobs.count, initial: true) { _, count in
+            WindowStack.shared.setPreferredHeight(CGFloat(200 + 62 * count), rank: 1)
+        }
         .ignoresSafeArea(.container, edges: .top)
         .liquidGlassWindow()
         .onAppear { manager.viewAppeared() }

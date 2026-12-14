@@ -1,6 +1,6 @@
 {
   "popup_site_enabled": {
-    "message": "Nimb on this site"
+    "message": "Blocking on this site"
   },
   "context_menu_zap_element": {
     "message": "Zap Element",
@@ -360,10 +360,10 @@
     "message": "Media"
   },
   "popup_media_audio": {
-    "message": "Audio to Music"
+    "message": "Audio"
   },
   "popup_media_video": {
-    "message": "Download Video"
+    "message": "Video"
   },
   "popup_media_sending": {
     "message": "Sending to Nimb…"
@@ -716,46 +716,54 @@
     "message": "Connect ChatGPT ›",
     "description": "Popup link to AI settings"
   },
-    "popup_youtube_quality_wifi": {
-        "message": "Video quality"
-    },
-    "popup_youtube_quality_mobile": {
-        "message": "On a hotspot"
-    },
-    "popup_media_state_queued": {
-        "message": "Waiting to start…"
-    },
-    "popup_media_state_tools": {
-        "message": "Getting download tools…"
-    },
-    "popup_media_state_downloading": {
-        "message": "Downloading"
-    },
-    "popup_media_state_converting": {
-        "message": "Converting…"
-    },
-    "popup_media_state_music": {
-        "message": "Adding to Music…"
-    },
-    "popup_media_state_finished": {
-        "message": "Done"
-    },
-    "popup_media_state_failed": {
-        "message": "Download failed"
-    },
-    "popup_media_state_cancelled": {
-        "message": "Cancelled"
-    },
-    "popup_media_done_music": {
-        "message": "Added to Music"
-    },
-    "popup_media_done_audio": {
-        "message": "Saved to Music › Nimb"
-    },
-    "popup_media_done_video": {
-        "message": "Saved to Movies › Nimb"
-    },
-    "popup_media_no_news": {
-        "message": "Nimb has not started the download yet. Open Downloads from the menu bar."
+  "popup_youtube_quality_wifi": {
+    "message": "Video quality"
+  },
+  "popup_youtube_quality_mobile": {
+    "message": "On a hotspot"
+  },
+  "popup_media_state_queued": {
+    "message": "Waiting to start…"
+  },
+  "popup_media_state_tools": {
+    "message": "Getting download tools…"
+  },
+  "popup_media_state_downloading": {
+    "message": "Downloading"
+  },
+  "popup_media_state_converting": {
+    "message": "Converting…"
+  },
+  "popup_media_state_music": {
+    "message": "Adding to Music…"
+  },
+  "popup_media_state_finished": {
+    "message": "Done"
+  },
+  "popup_media_state_failed": {
+    "message": "Download failed"
+  },
+  "popup_media_state_cancelled": {
+    "message": "Cancelled"
+  },
+  "popup_media_done_music": {
+    "message": "Added to Music"
+  },
+  "popup_media_done_audio": {
+    "message": "Saved to Music › Nimb"
+  },
+  "popup_media_done_video": {
+    "message": "Saved to Movies › Nimb"
+  },
+  "popup_media_no_news": {
+    "message": "Nimb has not started the download yet. Open Downloads from the menu bar."
+  },
+  "popup_blocked_count": {
+    "message": "Blocked: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
     }
+  }
 }

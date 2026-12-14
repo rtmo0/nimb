@@ -2797,12 +2797,42 @@ async function setupMediaSection() {
         status.textContent = text || '';
     };
 
-    // The Music player and Apple Music search live in the menu bar; the
-    // popup keeps only what acts on this page.
-    if (isWebPage) {
+    // Download shows only where there is something to download: a known
+    // video site, or a page playing audio or video.
+    parts.web = isWebPage && (isVideoPageURL(tab.url) || await pageHasMedia(tab));
+    if (parts.web) {
         setupMediaDownloads(tab, showStatus);
     }
     refreshVisibility();
+}
+
+const VIDEO_PAGE_PATTERNS = [
+    /^https?:\/\/(www\.|m\.|music\.)?youtube\.com\/(watch|shorts\/|live\/)/i,
+    /^https?:\/\/youtu\.be\//i,
+    /^https?:\/\/(www\.)?vimeo\.com\/\d+/i,
+    /^https?:\/\/(www\.)?rutube\.ru\/(video|shorts)\//i,
+    /^https?:\/\/(www\.)?(vk\.com|vkvideo\.ru)\/(video|clip)/i,
+    /^https?:\/\/(www\.)?(x|twitter)\.com\/[^/]+\/status\/\d+/i,
+    /^https?:\/\/(www\.)?tiktok\.com\/@[^/]+\/video\//i,
+    /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p)\//i,
+    /^https?:\/\/(www\.)?soundcloud\.com\/[^/]+\/[^/]+/i,
+    /^https?:\/\/(www\.)?twitch\.tv\/(videos\/|[^/]+\/clip\/)/i,
+    /^https?:\/\/(www\.)?dailymotion\.com\/video\//i,
+    /^https?:\/\/[^/]+\.bandcamp\.com\/(track|album)\//i,
+];
+
+function isVideoPageURL(url) {
+    return typeof url === 'string' && VIDEO_PAGE_PATTERNS.some((pattern) => pattern.test(url));
+}
+
+// The content script answers only from a frame that has a player.
+async function pageHasMedia(tab) {
+    if (!tab || typeof tab.id !== 'number' || !browser.tabs || typeof browser.tabs.sendMessage !== 'function') return false;
+    const reply = await Promise.race([
+        browser.tabs.sendMessage(tab.id, { type: 'nimb:media:get' }).catch(() => null),
+        new Promise((resolve) => setTimeout(() => resolve(null), 600)),
+    ]);
+    return Boolean(reply);
 }
 
 // How a download for this page is going: the app posts its jobs to the app
@@ -3788,68 +3818,26 @@ function followActiveTab() {
     });
 }
 
-// Panes: Blocking, AI, Media and Tools each show their own cards. A pane whose
-// cards are all hidden (no AI on this page, nothing playing) loses its tab, and
-// the bar disappears when only one pane is left. The last pane chosen is kept.
-const PANE_STORAGE_KEY = 'nimb.popupPane';
-
+// The popup is one short list: the site switch and, on a video page, the
+// download buttons. The sections the design dropped carry the class "gone".
 function setupPanes() {
     const bar = document.getElementById('pane-tabs');
-    const body = document.querySelector('.popup-body');
-    if (!bar || !body) return;
-    const tabs = [...bar.querySelectorAll('.pane-tab')];
-    const panes = new Map([...document.querySelectorAll('.pane')].map((pane) => [pane.dataset.pane, pane]));
-    let current = null;
-    try { current = localStorage.getItem(PANE_STORAGE_KEY); } catch (_) { /* storage off */ }
+    if (bar) bar.hidden = true;
+    for (const pane of document.querySelectorAll('.pane')) pane.hidden = pane.classList.contains('gone');
+}
 
-    const show = (name, remember) => {
-        current = name;
-        for (const tab of tabs) {
-            const selected = tab.dataset.pane === name;
-            tab.setAttribute('aria-selected', String(selected));
-            tab.tabIndex = selected ? 0 : -1;
-        }
-        for (const [paneName, pane] of panes) pane.hidden = paneName !== name;
-        if (remember) {
-            try { localStorage.setItem(PANE_STORAGE_KEY, name); } catch (_) { /* storage off */ }
-        }
-    };
-
-    const hasContent = (pane) => [...pane.children].some((child) => !child.hidden);
-    const refresh = () => {
-        const available = tabs.filter((tab) => {
-            const pane = panes.get(tab.dataset.pane);
-            const ok = Boolean(pane) && hasContent(pane);
-            tab.hidden = !ok;
-            return ok;
-        }).map((tab) => tab.dataset.pane);
-        bar.hidden = available.length < 2;
-        const wanted = available.includes(current) ? current : (available[0] || 'protect');
-        show(wanted, false);
-    };
-
-    bar.addEventListener('click', (event) => {
-        const tab = event.target.closest('.pane-tab');
-        if (tab) show(tab.dataset.pane, true);
-    });
-    bar.addEventListener('keydown', (event) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        const visible = tabs.filter((tab) => !tab.hidden);
-        const at = visible.findIndex((tab) => tab.dataset.pane === current);
-        const next = visible[(at + (event.key === 'ArrowRight' ? 1 : visible.length - 1)) % visible.length];
-        if (next) { show(next.dataset.pane, true); next.focus(); }
-        event.preventDefault();
-    });
-
-    // Sections show and hide themselves as they load; follow them, but not the
-    // panes this function hides.
-    if (typeof MutationObserver === 'function') {
-        const observer = new MutationObserver((records) => {
-            if (records.some((record) => !record.target.classList?.contains('pane'))) refresh();
-        });
-        for (const pane of panes.values()) observer.observe(pane, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
-    }
-    refresh();
+// Safari keeps the blocked-request count on the toolbar badge; show it here
+// too when Safari lets the popup read it.
+async function setupBlockedCount() {
+    const line = document.getElementById('blocked-count');
+    if (!line || !browser.action || typeof browser.action.getBadgeText !== 'function') return;
+    const tab = await getActiveTab().catch(() => null);
+    if (!tab || typeof tab.id !== 'number') return;
+    const text = await browser.action.getBadgeText({ tabId: tab.id }).catch(() => '');
+    const count = Number.parseInt(String(text || '').replace(/\D/g, ''), 10);
+    if (!Number.isFinite(count)) return;
+    line.textContent = t('popup_blocked_count', [String(count)], `Blocked: ${count}`);
+    line.hidden = false;
 }
 
 // Settings › AI in the app, where ChatGPT and Claude are signed in.
@@ -3883,13 +3871,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupPanes();
     setupListeners();
     setupMediaSection().catch((error) => console.error('[Nimb] Media section failed:', error));
-    setupAISection().catch((error) => console.error('[Nimb] AI section failed:', error));
-    setupTabsSection().catch((error) => console.error('[Nimb] Tabs section failed:', error));
-    setupSaveSection().catch((error) => console.error('[Nimb] Save section failed:', error));
-    setupPageSection().catch((error) => console.error('[Nimb] Page section failed:', error));
-    setupFocusSection().catch((error) => console.error('[Nimb] Focus section failed:', error));
-    setupKeyboardSection().catch((error) => console.error('[Nimb] Keyboard section failed:', error));
-    setupCallSection().catch((error) => console.error('[Nimb] Call section failed:', error));
+    setupBlockedCount().catch(() => {});
     followActiveTab();
     loadPopup();
 });

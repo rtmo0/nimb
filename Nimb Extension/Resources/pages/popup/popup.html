@@ -18,16 +18,17 @@
                         </div>
                         <div id="blocking-status" class="status-dot" role="status" data-i18n="popup_status_loading">Loading…</div>
                     </div>
+                    <div id="blocked-count" class="subtitle" hidden></div>
                 </div>
-                <button id="update-filters" class="icon-button" type="button" hidden>
+                <button id="update-filters" class="icon-button gone" type="button" hidden>
                     <svg class="icon-refresh" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71"/><path d="M13.25 2.5v2.75H10.5"/></svg>
                     <svg class="icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.75"/></svg>
                 </button>
-                <button id="open-app" class="icon-button" type="button">
+                <button id="open-app" class="icon-button gone" type="button">
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.25" y="2.25" width="11.5" height="11.5" rx="3"/><path d="M6.2 9.8 9.8 6.2M6.4 6.2h3.4v3.4"/></svg>
                 </button>
             </header>
-            <div id="pane-tabs" class="pane-tabs" role="tablist" hidden>
+            <div id="pane-tabs" class="pane-tabs gone" role="tablist" hidden>
                 <button class="pane-tab" type="button" role="tab" data-pane="protect" data-i18n="popup_pane_protect">Blocking</button>
                 <button class="pane-tab" type="button" role="tab" data-pane="ai" data-i18n="popup_pane_ai">AI</button>
                 <button class="pane-tab" type="button" role="tab" data-pane="media" data-i18n="popup_pane_media">Media</button>
@@ -49,14 +50,14 @@
         <div class="pane" data-pane="protect" role="tabpanel">
         <div class="section">
             <div class="toggle-row">
-                <div id="site-enabled-title" class="label" data-i18n="popup_site_enabled">Nimb on this site</div>
+                <div id="site-enabled-title" class="label" data-i18n="popup_site_enabled">Blocking on this site</div>
                 <label class="switch" for="site-enabled-toggle">
                     <input id="site-enabled-toggle" type="checkbox" aria-labelledby="site-enabled-title" disabled />
                     <span class="slider" aria-hidden="true"></span>
                 </label>
             </div>
         </div>
-        <div class="section">
+        <div class="section gone">
             <div id="filter-lists-section">
                 <div class="disclosure-row">
                     <button id="filter-lists-toggle" class="disclosure" type="button" aria-expanded="false" aria-controls="filter-lists-panel">
@@ -123,7 +124,7 @@
             </div>
         </div>
 
-        <div class="section">
+        <div class="section gone">
             <div class="row">
                 <div id="zapper-title" class="label section-label">
                     <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" pathLength="36" stroke-dasharray="2 1"/><path d="M6 6 10 10M10 6 6 10"/></svg>
@@ -152,7 +153,7 @@
             </div>
         </div>
 
-        <div id="no-autoplay-section" class="section">
+        <div id="no-autoplay-section" class="section gone">
             <div id="no-autoplay-site-row" class="toggle-row">
                 <div class="label-stack">
                     <div id="no-autoplay-site-title" class="label" data-i18n="popup_autoplay_site">Block autoplay on this site</div>
@@ -168,10 +169,10 @@
             </div>
         </div>
 
-        <div id="userscript-commands" class="section" hidden></div>
+        <div id="userscript-commands" class="section gone" hidden></div>
 
         </div>
-        <div class="pane" data-pane="ai" role="tabpanel">
+        <div class="pane gone" data-pane="ai" role="tabpanel">
         <div id="ai-section" class="section" hidden>
             <div class="label section-label">
                 <svg class="section-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 9.3 6.2 13.8 7.5 9.3 8.8 8 13.2 6.7 8.8 2.2 7.5 6.7 6.2Z"/><path d="M12.7 1.8v2.4M11.5 3h2.4"/></svg>
@@ -192,8 +193,8 @@
         <div class="pane" data-pane="media" role="tabpanel">
         <div id="media-section" class="section" hidden>
             <div id="media-download-row" class="button-row" hidden>
-                <button id="media-audio" class="btn btn-secondary" type="button" data-i18n="popup_media_audio">Audio to Music</button>
-                <button id="media-video" class="btn btn-secondary" type="button" data-i18n="popup_media_video">Download Video</button>
+                <button id="media-audio" class="btn btn-secondary" type="button" data-i18n="popup_media_audio">Audio</button>
+                <button id="media-video" class="btn btn-secondary" type="button" data-i18n="popup_media_video">Video</button>
             </div>
             <div id="media-progress" class="media-progress" role="status" aria-live="polite" hidden>
                 <div class="media-progress-head">
@@ -206,7 +207,7 @@
             <div id="media-status" class="hint" role="status" aria-live="polite" hidden></div>
         </div>
 
-        <div id="youtube-quality" class="section" hidden>
+        <div id="youtube-quality" class="section gone" hidden>
             <div class="row">
                 <div id="captions-title" class="label" data-i18n="popup_captions">Translate subtitles</div>
                 <label class="switch" for="captions-toggle">
@@ -215,14 +216,14 @@
                 </label>
             </div>
         </div>
-        <details id="youtube-quality-more" class="section tabs-section" hidden>
+        <details id="youtube-quality-more" class="section tabs-section gone" hidden>
             <summary class="label section-label"><span data-i18n="popup_youtube_quality_wifi">Video quality</span></summary>
             <label class="toggle-row"><span data-i18n="popup_youtube_wifi">Wi-Fi or Ethernet</span><select id="youtubeWifi"></select></label>
             <label class="toggle-row"><span data-i18n="popup_youtube_quality_mobile">On a hotspot</span><select id="youtubeMobile"></select></label>
         </details>
 
         </div>
-        <div class="pane" data-pane="tools" role="tabpanel">
+        <div class="pane gone" data-pane="tools" role="tabpanel">
         <div id="call-section" class="section" hidden>
             <div class="row">
                 <span class="label section-label">
@@ -359,11 +360,11 @@
         </details>
 
         </div>
-        <div class="popup-actions">
+        <div class="popup-actions gone">
             <div id="filter-update-status" class="filter-update-status" role="status" aria-live="polite" hidden></div>
         </div>
 
-        <footer class="footer">
+        <footer class="footer gone">
             <div id="site-overrides-footer" class="popup-footer-bar" hidden>
                 <span id="site-overrides-summary" class="footer-summary"></span>
                 <button id="open-site-overrides" class="inline-link" type="button">Site Overrides ›</button>

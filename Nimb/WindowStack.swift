@@ -4,9 +4,10 @@
 //
 //  Nimb's small windows line up in one column at the right of the screen,
 //  under the menu bar, where the widgets and Notification Center come out:
-//  always in the same order (Settings, Downloads, Chat, Call Assistant), all
-//  the same size, sharing the screen's height. A window slides in from the
-//  right edge and back out when closed; the others slide into its room.
+//  always in the same order (Settings, Downloads, Chat, Call Assistant). Each
+//  is as tall as its content wants; only when they do not all fit do the
+//  tallest give up height, evenly. A window slides in from the right edge and
+//  back out when closed; the others slide into its room.
 //
 
 import AppKit
@@ -24,6 +25,13 @@ final class WindowStack {
     /// Panels Nimb makes itself carry this identifier prefix.
     static let identifierPrefix = "nimb.stack."
 
+    /// Settings and Downloads follow their content within these bounds;
+    /// Chat and the Call Assistant have a set height.
+    private static let heightBounds: [Int: ClosedRange<CGFloat>] = [0: 300...720, 1: 260...600]
+    private static let defaultHeights: [Int: CGFloat] = [0: 440, 1: 300, 2: 560, 3: 600, 4: 480]
+    private static let minimumHeight: CGFloat = 200
+
+    private var preferredHeights: [Int: CGFloat] = [:]
     private var windows: [NSWindow] = []
     private var targets: [ObjectIdentifier: NSRect] = [:]
     private var observers: [ObjectIdentifier: [NSObjectProtocol]] = [:]
@@ -61,6 +69,21 @@ final class WindowStack {
         return 4
     }
 
+    /// The height a kind of window wants (0 Settings, 1 Downloads, 2 Chat,
+    /// 3 Call Assistant); the column moves to fit.
+    func setPreferredHeight(_ height: CGFloat, rank: Int) {
+        var height = height.rounded()
+        if let bounds = Self.heightBounds[rank] { height = min(max(height, bounds.lowerBound), bounds.upperBound) }
+        guard preferredHeights[rank] != height else { return }
+        preferredHeights[rank] = height
+        if windows.contains(where: { Self.rank($0) == rank }) { animate() }
+    }
+
+    private func preferredHeight(_ window: NSWindow) -> CGFloat {
+        let rank = Self.rank(window)
+        return preferredHeights[rank] ?? Self.defaultHeights[rank] ?? 480
+    }
+
     /// Puts a window into the column; call before showing it so it slides in.
     func add(_ window: NSWindow) {
         if windows.contains(window) {
@@ -70,6 +93,8 @@ final class WindowStack {
         windows.append(window)
         windows.sort { Self.rank($0) < Self.rank($1) }
         window.animationBehavior = .none
+        // Like the widgets: the column stays above other apps' windows.
+        window.level = .floating
         window.minSize = NSSize(width: 300, height: 200)
         if let close = window.standardWindowButton(.closeButton) {
             close.target = closer
@@ -138,18 +163,39 @@ final class WindowStack {
         }
     }
 
-    /// Each window's place: the column's width, the screen's height shared evenly.
+    /// Each window's place: the column's width and the height its content
+    /// wants, top down from under the menu bar.
     private func computeTargets() {
         guard !windows.isEmpty,
               let screen = (NSScreen.main ?? windows.first?.screen)?.visibleFrame else { return }
-        let count = CGFloat(windows.count)
-        let height = floor((screen.height - Self.margin * 2 - Self.gap * (count - 1)) / count)
+        let available = screen.height - Self.margin * 2 - Self.gap * CGFloat(windows.count - 1)
+        let heights = Self.fit(windows.map(preferredHeight), into: available, minimum: Self.minimumHeight)
         let width = min(Self.width, screen.width - Self.margin * 2)
         var top = screen.maxY - Self.margin
-        for window in windows {
+        for (window, height) in zip(windows, heights) {
             targets[ObjectIdentifier(window)] = NSRect(x: screen.maxX - Self.margin - width, y: top - height, width: width, height: height)
             top -= height + Self.gap
         }
+    }
+
+    /// Heights that fit `available`: all as wanted when they fit; otherwise
+    /// the short ones keep theirs and the rest share what is left evenly.
+    nonisolated static func fit(_ wanted: [CGFloat], into available: CGFloat, minimum: CGFloat) -> [CGFloat] {
+        guard wanted.reduce(0, +) > available else { return wanted }
+        var heights = wanted
+        var open = Set(wanted.indices)
+        var left = available
+        while !open.isEmpty {
+            let share = left / CGFloat(open.count)
+            let short = open.filter { wanted[$0] <= share }
+            if short.isEmpty {
+                for index in open { heights[index] = max(minimum, floor(share)) }
+                break
+            }
+            for index in short { heights[index] = wanted[index]; left -= wanted[index] }
+            open.subtract(short)
+        }
+        return heights
     }
 
     private func animate() {

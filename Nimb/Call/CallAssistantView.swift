@@ -28,6 +28,7 @@ final class CallPanelController: NSObject, NSWindowDelegate {
         let panel = panel ?? makePanel()
         self.panel = panel
         WindowStack.shared.add(panel)
+        panel.orderFrontRegardless()
         panel.makeKeyAndOrderFront(nil)
         // No field takes the keyboard on its own: the form stays at its top.
         DispatchQueue.main.async { panel.makeFirstResponder(nil) }

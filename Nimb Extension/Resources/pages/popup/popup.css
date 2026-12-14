@@ -1273,3 +1273,16 @@ html, body { font-size: 13px; }
 .media-progress[data-state="failed"] .media-progress-label { color: var(--danger); }
 @keyframes media-progress-slide { 0% { left: -35%; } 100% { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .media-progress-bar.indeterminate { animation: none; width: 100%; opacity: 0.5; } }
+
+/* The minimal popup: sections the design dropped stay in the page for the
+   script but never show. */
+.gone { display: none !important; }
+
+.subtitle {
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--subtext);
+  margin-top: 1px;
+}
+
+#media-download-row .btn { flex: 1 1 0; }

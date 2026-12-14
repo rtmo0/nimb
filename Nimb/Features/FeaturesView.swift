@@ -17,12 +17,28 @@ struct FeatureOpeners {
     @MainActor func settings(_ pane: SettingsPane) {
         SettingsRouter.shared.pane = pane
         openSettings()
-        NSApp.activate()
+        Self.present { $0.identifier?.rawValue.contains("Settings") == true }
     }
 
     @MainActor func downloads() {
         openWindow(id: DownloadsWindow.id)
+        Self.present { $0.identifier?.rawValue.hasPrefix(DownloadsWindow.id) == true }
+    }
+
+    /// Brings a window SwiftUI just opened to the front and into the window
+    /// column: from the menu bar Nimb is not always the active app, so the
+    /// window may not become key on its own.
+    @MainActor private static func present(_ matches: @escaping (NSWindow) -> Bool) {
         NSApp.activate()
+        // SwiftUI shows the window a moment later; bring it up once it is there.
+        for delay in [0.0, 0.15, 0.4] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard let window = NSApp.windows.first(where: { matches($0) && $0.isVisible }) else { return }
+                WindowStack.shared.add(window)
+                window.orderFrontRegardless()
+                window.makeKey()
+            }
+        }
     }
 
     @MainActor func assistant() { AssistantPanelController.shared.show() }

@@ -15,6 +15,7 @@ struct MenuBarContent: View {
     @ObservedObject private var downloads = MediaDownloadManager.shared
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.dismiss) private var dismiss
     @State private var search = SearchPreferences.load()
 
     private var open: FeatureOpeners { FeatureOpeners(openWindow: openWindow, openSettings: openSettings) }
@@ -24,9 +25,9 @@ struct MenuBarContent: View {
             header
             Divider().padding(.vertical, 8)
             VStack(alignment: .leading, spacing: 2) {
-                row("Downloads", systemImage: "arrow.down.circle", detail: downloadsDetail) { open.downloads() }
-                row("Chat", systemImage: "bubble.left.and.text.bubble.right", detail: "⌥⌘A") { open.assistant() }
-                row("Call Assistant", systemImage: "phone.bubble", detail: "⌥⌘C") { open.callAssistant() }
+                row("Downloads", systemImage: "arrow.down.circle", detail: downloadsDetail) { closeMenu { open.downloads() } }
+                row("Chat", systemImage: "bubble.left.and.text.bubble.right", detail: "⌥⌘A") { closeMenu { open.assistant() } }
+                row("Call Assistant", systemImage: "phone.bubble", detail: "⌥⌘C") { closeMenu { open.callAssistant() } }
             }
             Divider().padding(.vertical, 8)
             searchSection
@@ -34,7 +35,7 @@ struct MenuBarContent: View {
             settingsSection
             Divider().padding(.vertical, 8)
             HStack {
-                Button("Filter Lists…") { FeatureOpeners.mainWindow() }
+                Button("Filter Lists…") { closeMenu { FeatureOpeners.mainWindow() } }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }
@@ -47,6 +48,19 @@ struct MenuBarContent: View {
             downloads.viewAppeared()
         }
         .onDisappear { downloads.viewDisappeared() }
+    }
+
+    /// A window opened from the menu must not come up under the menu's
+    /// panel: the panel closes first, then the window slides into the column.
+    private func closeMenu(then action: @escaping @MainActor () -> Void) {
+        dismiss()
+        // `dismiss` closes the panel on current systems; order it out too in
+        // case it did not.
+        for window in NSApp.windows where window.isVisible
+            && String(describing: type(of: window)).contains("MenuBarExtra") {
+            window.orderOut(nil)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { action() }
     }
 
     private var header: some View {
@@ -78,7 +92,7 @@ struct MenuBarContent: View {
             Text("Settings").font(.caption).foregroundStyle(.secondary)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
                 ForEach(SettingsPane.allCases) { pane in
-                    Button { open.settings(pane) } label: {
+                    Button { closeMenu { open.settings(pane) } } label: {
                         VStack(spacing: 3) {
                             Image(systemName: pane.systemImage).font(.system(size: 15)).frame(height: 18)
                             Text(pane.title).font(.caption).lineLimit(1)

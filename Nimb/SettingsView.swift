@@ -421,11 +421,16 @@ struct SettingsView: View {
         // A narrow window, like the widgets column: the pane's name on the
         // window's top row and the panes as a row of icons under it.
         VStack(spacing: 0) {
-            StackWindowHeader(title: router.pane.title)
-            SettingsPaneStrip(selection: $router.pane)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 6)
-            Divider().opacity(0.5)
+            VStack(spacing: 0) {
+                StackWindowHeader(title: router.pane.title)
+                SettingsPaneStrip(selection: $router.pane)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
+                Divider().opacity(0.5)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                SettingsHeight.shared.chrome = height
+            }
             paneView(router.pane)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .id(router.pane)
